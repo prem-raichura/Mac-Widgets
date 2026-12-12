@@ -4,6 +4,8 @@ All notable changes to MAC Widgets. Versions follow [Semantic Versioning](https:
 
 ## Unreleased
 
+## 2.2.0 (2026-12-12)
+
 ### Added
 
 - Widget Studio with live previews, pinned items, per-widget fonts, weights, accents, gradients, local photos and motion controls.
