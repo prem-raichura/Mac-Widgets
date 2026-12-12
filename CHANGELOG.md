@@ -6,7 +6,7 @@ All notable changes to MAC Widgets. Versions follow [Semantic Versioning](https:
 
 ### Added
 
-- The app looks for a new version once a day and tells you with a notification, a line in the window and one in the menu bar panel. It shows the right command for Homebrew or Git. You can switch it off.
+- The app looks for a new version once a day and tells you with a notification, a line in the window and one in the menu bar panel. It shows the right command for Homebrew or Git. You can switch off only the notification, or the whole check.
 - Check for Updates in the app menu.
 
 ### Changed

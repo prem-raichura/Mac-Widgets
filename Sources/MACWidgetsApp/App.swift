@@ -111,9 +111,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
         alert.runModal()
     }
 
-    /// A click on the notification shows the line with the update command.
+    /// A click on the notification shows the line with the update command. Its button only ends these notifications.
     nonisolated func userNotificationCenter(_ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse) async {
+        let turnsOff = response.actionIdentifier == UpdateNotice.turnOff
         await MainActor.run {
+            if turnsOff { return updates.turnOffNotifications() }
             updates.showBanner()
             openEditor()
         }

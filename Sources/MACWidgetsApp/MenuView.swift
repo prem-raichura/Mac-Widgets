@@ -62,9 +62,7 @@ struct MenuView: View {
                     }
                 }
                 LoginToggle(fillsWidth: true)
-                Toggle(isOn: Binding(get: { model.data.checksForUpdates }, set: { on in model.update { $0.checksForUpdates = on } })) {
-                    SwitchLabel("Tell me about updates", symbol: "arrow.down.circle")
-                }
+                UpdateSwitches(model: model)
             }
             .toggleStyle(.switch).controlSize(.small)
             HStack {

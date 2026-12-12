@@ -7,6 +7,8 @@ public struct AppData: Codable, Equatable, Sendable {
     /// Without an open window, the app leaves the Dock and stays in the menu bar.
     public var runsInBackground = false
     public var checksForUpdates = true
+    /// Off means that only the app itself tells about a new version.
+    public var notifiesAboutUpdates = true
     /// Every new version is announced once.
     public var announcedVersion: String?
     public var dateGoals: [DateGoal]
@@ -28,6 +30,7 @@ public struct AppData: Codable, Equatable, Sendable {
         studio = (try? values.decode(StudioSettings.self, forKey: .studio)) ?? StudioSettings()
         runsInBackground = (try? values.decode(Bool.self, forKey: .runsInBackground)) ?? false
         checksForUpdates = (try? values.decode(Bool.self, forKey: .checksForUpdates)) ?? true
+        notifiesAboutUpdates = (try? values.decode(Bool.self, forKey: .notifiesAboutUpdates)) ?? true
         announcedVersion = try? values.decode(String.self, forKey: .announcedVersion)
         version = try values.decode(Int.self, forKey: .version)
         dateGoals = try values.decode([DateGoal].self, forKey: .dateGoals)

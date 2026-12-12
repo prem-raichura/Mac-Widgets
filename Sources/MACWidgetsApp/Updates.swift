@@ -62,6 +62,8 @@ final class Updates {
     /// Built here and never taken from an answer, so that it cannot lead anywhere else.
     var page: URL? { available.flatMap { URL(string: "https://github.com/prem-raichura/Mac-Widgets/releases/tag/v\($0)") } }
 
+    func turnOffNotifications() { model.update { $0.notifiesAboutUpdates = false } }
+
     func start() {
         Task { [weak self] in
             while !Task.isCancelled {
@@ -99,7 +101,7 @@ final class Updates {
         available = newest
         if model.data.announcedVersion != newest.description {
             model.update { $0.announcedVersion = newest.description }
-            announce(newest)
+            if model.data.notifiesAboutUpdates { announce(newest) }
         }
         return .available(newest)
     }
@@ -107,13 +109,58 @@ final class Updates {
 
 /// The notification of macOS. It asks for permission only now, when there is something to tell.
 enum UpdateNotice {
+    static let turnOff = "turn-off"
+    private static let category = "update"
+    static let settings = URL(string: "x-apple.systempreferences:com.apple.Notifications-Settings.extension")!
+
+    /// macOS shows its question only once. After a "No", only System Settings can change it.
+    static func isAllowed() async -> Bool {
+        (try? await UNUserNotificationCenter.current().requestAuthorization(options: [.alert])) == true
+    }
+
     static func post(_ version: AppVersion) async {
+        guard await isAllowed() else { return }
         let center = UNUserNotificationCenter.current()
-        guard (try? await center.requestAuthorization(options: [.alert])) == true else { return }
+        let button = UNNotificationAction(identifier: turnOff, title: "Turn Off Notifications")
+        center.setNotificationCategories([UNNotificationCategory(identifier: category, actions: [button], intentIdentifiers: [])])
         let content = UNMutableNotificationContent()
         content.title = "MAC Widgets \(version) is available"
         content.body = "Click to see what is new and how to update."
+        content.categoryIdentifier = category
         try? await center.add(UNNotificationRequest(identifier: "update-\(version)", content: content, trigger: nil))
+    }
+}
+
+/// Both ways of hearing about a new version. The notification can be off while the app still shows its line.
+struct UpdateSwitches: View {
+    let model: AppModel
+    @Environment(\.openURL) private var openURL
+    @State private var isBlocked = false
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Toggle(isOn: Binding(get: { model.data.checksForUpdates }, set: { on in model.update { $0.checksForUpdates = on } })) {
+                SwitchLabel("Tell me about updates", symbol: "arrow.down.circle")
+            }
+            if model.data.checksForUpdates {
+                Toggle(isOn: Binding(get: { model.data.notifiesAboutUpdates }, set: changeNotifications)) {
+                    SwitchLabel("With a notification", symbol: "bell")
+                }
+                .padding(.leading, 26)
+                if isBlocked, model.data.notifiesAboutUpdates {
+                    HStack {
+                        Text("macOS blocks it.").font(.callout).foregroundStyle(.quiet)
+                        Button("Open settings") { openURL(UpdateNotice.settings) }.controlSize(.small)
+                    }
+                    .padding(.leading, 26)
+                }
+            }
+        }
+    }
+
+    private func changeNotifications(_ on: Bool) {
+        guard model.update({ $0.notifiesAboutUpdates = on }), on else { return }
+        Task { isBlocked = await !UpdateNotice.isAllowed() }
     }
 }
 

@@ -81,7 +81,7 @@ For the GitHub widgets, open **Vibe > GitHub** and click **Connect GitHub**.
 
 ## Update
 
-The app looks for a new version once a day and tells you when there is one.
+The app looks for a new version once a day and tells you when there is one. In the menu bar panel you can turn off the notification and still see it in the app.
 
 | Installed with | Command |
 |---|---|
