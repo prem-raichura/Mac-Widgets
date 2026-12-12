@@ -75,9 +75,12 @@ public struct WidgetCard: View {
         self.preview = preview
     }
 
+    private var theme: VibeTheme { entry.data?.studio.vibe.theme ?? .none }
+
     private var look: WidgetLook {
         var value = entry.data?.studio.look(kind) ?? WidgetLook()
-        if (!preview && (mode != .fullColor || !showsBackground)) || (value.background == .photo && entry.photo == nil) {
+        if (!preview && (mode != .fullColor || !showsBackground)) || (value.background == .photo && entry.photo == nil)
+            || (value.background == .theme && theme == .none) {
             value.background = .plain
         }
         return value
@@ -113,6 +116,7 @@ public struct WidgetCard: View {
                            startPoint: .topLeading, endPoint: .bottomTrailing)
                 .background(.black)
                 .overlay(.black.opacity(0.22))
+        case .theme: ThemeArt(theme, day: entry.today)
         case .photo:
             if let photo = entry.photo {
                 let anchor: Alignment = style.position == .start ? .topLeading : style.position == .end ? .bottomTrailing : .center

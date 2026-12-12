@@ -14,7 +14,7 @@ struct MenuView: View {
                         HStack(alignment: .center, spacing: 20) {
                             GoalFigure(goal: goal, today: model.today, size: 46, shortDate: true).fixedSize()
                             GoalSquares(goal: goal, today: model.today, anchor: .trailing).frame(height: 66)
-                                .environment(\.widgetLook, model.data.studio.look(.heatmap))
+                                .environment(\.widgetLook, model.data.studio.look(.heatmap, themed: false))
                         }
                         Divider()
                     }

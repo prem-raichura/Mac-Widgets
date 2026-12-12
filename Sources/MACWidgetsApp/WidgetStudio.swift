@@ -206,7 +206,7 @@ struct WidgetStudio: View {
                 if surface == .photo && (image == nil || value.photo == nil) { pickPhoto() }
                 else { look.background.wrappedValue = surface }
             })) {
-                ForEach(WidgetLook.Surface.allCases, id: \.self) { Text($0.rawValue.capitalized).tag($0) }
+                ForEach(WidgetLook.Surface.allCases.filter { $0 != .theme || settings.vibe.theme != .none }, id: \.self) { Text($0.rawValue.capitalized).tag($0) }
             }.pickerStyle(.segmented).labelsHidden()
             if value.background == .photo {
                 HStack {
@@ -248,7 +248,7 @@ struct WidgetStudio: View {
                     Button(source.name) { settings.setLook(settings.look(source), for: kind) }
                 }
             }.fixedSize()
-            Button("Reset style") { settings.setLook(WidgetLook(), for: kind) }
+            Button("Reset style") { settings.resetLook(kind) }
             Spacer()
             Button("Cancel") { dismiss() }.keyboardShortcut(.cancelAction)
             Button("Save") {

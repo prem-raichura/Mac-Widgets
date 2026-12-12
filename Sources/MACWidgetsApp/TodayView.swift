@@ -39,7 +39,7 @@ struct TodayView: View {
             }
             .fixedSize()
             GoalSquares(goal: goal, today: model.today, anchor: .trailing)
-                .environment(\.widgetLook, model.data.studio.look(.heatmap))
+                .environment(\.widgetLook, model.data.studio.look(.heatmap, themed: false))
                 .frame(maxWidth: .infinity, minHeight: 130, maxHeight: 150)
         }
     }

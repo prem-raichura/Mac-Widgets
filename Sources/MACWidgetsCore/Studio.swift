@@ -37,7 +37,7 @@ public struct WidgetLook: Codable, Equatable, Sendable {
     public enum Face: String, Codable, CaseIterable, Sendable { case system, rounded, serif, mono }
     public enum Weight: String, Codable, CaseIterable, Sendable { case regular, medium, bold }
     public enum Accent: String, Codable, CaseIterable, Sendable { case blue, teal, amber, rose, violet, graphite }
-    public enum Surface: String, Codable, CaseIterable, Sendable { case plain, gradient, photo }
+    public enum Surface: String, Codable, CaseIterable, Sendable { case plain, gradient, photo, theme }
     public enum Motion: String, Codable, CaseIterable, Sendable { case roll, fade, off }
     public enum Cell: String, Codable, CaseIterable, Sendable { case squares, dots }
     public enum Position: String, Codable, CaseIterable, Sendable { case start, center, end }
@@ -71,6 +71,7 @@ public struct StudioSettings: Codable, Equatable, Sendable {
     public var showStudy = false
     public var showWeekly = false
     public var github = GitHubGoal()
+    public var vibe = VibeSettings()
 
     public init() {}
 
@@ -87,6 +88,7 @@ public struct StudioSettings: Codable, Equatable, Sendable {
         showStudy = values.value(.showStudy, or: standard.showStudy)
         showWeekly = values.value(.showWeekly, or: standard.showWeekly)
         github = values.value(.github, or: standard.github)
+        vibe = values.value(.vibe, or: standard.vibe)
     }
 
     /// Nil instead of an error, so that one unreadable entry does not take the rest with it.
@@ -95,8 +97,16 @@ public struct StudioSettings: Codable, Equatable, Sendable {
         init(from decoder: any Decoder) throws { value = try? Value(from: decoder) }
     }
 
-    public func look(_ kind: StudioKind) -> WidgetLook {
-        var value = styles[kind.rawValue] ?? WidgetLook()
+    /// How a widget without a style of its own looks.
+    private var standardLook: WidgetLook {
+        var look = WidgetLook()
+        if vibe.shows(.widgets) { look.background = .theme }
+        return look
+    }
+
+    /// The style of a widget. Without `themed`, a widget that has no style of its own looks as it does without a theme.
+    public func look(_ kind: StudioKind, themed: Bool = true) -> WidgetLook {
+        var value = styles[kind.rawValue] ?? (themed ? standardLook : WidgetLook())
         let dimming = WidgetLook.dimmingRange
         value.dim = min(dimming.upperBound, max(dimming.lowerBound, value.dim))
         value.spacing = min(0.35, max(0.06, value.spacing))
@@ -105,8 +115,9 @@ public struct StudioSettings: Codable, Equatable, Sendable {
     public mutating func setLook(_ look: WidgetLook, for kind: StudioKind) {
         var style = look
         if style.background != .photo { style.photo = nil }
-        styles[kind.rawValue] = style == WidgetLook() ? nil : style
+        styles[kind.rawValue] = style == standardLook ? nil : style
     }
+    public mutating func resetLook(_ kind: StudioKind) { styles[kind.rawValue] = nil }
     public var photos: Set<UUID> { Set(styles.values.compactMap(\.photo)) }
     public mutating func pin(_ id: UUID?, for kind: StudioKind) { pins[kind.rawValue] = id }
     public func pin(for kind: StudioKind) -> UUID? { pins[kind.rawValue] }
