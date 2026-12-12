@@ -25,12 +25,16 @@ public struct GitHubActivity: Codable, Equatable, Sendable {
     public var syncedAt: Date
     /// The counts stay visible after the sign-in ended, with a request to connect again.
     public var needsReconnect: Bool
+    /// Remembered here, because the sign-in that knows it may be gone when the person connects again.
+    public var includesPrivate: Bool
 
-    public init(login: String, days: [DayCount], syncedAt: Date, needsReconnect: Bool = false) {
+    public init(login: String, days: [DayCount], syncedAt: Date, needsReconnect: Bool = false,
+                includesPrivate: Bool = false) {
         self.login = login
         self.days = days
         self.syncedAt = syncedAt
         self.needsReconnect = needsReconnect
+        self.includesPrivate = includesPrivate
     }
 
     /// From this moment the widgets say when the counts were updated.

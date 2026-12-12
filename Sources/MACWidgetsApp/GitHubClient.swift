@@ -19,6 +19,8 @@ enum GitHubError: Error, Equatable {
     case denied
     case codeExpired
     case limited(until: Date)
+    /// GitHub has trouble of its own, which usually passes.
+    case unavailable
     /// GitHub answered with something this app does not understand.
     case unexpected
 }
@@ -112,9 +114,7 @@ struct GitHubClient: Sendable {
         let decoder = JSONDecoder()
         decoder.keyDecodingStrategy = .convertFromSnakeCase
         let (data, _) = try await send(request)
-        guard let answer = try? decoder.decode(SignInAnswer.self, from: data) else {
-            throw GitHubError.unexpected
-        }
+        guard let answer = try? decoder.decode(SignInAnswer.self, from: data) else { throw GitHubError.unavailable }
         return answer
     }
 
@@ -132,10 +132,13 @@ struct GitHubClient: Sendable {
         let (data, response) = try await send(request)
         guard let answer = try? JSONDecoder().decode(ActivityAnswer.self, from: data) else { throw GitHubError.unexpected }
         if answer.errors?.contains(where: { $0.type == "RATE_LIMITED" }) == true { throw limit(from: response) }
-        guard answer.errors?.isEmpty ?? true, let viewer = answer.data?.viewer else { throw GitHubError.unexpected }
+        // An organization may hide its part of the work. After any other error, days could be missing.
+        guard answer.errors?.allSatisfy({ $0.type == "FORBIDDEN" }) ?? true, let viewer = answer.data?.viewer else {
+            throw GitHubError.unexpected
+        }
 
         var commits: [Day: Int] = [:]
-        for node in viewer.recent.commitContributionsByRepository.flatMap(\.contributions.nodes) {
+        for node in viewer.recent.commitContributionsByRepository.compactMap(\.self).flatMap(\.contributions.nodes) {
             guard let day = Day(String(node.occurredAt.prefix(10))) else { throw GitHubError.unexpected }
             commits[day, default: 0] += node.commitCount
         }
@@ -191,7 +194,7 @@ struct GitHubClient: Sendable {
             struct Repository: Decodable { let contributions: Contributions }
             struct Contributions: Decodable { let nodes: [Node] }
             struct Node: Decodable { let occurredAt: String; let commitCount: Int }
-            let commitContributionsByRepository: [Repository]
+            let commitContributionsByRepository: [Repository?]
         }
         let data: Content?
         let errors: [Failure]?
@@ -215,6 +218,7 @@ struct GitHubClient: Sendable {
         case 200..<300: return (data, response)
         case 401: throw GitHubError.signInEnded
         case 403, 429: throw limit(from: response)
+        case 500...: throw GitHubError.unavailable
         default: throw GitHubError.unexpected
         }
     }

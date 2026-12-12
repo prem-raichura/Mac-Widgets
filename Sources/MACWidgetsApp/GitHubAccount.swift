@@ -31,6 +31,8 @@ final class GitHubAccount {
 
     @ObservationIgnored private var lastReload: Date?
     @ObservationIgnored private var isOffline = false
+    /// False while the Keychain does not hold the current token.
+    @ObservationIgnored private var isSaved = true
     @ObservationIgnored private let client: GitHubClient
     @ObservationIgnored private let vault: any TokenVault
     @ObservationIgnored private let store: Store
@@ -68,7 +70,9 @@ final class GitHubAccount {
     var isAvailable: Bool { !client.clientID.isEmpty }
     var isConnecting: Bool { attempt != nil }
     var isSyncing: Bool { running != nil }
-    var includesPrivate: Bool { token?.scope.contains("read:user") ?? false }
+    /// Also known after the sign-in ended, so that connecting again asks for the same.
+    var includesPrivate: Bool { token.map(Self.allowsPrivate) ?? activity?.includesPrivate ?? false }
+    private static func allowsPrivate(_ token: GitHubToken) -> Bool { token.scope.contains("read:user") }
     /// GitHub's page for this app, where a person can take its access away for good.
     var accessPage: URL { URL(string: "https://github.com/settings/connections/applications/\(client.clientID)")! }
 
@@ -88,7 +92,7 @@ final class GitHubAccount {
         } catch {
             connection = .needsAccess
         }
-        if connection == .needsAccess || connection == .needsReconnect { askToReconnect() }
+        if connection == .needsAccess || connection == .needsReconnect { setNeedsReconnect(true) }
     }
 
     /// Syncs now, every half hour, when the Mac wakes up and when a new day begins.
@@ -119,7 +123,8 @@ final class GitHubAccount {
     // MARK: Connecting
 
     /// Shows a code and waits until it was entered on github.com. An existing connection stays until then.
-    func connect(includePrivate: Bool) {
+    func connect(includePrivate: Bool = false) {
+        let includePrivate = includePrivate || includesPrivate
         cancel()
         problem = nil
         attempt = Task {
@@ -131,6 +136,7 @@ final class GitHubAccount {
             } catch is CancellationError {
                 // cancel() has already cleaned up, and another attempt may be running.
             } catch {
+                guard !Task.isCancelled else { return }
                 attempt = nil
                 code = nil
                 problem = text(for: error)
@@ -158,8 +164,10 @@ final class GitHubAccount {
                 case .slowDown(let seconds): interval = seconds
                 case .token(let token): return token
                 }
-            } catch GitHubError.offline {
-                continue   // The code stays valid while the network is away for a moment.
+            } catch GitHubError.offline, GitHubError.unavailable {
+                continue   // The code stays valid through a short interruption.
+            } catch GitHubError.limited(let date) {
+                try await sleep(Int(max(0, date.timeIntervalSince(now())).rounded(.up)))
             }
         }
     }
@@ -171,9 +179,9 @@ final class GitHubAccount {
         connection = .connected
         lastSync = nil
         waitUntil = nil
-        let saved = save(new)
+        save(new)
+        setNeedsReconnect(false)
         await sync()
-        if !saved { problem = Self.notSaved }
     }
 
     /// Shows the macOS question about the saved sign-in. Called from a button only.
@@ -235,7 +243,8 @@ final class GitHubAccount {
             try Task.checkCancellation()
             isOffline = false
             lastSync = now()
-            problem = nil
+            if !isSaved, let token { save(token) }
+            problem = isSaved ? nil : Self.notSaved
             try accept(fresh)
         } catch is CancellationError {
         } catch {
@@ -273,21 +282,18 @@ final class GitHubAccount {
         return new
     }
 
-    @discardableResult
-    private func save(_ token: GitHubToken) -> Bool {
-        do {
-            try vault.write(token)
-            return true
-        } catch {
-            problem = Self.notSaved
-            return false
-        }
+    private func save(_ token: GitHubToken) {
+        isSaved = (try? vault.write(token)) != nil
+        if !isSaved { problem = Self.notSaved }
     }
 
-    private func accept(_ fresh: GitHubActivity) throws {
+    /// The app only shows counts that were saved, so it never differs from the widgets.
+    private func accept(_ new: GitHubActivity) throws {
+        var fresh = new
+        fresh.includesPrivate = includesPrivate
+        try store.saveGitHub(fresh)
         let old = activity
         activity = fresh
-        try store.saveGitHub(fresh)
         let changed = old?.login != fresh.login || old?.days != fresh.days
         let shownAsOld = old.map { $0.needsReconnect || $0.isStale(at: now()) } ?? true
         let reloadIsOld = lastReload.map { now().timeIntervalSince($0) >= 3 * 3600 } ?? true
@@ -298,16 +304,16 @@ final class GitHubAccount {
         token = nil
         connection = .needsReconnect
         try? vault.delete()   // It no longer works, so leaving it behind does no harm.
-        askToReconnect()
+        setNeedsReconnect(true)
     }
 
-    /// Keeps the counts and lets the widgets ask for the connection.
-    private func askToReconnect() {
-        guard var counts = activity, !counts.needsReconnect else { return }
-        counts.needsReconnect = true
-        activity = counts
+    /// Keeps the counts and lets the widgets ask for the connection, or stop asking.
+    private func setNeedsReconnect(_ needed: Bool) {
+        guard var counts = activity, counts.needsReconnect != needed else { return }
+        counts.needsReconnect = needed
         do {
             try store.saveGitHub(counts)
+            activity = counts
             reload()
         } catch {
             problem = text(for: error)
@@ -330,6 +336,7 @@ final class GitHubAccount {
         case .denied: "The request was declined on GitHub."
         case .codeExpired: "The code was not used in time. Connect again to get a new one."
         case .limited(let date): "GitHub asks to wait until \(date.formatted(date: .omitted, time: .shortened))."
+        case .unavailable: "GitHub has a problem at the moment. The app tries again later."
         case .unexpected: "GitHub did not answer as expected. The app tries again later."
         case nil: "The counts could not be saved. \(error.localizedDescription)"
         }

@@ -32,6 +32,7 @@ struct GitHubPanel: View {
                 Divider()
                 options
             }
+            LoginToggle(isOffered: account.state == .connected)
         }
         .toggleStyle(.switch)
         .fixedSize(horizontal: false, vertical: true)
@@ -101,7 +102,7 @@ struct GitHubPanel: View {
 
     private func connect() {
         disconnected = false
-        account.connect(includePrivate: false)
+        account.connect()
     }
 
     private func waiting(_ code: DeviceCode) -> some View {
@@ -180,7 +181,6 @@ struct GitHubPanel: View {
             } else {
                 Button("Include private totals…") { askingForPrivate = true }.disabled(account.isConnecting)
             }
-            LoginToggle()
             note("GitHub can take up to 24 hours to count a commit. The app checks every half hour while it runs.")
             Button("Disconnect…", role: .destructive) { askingToDisconnect = true }
         }
@@ -216,14 +216,17 @@ struct GitHubPanel: View {
     }
 }
 
-/// Counts are only updated while the app runs, so it can start with the Mac.
+/// Counts are only updated while the app runs, so it can start with the Mac. Once switched on, the switch
+/// stays visible without a connection too.
 private struct LoginToggle: View {
+    let isOffered: Bool
+    @State private var wasOn = false
     @State private var isOn = false
     @State private var problem: String?
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
-            Toggle("Open at login", isOn: Binding(get: { isOn }, set: change))
+            if isOffered || wasOn { Toggle("Open at login", isOn: Binding(get: { isOn }, set: change)) }
             if let problem { Text(problem).font(.callout).foregroundStyle(.quiet) }
         }
         .onAppear(perform: refresh)
@@ -242,5 +245,8 @@ private struct LoginToggle: View {
         }
     }
 
-    private func refresh() { isOn = SMAppService.mainApp.status == .enabled }
+    private func refresh() {
+        isOn = SMAppService.mainApp.status == .enabled
+        if isOn { wasOn = true }
+    }
 }

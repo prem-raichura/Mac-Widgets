@@ -53,7 +53,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     func applicationDidFinishLaunching(_ notification: Notification) {
         model.showStartupProblem()
         gitHub.start()
-        if !receivedLink { openEditor() }
+        // Started by the Mac at login, the app stays quietly in the menu bar.
+        let atLogin = NSAppleEventManager.shared().currentAppleEvent?.isLoginLaunch ?? false
+        if !receivedLink && !atLogin { openEditor() }
     }
 
     func application(_ application: NSApplication, open urls: [URL]) {
@@ -88,5 +90,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         NSApp.activate()
         editor?.makeKeyAndOrderFront(nil)
         editor?.orderFrontRegardless()
+    }
+}
+
+extension NSAppleEventDescriptor {
+    /// True for the event with which macOS opens a login item.
+    var isLoginLaunch: Bool {
+        eventID == AEEventID(kAEOpenApplication)
+            && paramDescriptor(forKeyword: AEKeyword(keyAEPropData))?.enumCodeValue == OSType(keyAELaunchedAsLogInItem)
     }
 }
