@@ -159,7 +159,7 @@ Open **Vibe → Themes** and choose **Snow**. Then decide where you want it:
 
 <img src="Support/Wallpapers.png" width="760" alt="The five pictures: Dusk, Starry night with a moon, Dawn, Northern lights and Forest">
 
-**Dusk, Starry night, Dawn, Northern lights** or **Forest**. Your choice applies to the Vibe area, the widgets and the wallpaper. **Save picture…** stores it as a file in the size of your display. You can set that file in **System Settings > Wallpaper**, for example to see it on the lock screen.
+Switch on **As wallpaper**, and the pictures appear right below it: **Dusk, Starry night, Dawn, Northern lights** and **Forest**. Your choice applies to the Vibe area, the widgets and the wallpaper. **Save picture…** stores it as a file in the size of your display. You can set that file in **System Settings > Wallpaper**, for example to see it on the lock screen.
 
 ### Movement
 
