@@ -7,10 +7,12 @@ let package = Package(
     platforms: [.macOS(.v26)],
     targets: [
         .target(name: "MACWidgetsCore", swiftSettings: [.unsafeFlags(["-application-extension"])]),
-        .executableTarget(name: "MACWidgetsApp", dependencies: ["MACWidgetsCore"]),
+        .target(name: "MACWidgetsCards", dependencies: ["MACWidgetsCore"],
+                swiftSettings: [.unsafeFlags(["-application-extension"])]),
+        .executableTarget(name: "MACWidgetsApp", dependencies: ["MACWidgetsCore", "MACWidgetsCards"]),
         .executableTarget(
             name: "MACWidgetsExtension",
-            dependencies: ["MACWidgetsCore"],
+            dependencies: ["MACWidgetsCore", "MACWidgetsCards"],
             swiftSettings: [.unsafeFlags(["-application-extension"])],
             // App extensions start in Foundation's NSExtensionMain, not in main().
             linkerSettings: [

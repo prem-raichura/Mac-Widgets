@@ -2,23 +2,12 @@ import MACWidgetsCore
 import SwiftUI
 import WidgetKit
 
-struct NumberWidget: Widget {
-    var body: some WidgetConfiguration {
-        StaticConfiguration(kind: "number", provider: GoalProvider()) { entry in
-            NumberView(entry: entry).containerBackground(.background, for: .widget)
-        }
-        .configurationDisplayName("Number goal")
-        .description("Progress to a number, and the pace you need.")
-        .supportedFamilies([.systemSmall, .systemMedium])
-    }
-}
-
 struct NumberView: View {
     let entry: GoalEntry
-    @Environment(\.widgetFamily) private var family
+    let family: WidgetFamily
 
     var body: some View {
-        if let goals = entry.data?.numberGoals {
+        if let goals = entry.data?.numberGoals.leading(entry.data?.studio.pin(for: .number)) {
             if let first = goals.first {
                 Group {
                     if family == .systemSmall || goals.count == 1 {
@@ -79,10 +68,12 @@ private struct NumberLine: View {
     var body: some View {
         VStack(spacing: 7) {
             HStack(alignment: .firstTextBaseline, spacing: 10) {
-                Text(goal.title).font(.system(size: 14, weight: .medium)).lineLimit(1)
+                Text(goal.title).cardFont(14, emphasis: true).lineLimit(1)
                 Spacer(minLength: 0)
-                Caption(goal.note(on: today)).fixedSize()
-                Text("\(goal.current.short) of \(goal.target.short)").font(.system(size: 13)).monospacedDigit().fixedSize()
+                Caption(goal.note(on: today))
+                let total = "\(goal.current.short) of \(goal.target.short)"
+                Text(total).cardFont(13).monospacedDigit().numberMotion(total)
+                    .lineLimit(1).minimumScaleFactor(0.7).layoutPriority(1)
             }
             Meter(goal.fraction)
         }

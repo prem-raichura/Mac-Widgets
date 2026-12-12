@@ -4,12 +4,14 @@ import WidgetKit
 
 /// The name at the top of a widget.
 struct Title: View {
+    @Environment(\.widgetLook) private var look
     let text: String
 
     init(_ text: String) { self.text = text }
 
     var body: some View {
-        Text(text).font(.system(size: 13, weight: .medium)).foregroundStyle(.quiet).lineLimit(1)
+        Text(text).cardFont(13, emphasis: true)
+            .foregroundStyle(look.accent == .blue ? .quiet : .planner).lineLimit(1)
     }
 }
 
@@ -20,7 +22,8 @@ struct Figure: View {
 
     var body: some View {
         Text(text)
-            .font(.system(size: size))
+            .numberMotion(text)
+            .cardFont(size)
             .monospacedDigit()
             .tracking(-size * 0.03)
             .lineLimit(1)
@@ -35,7 +38,7 @@ struct Caption: View {
     init(_ text: String) { self.text = text }
 
     var body: some View {
-        Text(text).font(.system(size: 12)).foregroundStyle(.quiet).lineLimit(1).minimumScaleFactor(0.8)
+        Text(text).numberMotion(text).cardFont(12).foregroundStyle(.quiet).lineLimit(1).minimumScaleFactor(0.8)
     }
 }
 
@@ -47,8 +50,8 @@ struct Notice: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
-            Text(title).font(.system(size: 13, weight: .medium))
-            Text(action).font(.system(size: 12)).foregroundStyle(.quiet)
+            Text(title).cardFont(13, emphasis: true)
+            Text(action).cardFont(12).foregroundStyle(.quiet)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .accessibilityElement(children: .combine)

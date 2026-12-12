@@ -23,6 +23,7 @@ public struct GoalDayGrid: Sendable {
 }
 
 public struct GoalHeatmap: View {
+    @Environment(\.widgetLook) private var look
     private let grid: GoalDayGrid
     private let anchor: UnitPoint
 
@@ -34,7 +35,7 @@ public struct GoalHeatmap: View {
 
     public var body: some View {
         GeometryReader { bounds in
-            let layout = Layout(grid: grid, size: bounds.size, anchor: anchor)
+            let layout = Layout(grid: grid, size: bounds.size, anchor: anchor, look: look)
             ZStack(alignment: .topLeading) {
                 layout.path(0..<layout.elapsed).fill(.planner).widgetAccentable()
                 layout.path(layout.remainingStart..<layout.count).fill(.primary.opacity(0.12))
@@ -51,6 +52,7 @@ public struct GoalHeatmap: View {
 
     /// Three paths keep widget timelines small even for a full year of daily squares.
     private struct Layout {
+        let look: WidgetLook
         let count: Int
         let elapsed: Int
         let today: Int?
@@ -59,7 +61,8 @@ public struct GoalHeatmap: View {
         let origin: CGPoint
         var remainingStart: Int { today.map { $0 + 1 } ?? elapsed }
 
-        init(grid: GoalDayGrid, size: CGSize, anchor: UnitPoint) {
+        init(grid: GoalDayGrid, size: CGSize, anchor: UnitPoint, look: WidgetLook) {
+            self.look = look
             let step = grid.daysPerCell
             let cells = (grid.total + step - 1) / step
             count = cells
@@ -80,9 +83,11 @@ public struct GoalHeatmap: View {
                 for index in indices {
                     let x = origin.x + CGFloat(index % columns) * pitch
                     let y = origin.y + CGFloat(index / columns) * pitch
+                    let inset = pitch * min(0.35, max(0.06, look.spacing)) / 2
                     let rect = CGRect(x: x, y: y, width: pitch, height: pitch)
-                        .insetBy(dx: pitch * 0.11, dy: pitch * 0.11)
-                    path.addRoundedRect(in: rect, cornerSize: CGSize(width: pitch * 0.18, height: pitch * 0.18))
+                        .insetBy(dx: inset, dy: inset)
+                    if look.shape == .dots { path.addEllipse(in: rect) }
+                    else { path.addRoundedRect(in: rect, cornerSize: CGSize(width: pitch * 0.18, height: pitch * 0.18)) }
                 }
             }
         }

@@ -1,0 +1,121 @@
+import Foundation
+
+/// Stable WidgetKit identifiers double as keys in the local preferences.
+public enum StudioKind: String, Codable, CaseIterable, Identifiable, Sendable {
+    case heatmap = "goal-heatmap", study = "study-days", weekly = "weekly-target"
+    case goal1 = "countdown.1", goal2 = "countdown.2", goal3 = "countdown.3"
+    case habitMap = "habit-heatmap", streak = "habit", calendar = "habit-calendar"
+    case number, milestone = "days-since", today, list = "goal-list", deadlines = "weekly-deadlines", year
+    public var id: String { rawValue }
+    public static let countdowns: [Self] = [.goal1, .goal2, .goal3]
+    public var name: String {
+        switch self {
+        case .heatmap: "Goal Heatmap"
+        case .study: "Study Days"
+        case .weekly: "Weekly Target"
+        case .goal1: "Goal 1"
+        case .goal2: "Goal 2"
+        case .goal3: "Goal 3"
+        case .habitMap: "Habit Heatmap"
+        case .streak: "Habit streak"
+        case .calendar: "Habit Calendar"
+        case .number: "Number goal"
+        case .milestone: "Days Since"
+        case .today: "Today"
+        case .list: "Goal list"
+        case .deadlines: "Weekly Deadlines"
+        case .year: "Year and month"
+        }
+    }
+}
+
+public struct WidgetLook: Codable, Equatable, Sendable {
+    public enum Face: String, Codable, CaseIterable, Sendable { case system, rounded, serif, mono }
+    public enum Weight: String, Codable, CaseIterable, Sendable { case regular, medium, bold }
+    public enum Accent: String, Codable, CaseIterable, Sendable { case blue, teal, amber, rose, violet, graphite }
+    public enum Surface: String, Codable, CaseIterable, Sendable { case plain, gradient, photo }
+    public enum Motion: String, Codable, CaseIterable, Sendable { case roll, fade, off }
+    public enum Cell: String, Codable, CaseIterable, Sendable { case squares, dots }
+    public enum Position: String, Codable, CaseIterable, Sendable { case start, center, end }
+
+    public var font: Face = .system
+    public var weight: Weight = .regular
+    public var accent: Accent = .blue
+    public var background: Surface = .plain
+    public var photo: UUID?
+    public var position: Position = .center
+    public static let dimmingRange = 0.55...0.90
+    public var dim = 0.64
+    public var motion: Motion = .roll
+    public var shape: Cell = .squares
+    public var spacing = 0.20
+    public init() {}
+}
+
+public struct StudioSettings: Codable, Equatable, Sendable {
+    private var styles: [String: WidgetLook] = [:]
+    fileprivate var pins: [String: UUID] = [:]
+    fileprivate var targets: [String: Int] = [:]
+    public var study = StudyPlan()
+    public enum WeekStart: String, Codable, CaseIterable, Sendable {
+        case system, monday, sunday
+        public var weekday: Int {
+            switch self { case .monday: 2; case .sunday: 1; case .system: Calendar.current.firstWeekday }
+        }
+    }
+    public var weekStart: WeekStart = .system
+    public var showStudy = false
+    public var showWeekly = false
+
+    public init() {}
+    public func look(_ kind: StudioKind) -> WidgetLook {
+        var value = styles[kind.rawValue] ?? WidgetLook()
+        let dimming = WidgetLook.dimmingRange
+        value.dim = min(dimming.upperBound, max(dimming.lowerBound, value.dim))
+        value.spacing = min(0.35, max(0.06, value.spacing))
+        return value
+    }
+    public mutating func setLook(_ look: WidgetLook, for kind: StudioKind) {
+        var style = look
+        if style.background != .photo { style.photo = nil }
+        styles[kind.rawValue] = style == WidgetLook() ? nil : style
+    }
+    public var photos: Set<UUID> { Set(styles.values.compactMap(\.photo)) }
+    public mutating func pin(_ id: UUID?, for kind: StudioKind) { pins[kind.rawValue] = id }
+    public func pin(for kind: StudioKind) -> UUID? { pins[kind.rawValue] }
+    public mutating func setTarget(_ n: Int, for id: UUID) { targets[id.uuidString] = min(7, max(1, n)) }
+    public func target(for id: UUID) -> Int { min(7, max(1, targets[id.uuidString] ?? 5)) }
+}
+
+public extension AppData {
+    func countdown(_ slot: Int) -> DateGoal? {
+        guard StudioKind.countdowns.indices.contains(slot) else { return nil }
+        let pin = studio.pin(for: StudioKind.countdowns[slot])
+        return dateGoals.first { $0.id == pin } ?? (dateGoals.indices.contains(slot) ? dateGoals[slot] : nil)
+    }
+
+    var mainGoal: DateGoal? { dateGoals.leading(studio.pin(for: .heatmap)).first }
+    var studyGoal: DateGoal? { dateGoals.first { $0.id == studio.pin(for: .study) } ?? mainGoal }
+    func selectedHabits(for kind: StudioKind) -> [Habit] {
+        let pinned = studio.pin(for: kind)
+        if kind == .habitMap, let habit = habits.first(where: { $0.id == pinned }) { return [habit] }
+        return habits.leading(pinned)
+    }
+
+    mutating func cleanPins() {
+        let valid = Set(habits.map(\.id) + dateGoals.map(\.id) + numberGoals.map(\.id) + milestones.map(\.id))
+        studio.pins = studio.pins.filter { valid.contains($0.value) }
+        let habitIDs = Set(habits.map { $0.id.uuidString })
+        studio.targets = studio.targets.filter { habitIDs.contains($0.key) }
+    }
+}
+
+public extension Array where Element: Identifiable, Element.ID == UUID {
+    func leading(_ pin: UUID?) -> Self {
+        guard let pin, let index = firstIndex(where: { $0.id == pin }), index > 0 else { return self }
+        var copy = self
+        let match = copy.remove(at: index)
+        copy.insert(match, at: 0)
+        return copy
+    }
+}

@@ -18,13 +18,14 @@
 
 </div>
 
-MAC Widgets counts the days to what matters to you and keeps it on your desktop. It is a small native app with 13 widgets. It needs no account, sends nothing over the network, and uses no third-party code.
+MAC Widgets counts the days to what matters to you and keeps it on your desktop. It is a native app with 15 widgets and 29 size layouts. It needs no account, sends nothing over the network, and uses no third-party code.
 
 ## Contents
 
 - [Features](#features)
 - [Install](#install)
 - [Use](#use)
+- [Widget Studio](#widget-studio)
 - [Widgets](#widgets)
 - [Your data](#your-data)
 - [Troubleshooting](#troubleshooting)
@@ -34,6 +35,9 @@ MAC Widgets counts the days to what matters to you and keeps it on your desktop.
 
 ## Features
 
+- **Widget Studio** lets you preview a widget, change its typeface and colours, or choose a photo from your Mac.
+- **Study Days** counts the days you plan to study before a deadline.
+- **Weekly Target** shows how many days you checked in this week and how many more you need.
 - **Date goals:** days left to a date, with one square for every day on the way.
 - **Number goals:** progress to a number, such as 40 of 100 problems, and the pace you need to finish on time.
 - **Habits:** daily check-ins, streaks and a heatmap of the last 26 weeks.
@@ -41,7 +45,7 @@ MAC Widgets counts the days to what matters to you and keeps it on your desktop.
 - **Year and month progress:** how much is gone and how many days are left.
 - **Menu bar panel:** check in and update numbers without opening the app.
 - **Widgets that stay right:** they are planned ahead, so day counts change at midnight even when the app is closed.
-- **Light and dark mode,** VoiceOver labels, and support for Reduce Transparency.
+- **Light and dark mode,** VoiceOver labels, and support for Reduce Motion and Reduce Transparency.
 
 ## Install
 
@@ -80,8 +84,9 @@ Open **MAC Widgets** from Applications or from its icon in the menu bar. The app
 |---|---|
 | Add something | Click **+** and choose what to add. In a list, press Command-N. |
 | Edit or delete | Click **…** at the end of a row, or right-click the row. |
-| Choose the main goal | In **Dates**, drag a goal to the top. It leads on **Today** and in the Goal Heatmap widget. |
-| Check in a habit | Click it on **Today**, in the menu bar panel, or in the Habit streak widget. |
+| Open Widget Studio | Click the sliders beside **+** or press Command-Comma. |
+| Choose the main goal | In **Dates**, drag a goal to the top or pin a goal in **Widget Studio → Goal Heatmap → Content**. It leads on **Today**, in the menu bar and in Goal Heatmap. |
+| Check in a habit | Click it on **Today**, in the menu bar panel, or in the Habit streak or Weekly Target widget. |
 | Correct a past day | In **Habits**, click the calendar of a habit, then click the day. |
 | Update a number | Use **−** and **+**, or click the number and type. It is saved while you type. |
 
@@ -99,11 +104,30 @@ With the keyboard:
 
 ### Read the heatmaps
 
-**Goal heatmap:** filled squares are days that have passed, the outlined square is today, and grey squares are days still to come. Goals longer than 1,096 days use one square for several days, and the widget says how many.
+**Goal Heatmap** fills in past days, outlines today and leaves future days faint. For goals longer than 1,096 days, the caption tells you how many days each cell represents.
 
-**Habit heatmap:** each column is a week. A stronger square means you did more of your habits that day.
+**Habit Heatmap** shows one week per column. Stronger colours mean you completed more of your habits that day.
 
 <br clear="right">
+
+## Widget Studio
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="Support/StudioDark.png">
+  <img src="Support/StudioLight.png" width="760" alt="Six widget examples including a violet dotted countdown, a serif Study Days card and a Weekly Target with four check-ins">
+</picture>
+
+1. Open the main window and click the **sliders** beside **+**. Choose a widget from the menu at the top right.
+2. Try the supported sizes. Switch between **My data** and **Sample**, or choose **Tomorrow** to preview the next day. These switches only affect the preview.
+3. Under **Style**, choose System, Rounded, Serif or Mono, then adjust the weight and accent. Pick a plain background, a gradient or a local JPEG, PNG or HEIC photo. Use **Crop** to align the photo and **Dim** to keep text readable. Both heatmaps also support dots, squares and adjustable spacing.
+4. Choose **Roll** for changing digits, **Fade** for a crossfade or **Off** for still updates. The app respects Reduce Motion. On the desktop, macOS controls when updates animate. Tinted appearances may hide custom backgrounds.
+5. Use **Content** where available to pin an item. Switch widgets to edit several at once. **Copy style from** leaves your pinned items alone. **Reset style** restores the selected widget's appearance. **Save** applies all edits and **Cancel** discards them.
+
+### Plan a study week
+
+- In **Study Days → Content**, select a goal or follow your main goal. Choose the weekdays you study and whether to include today. Counting begins no earlier than the goal's start date and excludes the deadline. A Monday-to-Friday schedule with a Friday exam gives you four study days on Monday morning if you include today.
+- In **Weekly Target → Content**, choose a habit and set its target from 1 to 7 days. Each habit starts at 5. Use the Mac's first day of the week or choose Monday or Sunday. Clicking the widget checks in once for today. To correct a check-in, use the calendar in **Habits**.
+- Both widgets have an option to show their progress on the app's **Today** screen.
 
 ## Widgets
 
@@ -115,37 +139,39 @@ With the keyboard:
 | Widget | Small | Medium | Large |
 |---|---|---|---|
 | **Today** | Next deadline and habits done | The same, with a progress ring | |
-| **Goal Heatmap** | First date goal | First date goal with its date | Up to three date goals |
+| **Goal Heatmap** | Main date goal | Main date goal with its date | Up to three date goals |
+| **Study Days** | Scheduled days left | Count with weekday schedule | |
+| **Weekly Target** | Check-ins and target | Weekly strip and progress bar | |
 | **Goal 1, Goal 2, Goal 3** | Countdown to that date goal | | |
 | **Goal list** | | Three nearest date goals | Eight nearest date goals |
 | **Weekly Deadlines** | | Next three in seven days | Next eight in seven days |
 | **Number goal** | First number goal | Up to three | |
 | **Habit streak** | First habit | Up to three | |
-| **Habit Heatmap** | All habits, 7 weeks | All habits, 16 weeks | Up to three habits, one by one |
+| **Habit Heatmap** | One or all habits, 7 weeks | One or all habits, 16 weeks | Up to three habits, one by one |
 | **Habit Calendar** | | First habit, this month | First habit, this month |
 | **Days Since** | First milestone | First two milestones | |
 | **Year and month** | Year | Year and month | |
 
-Widgets show your items in the order of the app's lists, so drag an item up to bring it onto a widget. Clicking a habit in the Habit streak widget marks it done for today. A second click changes nothing, so you cannot undo it by accident. Clicking any other widget opens the app.
+The table shows the default selections. A pin takes priority over list order and follows the item when you reorder it. Deleting the item restores the automatic selection. Clicking Habit streak or Weekly Target checks in for today. A second click leaves the check-in in place. Other widgets open the app.
 
 ### Limits
 
-- You cannot choose an item for a single widget. That needs a tool that only comes with Xcode, so the order of your lists decides.
+- Copies and sizes of one widget share settings. To show three different countdowns, set up **Goal 1**, **Goal 2** and **Goal 3** separately.
 - The app is signed for the Mac that built it. To give a ready-made copy to others, you need an Apple Developer account. Anyone can build their own copy from this repository.
 
 ## Your data
 
-Everything stays in one readable file on your Mac:
+Goals and Studio preferences live in `data.json`. The app saves resized copies of your photos in `Backgrounds/` and leaves the originals alone. Both are in the same local folder.
 
 ```
-~/Library/Application Support/MAC Widgets/data.json
+~/Library/Application Support/MAC Widgets/
 ```
 
-- **Back up:** quit the app and copy the file.
-- **Restore:** quit the app, put the copy back, and open the app again.
+- To **back up**, quit the app and copy the entire folder, including any photos.
+- To **restore**, quit the app, put the folder back and reopen the app.
 - **Damaged file:** the app keeps it beside the new one as `data.broken-<date>-<time>.json` and tells you, instead of overwriting it.
 
-The widgets can read this file but not change it.
+Widgets have read-only access to this folder. A saved photo copy is removed when you save a style change that leaves it unused.
 
 ## Troubleshooting
 
@@ -205,7 +231,7 @@ If you installed with Homebrew:
 pkill -x "MAC Widgets"; brew uninstall mac-widgets && brew untap prem-raichura/mac-widgets; rm -rf "/Applications/MAC Widgets.app"
 ```
 
-To delete your goals, habits and milestones too, run this as well. It cannot be undone:
+To delete your goals, habits, milestones, settings and saved background copies too, run this as well. It cannot be undone:
 
 ```sh
 rm -rf "$HOME/Library/Application Support/MAC Widgets"
@@ -224,12 +250,13 @@ scripts/build.sh                # build, install and open
 |---|---|
 | `Sources/MACWidgetsCore` | Dates, goals, habits, saving, and the drawing that the app and the widgets share |
 | `Sources/MACWidgetsApp` | The window and the menu bar panel |
-| `Sources/MACWidgetsExtension` | The 13 widgets |
+| `Sources/MACWidgetsCards` | The SwiftUI views shared by the Studio preview and desktop widgets |
+| `Sources/MACWidgetsExtension` | WidgetKit configurations and timelines for all 15 widgets |
 | `Support` | Logo, pictures, property lists and the widget's permissions |
 | `scripts` | Build and install |
 | `Formula` | The Homebrew formula |
 
-The app writes `data.json`. The widgets run in a sandbox and only read it. Each time you change something, the app saves the file and asks macOS to redraw the widgets.
+The app writes `data.json` and the local background images. The widgets read them in a sandbox. Each time you change something, the app saves the file and asks macOS to redraw the widgets.
 
 ### Versions
 

@@ -27,6 +27,7 @@ extension PlannerSection {
 
 struct EditorView: View {
     let model: AppModel
+    @State private var studioShown = false
 
     /// A native window with a standard toolbar, so that the close button, the tabs and Add share one bar.
     static func makeWindow(for model: AppModel) -> NSWindow {
@@ -56,7 +57,19 @@ struct EditorView: View {
                     .pickerStyle(.segmented)
                     .labelsHidden()
                 }
+                ToolbarItem(placement: .primaryAction) {
+                    Button("Widget Studio", systemImage: "slider.horizontal.3") {
+                        guard !model.isEditing else { return }
+                        model.isEditing = true
+                        studioShown = true
+                    }
+                    .help("Widget Studio · Customize your widgets")
+                    .keyboardShortcut(",", modifiers: .command)
+                }
                 ToolbarItem(placement: .primaryAction) { addControl }
+            }
+            .sheet(isPresented: $studioShown, onDismiss: { model.isEditing = false }) {
+                WidgetStudio(model: model)
             }
             .onAppear { model.refreshToday() }
     }

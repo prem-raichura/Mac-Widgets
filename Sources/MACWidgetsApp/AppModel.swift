@@ -88,6 +88,7 @@ final class AppModel {
     func update(_ change: (inout AppData) -> Void) -> Bool {
         var next = data
         change(&next)
+        next.cleanPins()
         guard next != data else { return true }
         if let savingProblem {
             alert("The change was not saved", savingProblem)
@@ -154,5 +155,36 @@ final class AppModel {
         alert.messageText = title
         alert.informativeText = text
         alert.runModal()
+    }
+}
+
+extension AppModel {
+    func photo(_ id: UUID?) -> CGImage? { store.photo(id) }
+
+    /// Commit new files before the JSON. Only discard the old files after a successful save.
+    @discardableResult
+    func saveStudio(_ settings: StudioSettings, imports: [UUID: Data]) -> Bool {
+        let previous = data.studio.photos
+        let needed = settings.photos
+        var created = Set<UUID>()
+        var committed = false
+        defer {
+            let obsolete = committed ? previous.subtracting(needed) : created
+            for id in obsolete { try? FileManager.default.removeItem(at: store.photoURL(id)) }
+        }
+        do {
+            for id in needed.subtracting(previous) {
+                guard let bytes = imports[id] else { throw CocoaError(.fileNoSuchFile) }
+                let file = store.photoURL(id)
+                try FileManager.default.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
+                try bytes.write(to: file, options: .withoutOverwriting)
+                created.insert(id)
+            }
+        } catch {
+            alert("Could not save the background", error.localizedDescription)
+            return false
+        }
+        committed = update { $0.studio = settings }
+        return committed
     }
 }

@@ -2,20 +2,9 @@ import MACWidgetsCore
 import SwiftUI
 import WidgetKit
 
-struct YearWidget: Widget {
-    var body: some WidgetConfiguration {
-        StaticConfiguration(kind: "year", provider: GoalProvider()) { entry in
-            YearView(today: entry.today).containerBackground(.background, for: .widget)
-        }
-        .configurationDisplayName("Year and month")
-        .description("How much of the year and month is gone.")
-        .supportedFamilies([.systemSmall, .systemMedium])
-    }
-}
-
 struct YearView: View {
     let today: Day
-    @Environment(\.widgetFamily) private var family
+    let family: WidgetFamily
 
     var body: some View {
         let progress = YearProgress(on: today)

@@ -2,20 +2,9 @@ import MACWidgetsCore
 import SwiftUI
 import WidgetKit
 
-struct TodayWidget: Widget {
-    var body: some WidgetConfiguration {
-        StaticConfiguration(kind: "today", provider: GoalProvider()) { entry in
-            TodaySummary(entry: entry).containerBackground(.background, for: .widget)
-        }
-        .configurationDisplayName("Today")
-        .description("Your daily check-ins and next deadline.")
-        .supportedFamilies([.systemSmall, .systemMedium])
-    }
-}
-
-private struct TodaySummary: View {
+struct TodaySummary: View {
     let entry: GoalEntry
-    @Environment(\.widgetFamily) private var family
+    let family: WidgetFamily
 
     var body: some View {
         if let data = entry.data {
@@ -27,11 +16,11 @@ private struct TodaySummary: View {
                     Title(entry.date.formatted(.dateTime.weekday(.abbreviated).month(.abbreviated).day()))
                     Spacer(minLength: 0)
                     if let next {
-                        Text(next.title).font(.system(size: 14, weight: .medium)).lineLimit(1)
+                        Text(next.title).cardFont(14, emphasis: true).lineLimit(1)
                         let days = entry.today.days(to: next.date)
                         Figure(text: days == 0 ? "Today" : GoalStatus.upcoming(days).label, size: 26)
                     } else {
-                        Text("No upcoming deadlines").font(.system(size: 14, weight: .medium)).lineLimit(2)
+                        Text("No upcoming deadlines").cardFont(14, emphasis: true).lineLimit(2)
                     }
                     if family == .systemSmall {
                         Caption(count > 0 ? "\(done) of \(count) habits done" : "Add a habit").padding(.top, 4)
@@ -60,20 +49,9 @@ private struct TodaySummary: View {
     }
 }
 
-struct WeeklyDeadlinesWidget: Widget {
-    var body: some WidgetConfiguration {
-        StaticConfiguration(kind: "weekly-deadlines", provider: GoalProvider()) { entry in
-            WeeklyDeadlines(entry: entry).containerBackground(.background, for: .widget)
-        }
-        .configurationDisplayName("Weekly Deadlines")
-        .description("Date goals and unfinished number goals due in the next seven days.")
-        .supportedFamilies([.systemMedium, .systemLarge])
-    }
-}
-
-private struct WeeklyDeadlines: View {
+struct WeeklyDeadlines: View {
     let entry: GoalEntry
-    @Environment(\.widgetFamily) private var family
+    let family: WidgetFamily
 
     var body: some View {
         if let data = entry.data {
@@ -86,11 +64,11 @@ private struct WeeklyDeadlines: View {
                     if deadlines.count > limit { Caption("+\(deadlines.count - limit) more") }
                 }
                 if deadlines.isEmpty {
-                    Text("No deadlines this week").font(.system(size: 14))
+                    Text("No deadlines this week").cardFont(14)
                 }
                 ForEach(deadlines.prefix(limit)) { deadline in
                     HStack(spacing: 9) {
-                        Text(deadline.title).font(.system(size: 14, weight: .medium)).lineLimit(1)
+                        Text(deadline.title).cardFont(14, emphasis: true).lineLimit(1)
                         Spacer(minLength: 0)
                         Caption(deadline.date == entry.today ? "Today"
                             : deadline.date.startOfDay().formatted(.dateTime.weekday(.abbreviated).day())).fixedSize()
@@ -107,23 +85,12 @@ private struct WeeklyDeadlines: View {
     }
 }
 
-struct DaysSinceWidget: Widget {
-    var body: some WidgetConfiguration {
-        StaticConfiguration(kind: "days-since", provider: GoalProvider()) { entry in
-            MilestoneSummary(entry: entry).containerBackground(.background, for: .widget)
-        }
-        .configurationDisplayName("Days Since")
-        .description("Count the days since a milestone.")
-        .supportedFamilies([.systemSmall, .systemMedium])
-    }
-}
-
-private struct MilestoneSummary: View {
+struct MilestoneSummary: View {
     let entry: GoalEntry
-    @Environment(\.widgetFamily) private var family
+    let family: WidgetFamily
 
     var body: some View {
-        if let items = entry.data?.milestones {
+        if let items = entry.data?.milestones.leading(entry.data?.studio.pin(for: .milestone)) {
             if items.isEmpty {
                 Notice(title: "Days since", action: "Add a milestone.", section: .milestones)
             } else {

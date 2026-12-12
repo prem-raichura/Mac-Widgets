@@ -2,23 +2,12 @@ import MACWidgetsCore
 import SwiftUI
 import WidgetKit
 
-struct HabitHeatmapWidget: Widget {
-    var body: some WidgetConfiguration {
-        StaticConfiguration(kind: "habit-heatmap", provider: GoalProvider()) { entry in
-            HeatmapView(entry: entry).containerBackground(.background, for: .widget)
-        }
-        .configurationDisplayName("Habit Heatmap")
-        .description("Each square is a day. Stronger squares show more habits completed.")
-        .supportedFamilies([.systemSmall, .systemMedium, .systemLarge])
-    }
-}
-
 struct HeatmapView: View {
     let entry: GoalEntry
-    @Environment(\.widgetFamily) private var family
+    let family: WidgetFamily
 
     var body: some View {
-        if let habits = entry.data?.habits {
+        if let habits = entry.data?.selectedHabits(for: .habitMap) {
             if habits.isEmpty {
                 Notice(title: "Habit Heatmap", action: "Add your first habit.", section: .habits)
             } else if family == .systemLarge {
@@ -47,23 +36,13 @@ struct HeatmapView: View {
     }
 }
 
-struct HabitCalendarWidget: Widget {
-    var body: some WidgetConfiguration {
-        StaticConfiguration(kind: "habit-calendar", provider: GoalProvider()) { entry in
-            HabitCalendarView(entry: entry).containerBackground(.background, for: .widget)
-        }
-        .configurationDisplayName("Habit Calendar")
-        .description("See this month’s check-ins for your first habit.")
-        .supportedFamilies([.systemMedium, .systemLarge])
-    }
-}
-
 struct HabitCalendarView: View {
+    @Environment(\.widgetLook) private var look
     let entry: GoalEntry
-    @Environment(\.widgetFamily) private var family
+    let family: WidgetFamily
 
     var body: some View {
-        if let habits = entry.data?.habits {
+        if let habits = entry.data?.selectedHabits(for: .calendar) {
             if let habit = habits.first {
                 let month = MonthGrid(on: entry.today)
                 let total = month.days.count { habit.doneDays.contains($0) }
@@ -100,7 +79,7 @@ struct HabitCalendarView: View {
                             }
                         }
                     }
-                    .font(.system(size: large ? 13 : 10, weight: .medium))
+                    .cardFont(large ? 13 : 10, emphasis: true)
                     .frame(width: large ? nil : 184)
                 }
                 .accessibilityElement(children: .ignore)
@@ -119,7 +98,7 @@ struct HabitCalendarView: View {
         return Text(String(day.day))
             .foregroundStyle(done ? Color.white : Color.primary)
             .frame(width: size, height: size)
-            .background(done ? Color.plannerFill : .clear, in: Circle())
+            .background(done ? look.accent.color(dark: false) : .clear, in: Circle())
             .overlay {
                 if day == entry.today {
                     Circle().strokeBorder(.planner, lineWidth: 1)

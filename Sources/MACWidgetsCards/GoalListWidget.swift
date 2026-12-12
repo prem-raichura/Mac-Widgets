@@ -2,20 +2,9 @@ import MACWidgetsCore
 import SwiftUI
 import WidgetKit
 
-struct GoalListWidget: Widget {
-    var body: some WidgetConfiguration {
-        StaticConfiguration(kind: "goal-list", provider: GoalProvider()) { entry in
-            GoalListView(entry: entry).containerBackground(.background, for: .widget)
-        }
-        .configurationDisplayName("Goal list")
-        .description("Your next goals, nearest first.")
-        .supportedFamilies([.systemMedium, .systemLarge])
-    }
-}
-
 struct GoalListView: View {
     let entry: GoalEntry
-    @Environment(\.widgetFamily) private var family
+    let family: WidgetFamily
 
     var body: some View {
         if let goals = entry.data?.dateGoals {
@@ -54,7 +43,7 @@ private struct GoalListRow: View {
         let status = goal.status(on: today)
         HStack(spacing: 10) {
             VStack(alignment: .leading, spacing: 1) {
-                Text(goal.title).font(.system(size: 14, weight: .medium)).lineLimit(1)
+                Text(goal.title).cardFont(14, emphasis: true).lineLimit(1)
                 Caption(goal.target.shortDate(seenFrom: today))
             }
             Spacer(minLength: 8)
@@ -66,6 +55,7 @@ private struct GoalListRow: View {
                     Figure(text: status.unit, size: 24)
                 }
             }
+            .foregroundStyle(.planner)
             .fixedSize()
         }
         .accessibilityElement(children: .ignore)

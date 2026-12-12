@@ -25,6 +25,7 @@ public struct HabitGrid: Sendable {
 }
 
 public struct HabitHeatmap: View {
+    @Environment(\.widgetLook) private var look
     private let grid: HabitGrid
     private let today: Day
     private let alignment: Alignment
@@ -39,13 +40,13 @@ public struct HabitHeatmap: View {
         GeometryReader { geometry in
             let columns = CGFloat(grid.weeks.count)
             let pitch = min(geometry.size.width / columns, geometry.size.height / 7)
-            let gap = max(1, pitch * 0.2)
+            let gap = pitch * min(0.35, max(0.06, look.spacing))
             let side = max(0, pitch - gap)
             HStack(spacing: gap) {
                 ForEach(grid.weeks.indices, id: \.self) { index in
                     VStack(spacing: gap) {
                         ForEach(grid.weeks[index], id: \.day) { cell in
-                            let square = RoundedRectangle(cornerRadius: side * 0.26)
+                            let square = RoundedRectangle(cornerRadius: side * (look.shape == .dots ? 0.5 : 0.26))
                             square.fill(cell.fraction == 0 ? AnyShapeStyle(.primary) : AnyShapeStyle(.planner))
                                 .opacity(opacity(cell.fraction))
                                 .overlay {

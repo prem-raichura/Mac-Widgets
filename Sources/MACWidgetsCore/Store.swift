@@ -3,6 +3,7 @@ import Foundation
 /// Everything the app saves and the widgets show.
 public struct AppData: Codable, Equatable, Sendable {
     public var version = 1
+    public var studio = StudioSettings()
     public var dateGoals: [DateGoal]
     public var numberGoals: [NumberGoal]
     public var habits: [Habit]
@@ -18,6 +19,8 @@ public struct AppData: Codable, Equatable, Sendable {
 
     public init(from decoder: any Decoder) throws {
         let values = try decoder.container(keyedBy: CodingKeys.self)
+        // Optional settings must never prevent older goals from loading.
+        studio = (try? values.decode(StudioSettings.self, forKey: .studio)) ?? StudioSettings()
         version = try values.decode(Int.self, forKey: .version)
         dateGoals = try values.decode([DateGoal].self, forKey: .dateGoals)
         numberGoals = try values.decode([NumberGoal].self, forKey: .numberGoals)

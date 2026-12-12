@@ -2,23 +2,12 @@ import MACWidgetsCore
 import SwiftUI
 import WidgetKit
 
-struct GoalHeatmapWidget: Widget {
-    var body: some WidgetConfiguration {
-        StaticConfiguration(kind: "goal-heatmap", provider: GoalProvider()) { entry in
-            GoalHeatmapView(entry: entry).containerBackground(.background, for: .widget)
-        }
-        .configurationDisplayName("Goal Heatmap")
-        .description("Days from start to deadline. Filled squares have passed and today is outlined.")
-        .supportedFamilies([.systemSmall, .systemMedium, .systemLarge])
-    }
-}
-
 struct GoalHeatmapView: View {
     let entry: GoalEntry
-    @Environment(\.widgetFamily) private var family
+    let family: WidgetFamily
 
     var body: some View {
-        if let goals = entry.data?.dateGoals {
+        if let goals = entry.data?.dateGoals.leading(entry.data?.studio.pin(for: .heatmap)) {
             if let first = goals.first {
                 Group {
                     switch family {
@@ -49,7 +38,7 @@ private struct GoalHeatmapSmall: View {
         VStack(alignment: .leading, spacing: 7) {
             Title(goal.title)
             GoalHeatmap(grid: grid, anchor: .topLeading)
-            Text(goal.status(on: today).label).font(.system(size: 13, weight: .medium)).lineLimit(1)
+            Text(goal.status(on: today).label).numberMotion(goal.status(on: today).label).cardFont(13, emphasis: true).lineLimit(1)
             if let scale = grid.scale { Caption(scale) }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -92,7 +81,7 @@ private struct GoalHeatmapRow: View {
                 Title(goal.title)
                 if let scale = grid.scale { Caption(scale) }
                 Spacer(minLength: 8)
-                Text(goal.status(on: today).label).font(.system(size: 13, weight: .medium)).fixedSize()
+                Text(goal.status(on: today).label).numberMotion(goal.status(on: today).label).cardFont(13, emphasis: true).fixedSize()
             }
             GoalHeatmap(grid: grid, anchor: .topLeading)
         }
@@ -102,7 +91,7 @@ private struct GoalHeatmapRow: View {
 
 extension GoalDayGrid {
     /// Says how many days a square stands for, unless it is one.
-    fileprivate var scale: String? { daysPerCell > 1 ? "\(daysPerCell) days per square" : nil }
+    fileprivate var scale: String? { daysPerCell > 1 ? "\(daysPerCell) days per cell" : nil }
 }
 
 extension View {

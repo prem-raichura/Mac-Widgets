@@ -2,23 +2,12 @@ import MACWidgetsCore
 import SwiftUI
 import WidgetKit
 
-struct HabitWidget: Widget {
-    var body: some WidgetConfiguration {
-        StaticConfiguration(kind: "habit", provider: GoalProvider()) { entry in
-            HabitView(entry: entry).containerBackground(.background, for: .widget)
-        }
-        .configurationDisplayName("Habit streak")
-        .description("Click a habit to mark it done today.")
-        .supportedFamilies([.systemSmall, .systemMedium])
-    }
-}
-
 struct HabitView: View {
     let entry: GoalEntry
-    @Environment(\.widgetFamily) private var family
+    let family: WidgetFamily
 
     var body: some View {
-        if let habits = entry.data?.habits {
+        if let habits = entry.data?.selectedHabits(for: .streak) {
             if let first = habits.first {
                 if family == .systemSmall {
                     HabitCard(habit: first, today: entry.today)
@@ -27,8 +16,9 @@ struct HabitView: View {
                     VStack(spacing: 0) {
                         ForEach(habits.prefix(3)) { habit in
                             Link(destination: DeepLink.markHabitDone(habit.id).url) {
-                                HabitLine(habit: habit, today: entry.today)
+                                HabitLine(habit: habit, today: entry.today).foregroundStyle(Color.primary)
                             }
+                            .buttonStyle(.plain)
                             .frame(maxHeight: 46)
                         }
                     }
@@ -72,7 +62,7 @@ private struct HabitLine: View {
     var body: some View {
         HStack(spacing: 10) {
             DoneMark(isDone: habit.doneDays.contains(today))
-            Text(habit.title).font(.system(size: 14, weight: .medium)).lineLimit(1)
+            Text(habit.title).cardFont(14, emphasis: true).lineLimit(1)
             Spacer(minLength: 0)
             DayCells(habit: habit, today: today).frame(width: 130)
             Figure(text: "\(habit.streak(on: today))", size: 24).frame(width: 36, alignment: .trailing)
@@ -88,7 +78,7 @@ private struct DoneMark: View {
 
     var body: some View {
         Image(systemName: isDone ? "checkmark.circle.fill" : "circle")
-            .font(.system(size: 16))
+            .cardFont(16)
             .foregroundStyle(isDone ? .planner : .quiet)
             .widgetAccentable()
     }

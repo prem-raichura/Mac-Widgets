@@ -10,10 +10,11 @@ struct MenuView: View {
         VStack(alignment: .leading, spacing: 16) {
             ScrollView {
                 VStack(alignment: .leading, spacing: 18) {
-                    if let goal = model.data.dateGoals.first {
+                    if let goal = model.data.mainGoal {
                         HStack(alignment: .center, spacing: 20) {
                             GoalFigure(goal: goal, today: model.today, size: 46, shortDate: true).fixedSize()
                             GoalSquares(goal: goal, today: model.today, anchor: .trailing).frame(height: 66)
+                                .environment(\.widgetLook, model.data.studio.look(.heatmap))
                         }
                         Divider()
                     }

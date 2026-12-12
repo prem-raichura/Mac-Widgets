@@ -6,6 +6,9 @@ All notable changes to MAC Widgets. Versions follow [Semantic Versioning](https:
 
 ### Added
 
+- Widget Studio with live previews, pinned items, per-widget fonts, weights, accents, gradients, local photos and motion controls.
+- Study Days with selectable weekdays and Weekly Target with per-habit goals, plus optional progress on Today.
+- Adjustable dots, squares and spacing for both heatmaps. Styles can be copied between widgets and reset individually.
 - Commands in the README to remove the app.
 
 ## 2.1.0 (2026-12-12)

@@ -1,0 +1,150 @@
+import MACWidgetsCore
+import SwiftUI
+import WidgetKit
+
+public extension StudioKind {
+    var sizes: [WidgetFamily] {
+        switch self {
+        case .goal1, .goal2, .goal3: [.systemSmall]
+        case .heatmap, .habitMap: [.systemSmall, .systemMedium, .systemLarge]
+        case .calendar, .list, .deadlines: [.systemMedium, .systemLarge]
+        default: [.systemSmall, .systemMedium]
+        }
+    }
+}
+
+public extension WidgetLook.Face {
+    var design: Font.Design {
+        switch self {
+        case .system: .default
+        case .rounded: .rounded
+        case .serif: .serif
+        case .mono: .monospaced
+        }
+    }
+}
+
+private struct CardFont: ViewModifier {
+    @Environment(\.widgetLook) private var look
+    let size: CGFloat
+    let emphasis: Bool
+    func body(content: Content) -> some View {
+        let weight: Font.Weight = switch look.weight {
+        case .regular: emphasis ? .medium : .regular
+        case .medium: emphasis ? .semibold : .medium
+        case .bold: .bold
+        }
+        content.font(.system(size: size, weight: weight, design: look.font.design))
+    }
+}
+
+private struct NumberMotion: ViewModifier {
+    @Environment(\.widgetLook) private var look
+    @Environment(\.accessibilityReduceMotion) private var reduce
+    let value: String
+    func body(content: Content) -> some View {
+        let animate = !reduce && look.motion != .off
+        content
+            .contentTransition(animate ? (look.motion == .roll ? .numericText() : .opacity) : .identity)
+            .animation(animate ? .smooth(duration: 0.36) : nil, value: value)
+    }
+}
+
+extension View {
+    func cardFont(_ size: CGFloat, emphasis: Bool = false) -> some View {
+        modifier(CardFont(size: size, emphasis: emphasis))
+    }
+    func numberMotion(_ text: String) -> some View { modifier(NumberMotion(value: text)) }
+}
+
+/// SwiftUI draws the same layout for the Studio preview and for the desktop.
+public struct WidgetCard: View {
+    public let kind: StudioKind
+    public let entry: GoalEntry
+    public let family: WidgetFamily
+    private let preview: Bool
+    @Environment(\.widgetRenderingMode) private var mode
+    @Environment(\.showsWidgetContainerBackground) private var showsBackground
+    @Environment(\.colorScheme) private var scheme
+    @Environment(\.accessibilityReduceMotion) private var reduce
+
+    public init(kind: StudioKind, entry: GoalEntry, family: WidgetFamily, preview: Bool = false) {
+        self.kind = kind
+        self.entry = entry
+        self.family = family
+        self.preview = preview
+    }
+
+    private var look: WidgetLook {
+        var value = entry.data?.studio.look(kind) ?? WidgetLook()
+        if (!preview && (mode != .fullColor || !showsBackground)) || (value.background == .photo && entry.photo == nil) {
+            value.background = .plain
+        }
+        return value
+    }
+
+    public var body: some View {
+        let style = look
+        let card = content
+            .contentTransition(reduce || style.motion == .off ? .identity : .opacity)
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .environment(\.widgetLook, style)
+            .environment(\.colorScheme, style.background == .plain ? scheme : .dark)
+            .transaction { transaction in
+                if reduce || style.motion == .off { transaction.animation = nil; transaction.disablesAnimations = true }
+            }
+        if preview {
+            card.padding(16)
+                .frame(width: family == .systemSmall ? 164 : 344, height: family == .systemLarge ? 344 : 164)
+                .background { backdrop(style) }
+                .clipShape(.rect(cornerRadius: 24))
+                .allowsHitTesting(false)
+        } else {
+            card.containerBackground(for: .widget) { backdrop(style) }
+        }
+    }
+
+    @ViewBuilder private func backdrop(_ style: WidgetLook) -> some View {
+        switch style.background {
+        case .plain: Color(nsColor: .windowBackgroundColor)
+        case .gradient:
+            let tint = style.accent.color(dark: false)
+            LinearGradient(colors: [tint.opacity(0.85), tint.opacity(0.32), .black.opacity(0.96)],
+                           startPoint: .topLeading, endPoint: .bottomTrailing)
+                .background(.black)
+                .overlay(.black.opacity(0.22))
+        case .photo:
+            if let photo = entry.photo {
+                let anchor: Alignment = style.position == .start ? .topLeading : style.position == .end ? .bottomTrailing : .center
+                GeometryReader { proxy in
+                    Image(decorative: photo, scale: 1)
+                        .resizable().scaledToFill()
+                        .frame(width: proxy.size.width, height: proxy.size.height, alignment: anchor)
+                        .clipped()
+                        .overlay(.black.opacity(style.dim))
+                        .overlay(LinearGradient(colors: [.black.opacity(0.18), .clear, .black.opacity(0.25)],
+                                                startPoint: .top, endPoint: .bottom))
+                }
+            }
+        }
+    }
+
+    @ViewBuilder private var content: some View {
+        switch kind {
+        case .heatmap: GoalHeatmapView(entry: entry, family: family)
+        case .goal1, .goal2, .goal3:
+            CountdownView(entry: entry, slot: StudioKind.countdowns.firstIndex(of: kind) ?? 0)
+        case .calendar: HabitCalendarView(entry: entry, family: family)
+        case .habitMap: HeatmapView(entry: entry, family: family)
+        case .streak: HabitView(entry: entry, family: family)
+        case .number: NumberView(entry: entry, family: family)
+        case .today: TodaySummary(entry: entry, family: family)
+        case .year: YearView(today: entry.today, family: family)
+        case .list: GoalListView(entry: entry, family: family)
+        case .deadlines: WeeklyDeadlines(entry: entry, family: family)
+        case .milestone: MilestoneSummary(entry: entry, family: family)
+        case .study: StudyDaysCard(entry: entry, family: family)
+        case .weekly: WeeklyTargetCard(entry: entry, family: family)
+        }
+    }
+}

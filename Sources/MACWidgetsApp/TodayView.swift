@@ -9,6 +9,7 @@ struct TodayView: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 0) {
                     hero
+                    progress
                     Divider().padding(.vertical, 36)
                     HStack(alignment: .top, spacing: 44) {
                         column("Habits", section: .habits) { habits }
@@ -26,9 +27,9 @@ struct TodayView: View {
         }
     }
 
-    /// The first date goal leads, as it does in the Goal Heatmap widget.
+    /// Uses the same pin as Goal Heatmap.
     private var hero: some View {
-        let goal = model.data.dateGoals.first ?? .year(of: model.today)
+        let goal = model.data.mainGoal ?? .year(of: model.today)
         return HStack(alignment: .center, spacing: 48) {
             VStack(alignment: .leading, spacing: 0) {
                 GoalFigure(goal: goal, today: model.today, size: 92)
@@ -38,7 +39,30 @@ struct TodayView: View {
             }
             .fixedSize()
             GoalSquares(goal: goal, today: model.today, anchor: .trailing)
+                .environment(\.widgetLook, model.data.studio.look(.heatmap))
                 .frame(maxWidth: .infinity, minHeight: 130, maxHeight: 150)
+        }
+    }
+
+    @ViewBuilder private var progress: some View {
+        let data = model.data
+        if data.studio.showStudy || data.studio.showWeekly {
+            HStack(spacing: 28) {
+                if data.studio.showStudy, let goal = data.studyGoal {
+                    let days = data.studio.study.remaining(for: goal, on: model.today)
+                    Label("\(goal.title) · \(days) study \(days == 1 ? "day" : "days") left", systemImage: "book")
+                        .lineLimit(1)
+                }
+                if data.studio.showWeekly, let habit = data.selectedHabits(for: .weekly).first {
+                    let week = data.week(for: habit, on: model.today)
+                    Label("\(habit.title) · \(week.completed)/\(week.target) this week", systemImage: "calendar")
+                        .lineLimit(1)
+                    Meter(week.fraction).frame(maxWidth: 100)
+                }
+            }
+            .font(.callout.weight(.medium))
+            .foregroundStyle(.planner)
+            .padding(.top, 18)
         }
     }
 

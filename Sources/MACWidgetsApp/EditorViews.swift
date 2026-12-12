@@ -11,7 +11,7 @@ struct TrackerList: View {
         case .dates:
             ItemList(
                 model: model, section: .dates, items: \.dateGoals, title: \.title,
-                hint: "Drag to reorder. The first goal leads on Today and in the Goal Heatmap widget.",
+                hint: "Drag to reorder. Pin a goal in Widget Studio to keep it on Today.",
                 makeNew: { DateGoal(title: "", start: model.today, target: model.today.adding(30)) },
                 row: { DateGoalRow(goal: $0, today: model.today) },
                 sheet: { item, save in

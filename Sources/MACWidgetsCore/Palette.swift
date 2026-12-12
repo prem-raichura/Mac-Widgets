@@ -1,8 +1,30 @@
 import SwiftUI
 import WidgetKit
 
-/// The colours of the app and its widgets: one blue for progress and one grey for supporting text.
-/// Everything else is the system's black and white.
+private struct LookKey: EnvironmentKey {
+    static let defaultValue = WidgetLook()
+}
+
+public extension EnvironmentValues {
+    var widgetLook: WidgetLook {
+        get { self[LookKey.self] }
+        set { self[LookKey.self] = newValue }
+    }
+}
+
+public extension WidgetLook.Accent {
+    func color(dark: Bool) -> Color {
+        let pair: (UInt32, UInt32) = switch self {
+        case .blue: (0x4453E0, 0x9EABFF)
+        case .teal: (0x006D64, 0x6DE4C9)
+        case .amber: (0xA0440C, 0xFFC27D)
+        case .rose: (0xAF2555, 0xFFA2BF)
+        case .violet: (0x7535C4, 0xD4ADFF)
+        case .graphite: (0x373944, 0xECECF4)
+        }
+        return Color(hex: dark ? pair.1 : pair.0)
+    }
+}
 public struct PlannerStyle: ShapeStyle {
     enum Role { case accent, quiet }
     let role: Role
@@ -12,8 +34,8 @@ public struct PlannerStyle: ShapeStyle {
         guard environment.widgetRenderingMode == .fullColor else { return role == .accent ? .primary : .secondary }
         let dark = environment.colorScheme == .dark
         return switch role {
-        case .accent: Color(hex: dark ? 0x8E9BFF : 0x4453E0)
-        case .quiet: Color(hex: dark ? 0xA0A1A8 : 0x62646C)
+        case .accent: environment.widgetLook.accent.color(dark: dark)
+        case .quiet: environment.widgetLook.background == .plain ? Color(hex: dark ? 0xADB0B9 : 0x62646C) : .white.opacity(0.92)
         }
     }
 }

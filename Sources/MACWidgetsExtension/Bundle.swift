@@ -7,6 +7,8 @@ struct MACWidgetsBundle: WidgetBundle {
         TodayWidget()
         GoalHeatmapWidget()
         HabitHeatmapWidget()
+        StudyDaysWidget()
+        WeeklyTargetWidget()
         FirstGoalWidget()
         SecondGoalWidget()
         ThirdGoalWidget()
