@@ -6,6 +6,7 @@
 
 **Goals, habits and deadlines on your Mac desktop.**
 
+[![Version](https://img.shields.io/github/v/tag/prem-raichura/Mac-Widgets?label=version&sort=semver)](CHANGELOG.md)
 ![macOS 26 or later](https://img.shields.io/badge/macOS-26%2B-lightgrey)
 ![Swift 6.2](https://img.shields.io/badge/Swift-6.2-F05138)
 ![MIT license](https://img.shields.io/badge/license-MIT-blue)
@@ -168,7 +169,9 @@ If a line appears but the gallery is still empty, log out and back in.
 
 ## Update or uninstall
 
-An update keeps your data. Use the way you installed with.
+An update keeps your data. [CHANGELOG.md](CHANGELOG.md) lists what is new in each version. To see which version you have, select the app in Finder and press Command-I.
+
+Update the same way you installed.
 
 With Git, in the `Mac-Widgets` folder:
 
@@ -208,6 +211,14 @@ scripts/build.sh                # build, install and open
 
 The app writes `data.json`. The widgets run in a sandbox and only read it. Each time you change something, the app saves the file and asks macOS to redraw the widgets.
 
+### Versions
+
+Versions follow [Semantic Versioning](https://semver.org). The number is in `VERSION` and nowhere else: the build puts it into the app and the widgets.
+
+1. List each change under `## Unreleased` in `CHANGELOG.md`, in the same commit as the change.
+2. Run `scripts/release.sh patch` for fixes, `minor` for new features, or `major` when something stops working as before. It builds the app, closes the list, and commits and tags the version.
+3. Run `scripts/release.sh publish` to push it and create its page under [Releases](https://github.com/prem-raichura/Mac-Widgets/releases). This needs [GitHub's command line tool](https://cli.github.com).
+
 ### Contribute
 
 Bug reports and pull requests are welcome. For a larger change, please open an issue first.
@@ -215,6 +226,7 @@ Bug reports and pull requests are welcome. For a larger change, please open an i
 1. Describe the problem or the idea.
 2. Run `scripts/build.sh` and try your change in the app and on the desktop.
 3. Check the result in light and dark mode.
+4. Add a line to `CHANGELOG.md`.
 
 Some rules keep the project building and looking the same:
 

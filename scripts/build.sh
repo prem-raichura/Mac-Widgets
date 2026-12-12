@@ -22,6 +22,11 @@ SDK="$TOOLS/SDKs/MacOSX26.sdk"
 Update them in System Settings > General > Software Update, or get them from
 https://developer.apple.com/download/all/ and run this again."
 
+VERSION="$(cat "$ROOT/VERSION")"
+[[ "$VERSION" =~ ^([0-9]+)\.([0-9]+)\.([0-9]+)$ ]] || fail "VERSION must look like 2.1.0."
+# Such as 20100 for 2.1.0. macOS only looks at the widgets again when this number changes.
+BUILD=$((BASH_REMATCH[1] * 10000 + BASH_REMATCH[2] * 100 + BASH_REMATCH[3]))
+
 INSTALL=1
 SWIFT_OPTIONS=""
 case "${1:-}" in
@@ -57,6 +62,10 @@ cp "$BIN/MACWidgetsApp" "$APP/Contents/MacOS/MAC Widgets"
 cp "$ROOT/Support/Widget-Info.plist" "$APPEX/Contents/Info.plist"
 cp "$BIN/MACWidgetsExtension" "$APPEX/Contents/MacOS/"
 cp "$ROOT/LICENSE" "$APP/Contents/Resources/"
+for info in "$APP/Contents/Info.plist" "$APPEX/Contents/Info.plist"; do
+    plutil -replace CFBundleShortVersionString -string "$VERSION" "$info"
+    plutil -replace CFBundleVersion -string "$BUILD" "$info"
+done
 
 logo="$ROOT/Support/MACWidgets.png"
 for size in 16 32 128 256 512; do
@@ -78,6 +87,6 @@ if [[ "${1:-}" == "--package" ]]; then
     ditto "$APP" "$2/MAC Widgets.app"
     APP="$2/MAC Widgets.app"
 fi
-echo "Built $APP"
+echo "Built version $VERSION: $APP"
 
 if [[ "$INSTALL" == 1 ]]; then "$ROOT/scripts/install.sh" "$APP"; fi

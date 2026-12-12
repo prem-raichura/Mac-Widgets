@@ -1,0 +1,31 @@
+# Changelog
+
+All notable changes to MAC Widgets. Versions follow [Semantic Versioning](https://semver.org): the first number changes when something stops working as before, the second when something is added, and the third when something is fixed.
+
+## Unreleased
+
+The first public version.
+
+### Added
+
+- A new design for the app and all 13 widgets, with one blue colour in light and dark mode.
+- Tabs in the title bar, and a Today screen that leads with your main goal.
+- A calendar for choosing dates, with common choices and keyboard control.
+- A heatmap of the last 26 weeks of habits.
+- A new logo and menu bar icon.
+- Installation with one Git or Homebrew command.
+
+### Changed
+
+- The first goal in Dates now leads on Today, as it does in the Goal Heatmap widget.
+- Numbers are saved while you type.
+- The app builds with any macOS 26 SDK.
+
+### Fixed
+
+- Progress recorded from the menu bar is no longer lost when you save a number goal that was open at the time.
+- A data file that cannot be opened for a moment stays in place. Only a damaged one is moved aside.
+- A link from a widget no longer closes a form you are filling in.
+- A check-in just after midnight can no longer change the day before.
+- A slow pace reads "1 every 30 days" instead of "0 per day".
+- Widgets refresh when the app starts.
