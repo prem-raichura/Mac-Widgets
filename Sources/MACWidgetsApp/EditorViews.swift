@@ -87,11 +87,11 @@ private struct ItemList<Item: Identifiable & Equatable, Row: View, Sheet: View>:
         VStack(alignment: .leading, spacing: 14) {
             List {
                 ForEach(model.data[keyPath: items]) { item in
-                    HStack(spacing: 18) {
+                    HStack(spacing: 10) {
                         row(item)
                         Menu("Actions for \(item[keyPath: title])", systemImage: "ellipsis") { actions(for: item) }
-                            .labelStyle(.iconOnly).menuStyle(.button).buttonStyle(.plain).menuIndicator(.hidden)
-                            .foregroundStyle(.quiet).fixedSize().help("Edit or delete")
+                            .menuStyle(.button).menuIndicator(.hidden).buttonStyle(RowIconStyle())
+                            .fixedSize().help("Edit or delete")
                     }
                     .frame(minHeight: 58)
                     .contentShape(Rectangle())
@@ -112,7 +112,7 @@ private struct ItemList<Item: Identifiable & Equatable, Row: View, Sheet: View>:
                     VStack(spacing: 14) {
                         Text("No \(section.itemName)s yet").font(.system(size: 17, weight: .medium))
                         Button("Add a \(section.itemName)", systemImage: "plus") { editing = makeNew() }
-                            .buttonStyle(.plain).foregroundStyle(.planner)
+                            .buttonStyle(AddLinkStyle())
                     }
                 }
             }
@@ -203,6 +203,34 @@ private struct ItemSheet<Draft, Item, ItemForm: View>: View {
     }
 }
 
+/// A row's icon button. The whole square reacts, because a bare icon is too small to hit.
+private struct RowIconStyle: ButtonStyle {
+    @State private var hovering = false
+
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .labelStyle(.iconOnly)
+            .font(.system(size: 14))
+            .foregroundStyle(.quiet)
+            .frame(width: 30, height: 30)
+            .background(.primary.opacity(configuration.isPressed ? 0.14 : hovering ? 0.08 : 0), in: .rect(cornerRadius: 8))
+            .contentShape(Rectangle())
+            .onHover { hovering = $0 }
+    }
+}
+
+/// A quiet "Add a …" link with room around its text to click.
+struct AddLinkStyle: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .foregroundStyle(.planner)
+            .opacity(configuration.isPressed ? 0.6 : 1)
+            .padding(.vertical, 5)
+            .contentShape(Rectangle())
+            .padding(.vertical, -5)
+    }
+}
+
 // MARK: - Rows
 
 /// The two lines every row starts with.
@@ -275,7 +303,7 @@ private struct HabitRow: View {
     var body: some View {
         HabitToggle(habit: habit, model: model)
         Button("Check-in history of \(habit.title)", systemImage: "calendar") { showHistory = true }
-            .labelStyle(.iconOnly).buttonStyle(.plain).foregroundStyle(.quiet)
+            .buttonStyle(RowIconStyle())
             .help("View or correct check-ins")
             .popover(isPresented: $showHistory) {
                 HabitHistory(model: model, habitID: habit.id)

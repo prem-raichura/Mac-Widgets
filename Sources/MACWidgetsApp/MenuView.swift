@@ -97,8 +97,6 @@ struct NumberControl: View {
                 Text(goal.title).lineLimit(1)
                 Spacer(minLength: 6)
                 current
-                    .padding(.horizontal, 5).padding(.vertical, 2)
-                    .background(.primary.opacity(0.06), in: .rect(cornerRadius: 5))
                 Text("of \(goal.target.short)").foregroundStyle(.quiet).fixedSize()
             }
             HStack(spacing: 6) {
@@ -129,9 +127,12 @@ struct NumberControl: View {
                 .onSubmit { self.draft = nil }
                 .onChange(of: focused) { if !focused { self.draft = nil } }
                 .frame(width: CGFloat(min(max(draft.count, 2), 9)) * 9)
+                .modifier(NumberBox())
         } else {
-            Button(goal.current.short) {
+            Button {
                 draft = goal.current.formatted(.number.grouping(.never).precision(.significantDigits(1...17)))
+            } label: {
+                Text(goal.current.short).modifier(NumberBox())
             }
             .buttonStyle(.plain)
             .accessibilityLabel("\(goal.title), \(goal.current.short). Change")
@@ -141,6 +142,17 @@ struct NumberControl: View {
     private func adjust(_ amount: Double) {
         draft = nil
         model.setCurrent(goal.current + amount, for: goal.id)
+    }
+}
+
+/// The grey box around a number that can be changed. All of it can be clicked.
+private struct NumberBox: ViewModifier {
+    func body(content: Content) -> some View {
+        content
+            .frame(minWidth: 18)
+            .padding(.horizontal, 5).padding(.vertical, 3)
+            .background(.primary.opacity(0.06), in: .rect(cornerRadius: 5))
+            .contentShape(Rectangle())
     }
 }
 

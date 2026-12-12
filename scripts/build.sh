@@ -35,8 +35,8 @@ for size in 16 32 128 256 512; do
     sips -z "$size" "$size" "$logo" --out "$ICONSET/icon_${size}x${size}.png" >/dev/null
     sips -z "$retina" "$retina" "$logo" --out "$ICONSET/icon_${size}x${size}@2x.png" >/dev/null
 done
-iconutil -c icns -o "$APP/Contents/Resources/MACWidgets.icns" "$ICONSET"
-cp "$APP/Contents/Resources/MACWidgets.icns" "$APPEX/Contents/Resources/"
+iconutil -c icns -o "$APP/Contents/Resources/AppIcon.icns" "$ICONSET"
+cp "$APP/Contents/Resources/AppIcon.icns" "$APPEX/Contents/Resources/"
 xattr -cr "$APP"
 
 # Inside out: the extension first, then the app that contains it.

@@ -95,8 +95,7 @@ struct TodayView: View {
 
     private func addButton(_ title: String, section: PlannerSection) -> some View {
         Button(title, systemImage: "plus") { model.beginAdding(section) }
-            .buttonStyle(.plain)
-            .foregroundStyle(.planner)
+            .buttonStyle(AddLinkStyle())
     }
 }
 
