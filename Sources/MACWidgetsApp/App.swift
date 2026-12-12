@@ -45,12 +45,14 @@ struct MACWidgetsApp: App {
 @MainActor
 final class AppDelegate: NSObject, NSApplicationDelegate {
     let model = AppModel()
+    let gitHub = GitHubAccount()
     private var editor: NSWindow?
 
     private var receivedLink = false
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         model.showStartupProblem()
+        gitHub.start()
         if !receivedLink { openEditor() }
     }
 

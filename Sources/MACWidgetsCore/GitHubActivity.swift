@@ -108,6 +108,8 @@ extension Store {
     }
 
     public func saveGitHub(_ activity: GitHubActivity) throws {
+        // An old folder can only move here while this one does not exist yet.
+        try migrateLegacyDirectory()
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
         try JSONEncoder().encode(activity).write(to: gitHubURL, options: .atomic)
     }

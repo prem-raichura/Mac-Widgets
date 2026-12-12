@@ -25,6 +25,10 @@ enum GitHubError: Error, Equatable {
 
 /// The only code that contacts GitHub. It signs in with a device code, which needs no secret and no server.
 struct GitHubClient: Sendable {
+    /// Names this app to GitHub. It is public and not a secret. A copy of this project needs its own:
+    /// GitHub > Settings > Developer settings > OAuth Apps, with the device flow switched on.
+    static let appID = ""
+
     typealias Transport = @Sendable (URLRequest) async throws -> (Data, HTTPURLResponse)
 
     enum Poll: Equatable, Sendable {
