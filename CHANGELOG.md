@@ -4,6 +4,8 @@ All notable changes to MAC Widgets. Versions follow [Semantic Versioning](https:
 
 ## Unreleased
 
+## 2.4.0 (2026-12-13)
+
 ### Added
 
 - Two areas in the title bar: Work for your plans, and Vibe for live and fun widgets. Command-1 and Command-2 switch between them.
