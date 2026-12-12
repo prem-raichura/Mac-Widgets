@@ -4,6 +4,10 @@ All notable changes to MAC Widgets. Versions follow [Semantic Versioning](https:
 
 ## Unreleased
 
+### Fixed
+
+- One setting that cannot be read no longer resets the other settings in Widget Studio.
+
 ## 2.2.0 (2026-12-12)
 
 ### Added

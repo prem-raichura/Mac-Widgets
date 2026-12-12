@@ -5,6 +5,8 @@ public enum DeepLink: Equatable, Sendable {
     case open
     case show(PlannerSection)
     case markHabitDone(UUID)
+    /// Shows where GitHub is connected.
+    case github
 
     private static let scheme = "macwidgets"
 
@@ -13,6 +15,7 @@ public enum DeepLink: Equatable, Sendable {
         case .open: URL(string: "\(Self.scheme)://open")!
         case .show(let section): URL(string: "\(Self.scheme)://open/\(section.rawValue)")!
         case .markHabitDone(let id): URL(string: "\(Self.scheme)://habit/\(id.uuidString)/done")!
+        case .github: URL(string: "\(Self.scheme)://github")!
         }
     }
 
@@ -28,6 +31,8 @@ public enum DeepLink: Equatable, Sendable {
         case "habit" where path.count == 2 && path[1] == "done":
             guard let id = UUID(uuidString: path[0]) else { return nil }
             self = .markHabitDone(id)
+        case "github" where path.isEmpty:
+            self = .github
         default:
             return nil
         }

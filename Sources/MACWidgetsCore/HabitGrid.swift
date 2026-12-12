@@ -10,15 +10,21 @@ public struct HabitGrid: Sendable {
     public let weeks: [[Cell]]
 
     public init(habits: [Habit], today: Day, weeks: Int, firstWeekday: Int = Calendar.current.firstWeekday) {
+        let data = AppData(habits: habits)
+        self.init(today: today, weeks: weeks, firstWeekday: firstWeekday) {
+            Double(data.completedHabits(on: $0)) / Double(max(1, habits.count))
+        }
+    }
+
+    /// A grid of any daily value from 0 to 1.
+    public init(today: Day, weeks: Int, firstWeekday: Int = Calendar.current.firstWeekday, fraction: (Day) -> Double) {
         let weekday = Calendar(identifier: .gregorian).component(.weekday, from: today.startOfDay())
         let offset = (weekday - firstWeekday + 7) % 7
         let start = today.adding(-offset - (weeks - 1) * 7)
-        let data = AppData(habits: habits)
         self.weeks = (0..<weeks).map { week in
             (0..<7).map { row in
                 let day = start.adding(week * 7 + row)
-                let fraction = Double(data.completedHabits(on: day)) / Double(max(1, habits.count))
-                return Cell(day: day, fraction: day <= today ? fraction : nil)
+                return Cell(day: day, fraction: day <= today ? fraction(day) : nil)
             }
         }
     }

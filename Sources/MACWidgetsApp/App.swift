@@ -58,7 +58,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         receivedLink = true
         for url in urls {
             switch DeepLink(url: url) {
-            case .open: openEditor()
+            case .open, .github: openEditor()
             case .show(let section):
                 model.show(section)
                 openEditor()

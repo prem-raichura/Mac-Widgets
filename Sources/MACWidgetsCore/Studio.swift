@@ -66,8 +66,31 @@ public struct StudioSettings: Codable, Equatable, Sendable {
     public var weekStart: WeekStart = .system
     public var showStudy = false
     public var showWeekly = false
+    public var github = GitHubGoal()
 
     public init() {}
+
+    /// Reads every setting on its own. Files from older versions miss the newer ones, and one value
+    /// this version does not know must not reset the others.
+    public init(from decoder: any Decoder) throws {
+        let values = try decoder.container(keyedBy: CodingKeys.self)
+        let standard = StudioSettings()
+        styles = values.value(.styles, or: [String: Readable<WidgetLook>]()).compactMapValues(\.value)
+        pins = values.value(.pins, or: standard.pins)
+        targets = values.value(.targets, or: standard.targets)
+        study = values.value(.study, or: standard.study)
+        weekStart = values.value(.weekStart, or: standard.weekStart)
+        showStudy = values.value(.showStudy, or: standard.showStudy)
+        showWeekly = values.value(.showWeekly, or: standard.showWeekly)
+        github = values.value(.github, or: standard.github)
+    }
+
+    /// Nil instead of an error, so that one unreadable entry does not take the rest with it.
+    private struct Readable<Value: Decodable>: Decodable {
+        let value: Value?
+        init(from decoder: any Decoder) throws { value = try? Value(from: decoder) }
+    }
+
     public func look(_ kind: StudioKind) -> WidgetLook {
         var value = styles[kind.rawValue] ?? WidgetLook()
         let dimming = WidgetLook.dimmingRange
