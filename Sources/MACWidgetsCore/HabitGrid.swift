@@ -1,0 +1,73 @@
+import SwiftUI
+
+/// Each column is a calendar week. Future days stay blank.
+public struct HabitGrid: Sendable {
+    public struct Cell: Sendable {
+        public let day: Day
+        public let fraction: Double?
+    }
+
+    public let weeks: [[Cell]]
+
+    public init(habits: [Habit], today: Day, weeks: Int, firstWeekday: Int = Calendar.current.firstWeekday) {
+        let weekday = Calendar(identifier: .gregorian).component(.weekday, from: today.startOfDay())
+        let offset = (weekday - firstWeekday + 7) % 7
+        let start = today.adding(-offset - (weeks - 1) * 7)
+        let data = AppData(habits: habits)
+        self.weeks = (0..<weeks).map { week in
+            (0..<7).map { row in
+                let day = start.adding(week * 7 + row)
+                let fraction = Double(data.completedHabits(on: day)) / Double(max(1, habits.count))
+                return Cell(day: day, fraction: day <= today ? fraction : nil)
+            }
+        }
+    }
+}
+
+public struct HabitHeatmap: View {
+    private let grid: HabitGrid
+    private let today: Day
+    private let alignment: Alignment
+
+    public init(habits: [Habit], today: Day, weeks: Int, alignment: Alignment = .center) {
+        grid = HabitGrid(habits: habits, today: today, weeks: weeks)
+        self.today = today
+        self.alignment = alignment
+    }
+
+    public var body: some View {
+        GeometryReader { geometry in
+            let columns = CGFloat(grid.weeks.count)
+            let pitch = min(geometry.size.width / columns, geometry.size.height / 7)
+            let gap = max(1, pitch * 0.2)
+            let side = max(0, pitch - gap)
+            HStack(spacing: gap) {
+                ForEach(grid.weeks.indices, id: \.self) { index in
+                    VStack(spacing: gap) {
+                        ForEach(grid.weeks[index], id: \.day) { cell in
+                            let square = RoundedRectangle(cornerRadius: side * 0.26)
+                            square.fill(cell.fraction == 0 ? AnyShapeStyle(.primary) : AnyShapeStyle(.planner))
+                                .opacity(opacity(cell.fraction))
+                                .overlay {
+                                    if cell.day == today {
+                                        square.strokeBorder(.planner, lineWidth: 1)
+                                    }
+                                }
+                                .frame(width: side, height: side)
+                        }
+                    }
+                }
+            }
+            .frame(width: geometry.size.width, height: geometry.size.height, alignment: alignment)
+            .widgetAccentable()
+        }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("Habit activity for \(grid.weeks.count) weeks")
+        .accessibilityValue("\(grid.weeks.joined().count { ($0.fraction ?? 0) > 0 }) active days")
+    }
+
+    private func opacity(_ fraction: Double?) -> Double {
+        guard let fraction else { return 0 }
+        return fraction == 0 ? 0.12 : 0.3 + fraction * 0.7
+    }
+}

@@ -1,0 +1,160 @@
+import MACWidgetsCore
+import SwiftUI
+
+struct MenuView: View {
+    let model: AppModel
+    let openEditor: () -> Void
+    @State private var contentHeight: CGFloat = 180
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 16) {
+            ScrollView {
+                VStack(alignment: .leading, spacing: 18) {
+                    if let goal = model.data.dateGoals.first {
+                        HStack(alignment: .center, spacing: 20) {
+                            GoalFigure(goal: goal, today: model.today, size: 46, shortDate: true).fixedSize()
+                            GoalSquares(goal: goal, today: model.today, anchor: .trailing).frame(height: 66)
+                        }
+                        Divider()
+                    }
+                    if !model.data.habits.isEmpty {
+                        VStack(alignment: .leading, spacing: 12) {
+                            SectionHeading(title: "Habits")
+                            ForEach(model.data.habits) { HabitToggle(habit: $0, model: model) }
+                        }
+                    }
+                    if !model.data.numberGoals.isEmpty {
+                        VStack(alignment: .leading, spacing: 12) {
+                            SectionHeading(title: "Numbers")
+                            ForEach(model.data.numberGoals) { NumberControl(goal: $0, model: model) }
+                        }
+                    }
+                    if model.data.habits.isEmpty && model.data.numberGoals.isEmpty {
+                        Text("Add habits and number goals to update them from here.").foregroundStyle(.quiet)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { contentHeight = $0 }
+            }
+            .scrollBounceBehavior(.basedOnSize)
+            .frame(height: min(420, contentHeight))
+            Divider()
+            HStack {
+                Button("Open MAC Widgets") {
+                    model.show(.today)
+                    openEditor()
+                }
+                Spacer()
+                Button("Quit") { NSApp.terminate(nil) }
+            }
+            .buttonStyle(.glass)
+        }
+        .font(.system(size: 13))
+        .padding(18)
+        .frame(width: 330)
+        .onAppear { model.refreshToday() }
+    }
+}
+
+struct HabitToggle: View {
+    let habit: Habit
+    let model: AppModel
+
+    var body: some View {
+        let today = model.today
+        let done = habit.doneDays.contains(today)
+        let streak = habit.streak(on: today)
+        Button {
+            model.toggle(habit.id, shownAsToday: today)
+        } label: {
+            HStack(spacing: 10) {
+                Image(systemName: done ? "checkmark.circle.fill" : "circle")
+                    .font(.system(size: 17)).foregroundStyle(done ? .planner : .quiet)
+                Text(habit.title).lineLimit(1)
+                Spacer(minLength: 8)
+                Text(streak.days).monospacedDigit().foregroundStyle(.quiet).fixedSize()
+            }
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(habit.title)
+        .accessibilityValue("\(done ? "Done" : "Pending"), \(streak) day streak")
+        .help(done ? "Undo today’s check-in" : "Mark done today")
+    }
+}
+
+struct NumberControl: View {
+    let goal: NumberGoal
+    let model: AppModel
+    /// The text as typed, while the number is being edited. Each valid number in it is saved at once.
+    @State private var draft: String?
+    @FocusState private var focused: Bool
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            HStack(alignment: .firstTextBaseline, spacing: 5) {
+                Text(goal.title).lineLimit(1)
+                Spacer(minLength: 6)
+                current
+                    .padding(.horizontal, 5).padding(.vertical, 2)
+                    .background(.primary.opacity(0.06), in: .rect(cornerRadius: 5))
+                Text("of \(goal.target.short)").foregroundStyle(.quiet).fixedSize()
+            }
+            HStack(spacing: 6) {
+                Button("Subtract one from \(goal.title)", systemImage: "minus") { adjust(-1) }
+                    .disabled(goal.current <= 0)
+                Meter(goal.fraction)
+                Button("Add one to \(goal.title)", systemImage: "plus") { adjust(1) }
+            }
+            .buttonStyle(StepButtonStyle())
+        }
+        .monospacedDigit()
+        .help(goal.note(on: model.today))
+    }
+
+    // A text field only after a click: windows give the keyboard to their first text field,
+    // and a stray key would then change the number.
+    @ViewBuilder private var current: some View {
+        if let draft {
+            TextField("Current number", text: Binding(
+                get: { draft },
+                set: {
+                    self.draft = $0
+                    model.setCurrent(typed: $0, for: goal.id)
+                }))
+                .labelsHidden().textFieldStyle(.plain).multilineTextAlignment(.trailing)
+                .focused($focused)
+                .onAppear { focused = true }
+                .onSubmit { self.draft = nil }
+                .onChange(of: focused) { if !focused { self.draft = nil } }
+                .frame(width: CGFloat(min(max(draft.count, 2), 9)) * 9)
+        } else {
+            Button(goal.current.short) {
+                draft = goal.current.formatted(.number.grouping(.never).precision(.significantDigits(1...17)))
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel("\(goal.title), \(goal.current.short). Change")
+        }
+    }
+
+    private func adjust(_ amount: Double) {
+        draft = nil
+        model.setCurrent(goal.current + amount, for: goal.id)
+    }
+}
+
+private struct StepButtonStyle: ButtonStyle {
+    @Environment(\.isEnabled) private var isEnabled
+
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .labelStyle(.iconOnly)
+            .font(.system(size: 11, weight: .semibold))
+            .foregroundStyle(.quiet)
+            .frame(width: 22, height: 22)
+            .background(.primary.opacity(configuration.isPressed ? 0.14 : 0.06), in: Circle())
+            .opacity(isEnabled ? 1 : 0.4)
+            .contentShape(Circle())
+    }
+}

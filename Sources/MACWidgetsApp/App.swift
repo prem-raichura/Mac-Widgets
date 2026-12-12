@@ -1,0 +1,87 @@
+import AppKit
+import MACWidgetsCore
+import SwiftUI
+
+@main
+struct MACWidgetsApp: App {
+    @NSApplicationDelegateAdaptor(AppDelegate.self) private var delegate
+
+    var body: some Scene {
+        MenuBarExtra {
+            MenuView(model: delegate.model, openEditor: delegate.openEditor)
+        } label: {
+            Image(nsImage: Self.menuBarIcon)
+                .accessibilityLabel("MAC Widgets")
+        }
+        .menuBarExtraStyle(.window)
+    }
+
+    private static let menuBarIcon: NSImage = {
+        let image = NSImage(size: NSSize(width: 18, height: 18), flipped: false) { _ in
+            // The logo in one colour: a tile with a tick in front of a second tile.
+            let front = NSRect(x: 1.5, y: 1.5, width: 11, height: 11)
+            NSColor.black.setFill()
+            NSBezierPath(roundedRect: NSRect(x: 7.5, y: 7.5, width: 9, height: 9), xRadius: 2.6, yRadius: 2.6).fill()
+            NSGraphicsContext.current?.compositingOperation = .destinationOut
+            NSBezierPath(roundedRect: front.insetBy(dx: -1.2, dy: -1.2), xRadius: 4, yRadius: 4).fill()
+            NSGraphicsContext.current?.compositingOperation = .sourceOver
+            NSBezierPath(roundedRect: front, xRadius: 3, yRadius: 3).fill()
+            NSGraphicsContext.current?.compositingOperation = .destinationOut
+            let tick = NSBezierPath()
+            tick.move(to: NSPoint(x: 4.4, y: 7))
+            tick.line(to: NSPoint(x: 6.2, y: 5.1))
+            tick.line(to: NSPoint(x: 9.8, y: 9.2))
+            tick.lineWidth = 1.6
+            tick.lineCapStyle = .round
+            tick.lineJoinStyle = .round
+            tick.stroke()
+            return true
+        }
+        image.isTemplate = true
+        return image
+    }()
+}
+
+@MainActor
+final class AppDelegate: NSObject, NSApplicationDelegate {
+    let model = AppModel()
+    private var editor: NSWindow?
+
+    private var receivedLink = false
+
+    func applicationDidFinishLaunching(_ notification: Notification) {
+        model.showStartupProblem()
+        if !receivedLink { openEditor() }
+    }
+
+    func application(_ application: NSApplication, open urls: [URL]) {
+        receivedLink = true
+        for url in urls {
+            switch DeepLink(url: url) {
+            case .open: openEditor()
+            case .show(let section):
+                model.show(section)
+                openEditor()
+            case .markHabitDone(let id): model.markHabitDone(id)
+            case nil: break
+            }
+        }
+    }
+
+    func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows: Bool) -> Bool {
+        openEditor()
+        return false
+    }
+
+    // An AppKit window rather than a SwiftUI scene: SwiftUI would also open the scene
+    // for habit links, which must work without showing a window.
+    func openEditor() {
+        model.refreshToday()
+        if editor == nil {
+            editor = EditorView.makeWindow(for: model)
+        }
+        NSApp.activate()
+        editor?.makeKeyAndOrderFront(nil)
+        editor?.orderFrontRegardless()
+    }
+}

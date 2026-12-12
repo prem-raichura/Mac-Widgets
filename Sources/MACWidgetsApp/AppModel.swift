@@ -1,0 +1,158 @@
+import AppKit
+import MACWidgetsCore
+import Observation
+import WidgetKit
+
+/// Holds the saved data for the menu and the editor. Every change is saved at once and sent to the widgets.
+@MainActor @Observable
+final class AppModel {
+    private(set) var data = AppData()
+    private(set) var today: Day
+    private(set) var section = PlannerSection.today
+    var pendingAddition: PlannerSection?
+    /// True while a form is open. Leaving its section would throw away what was typed.
+    @ObservationIgnored var isEditing = false
+
+    @ObservationIgnored private let store: Store
+    @ObservationIgnored private let now: () -> Date
+    @ObservationIgnored private let reloadWidgets: () -> Void
+    @ObservationIgnored private let alert: @MainActor (_ title: String, _ text: String) -> Void
+    /// Set when saving could destroy data that was not read. Says what to do about it.
+    @ObservationIgnored private var savingProblem: String?
+    @ObservationIgnored private(set) var startupProblem: String?
+
+    init(
+        store: Store = Store(), now: @escaping () -> Date = { .now },
+        reloadWidgets: @escaping () -> Void = { WidgetCenter.shared.reloadAllTimelines() },
+        alert: @escaping @MainActor (_ title: String, _ text: String) -> Void = AppModel.showAlert
+    ) {
+        self.store = store
+        self.now = now
+        self.reloadWidgets = reloadWidgets
+        self.alert = alert
+        today = Day(now())
+        load()
+        refresh(on: .NSCalendarDayChanged)
+        refresh(on: .NSSystemTimeZoneDidChange)
+    }
+
+    private func load() {
+        do {
+            try store.migrateLegacyDirectory()
+        } catch {
+            return blockSaving("Your goals could not be moved from the old GoalWidgets folder. "
+                + "\(error.localizedDescription) Nothing was changed. Reopen the app to try again.")
+        }
+        do {
+            data = try store.load()
+        } catch is DecodingError {
+            do {
+                let backup = try store.backUpBrokenFile()
+                startupProblem = "The saved data is damaged, so MAC Widgets starts empty. "
+                    + "The old file is kept at \(backup.path(percentEncoded: false))."
+            } catch {
+                return blockSaving("The saved data is damaged and could not be moved. "
+                    + "Move this file and reopen the app: \(store.fileURL.path(percentEncoded: false)).")
+            }
+        } catch {
+            return blockSaving("The saved data could not be opened. "
+                + "\(error.localizedDescription) Nothing was changed. Reopen the app to try again.")
+        }
+        // The file may have changed or moved since the widgets last read it.
+        reloadWidgets()
+    }
+
+    private func blockSaving(_ problem: String) {
+        savingProblem = problem
+        startupProblem = problem
+    }
+
+    func showStartupProblem() {
+        guard let startupProblem else { return }
+        self.startupProblem = nil
+        alert("Your goals could not be loaded", startupProblem)
+    }
+
+    func show(_ section: PlannerSection) {
+        guard !isEditing else { return }
+        self.section = section
+    }
+
+    func beginAdding(_ section: PlannerSection) {
+        guard !isEditing else { return }
+        pendingAddition = section
+        self.section = section
+    }
+
+    @discardableResult
+    func update(_ change: (inout AppData) -> Void) -> Bool {
+        var next = data
+        change(&next)
+        guard next != data else { return true }
+        if let savingProblem {
+            alert("The change was not saved", savingProblem)
+            return false
+        }
+        do {
+            try store.save(next)
+            data = next
+            reloadWidgets()
+            return true
+        } catch {
+            alert("The change was not saved", error.localizedDescription)
+            return false
+        }
+    }
+
+    func markHabitDone(_ id: Habit.ID) {
+        refreshToday()
+        update { $0.markHabitDone(id, on: today) }
+    }
+
+    func toggle(_ id: Habit.ID, on day: Day) {
+        refreshToday()
+        update { $0.toggleHabit(id, on: day, through: today) }
+    }
+
+    /// Ticks or unticks today. A click on a list that still shows yesterday only brings it up to date.
+    func toggle(_ id: Habit.ID, shownAsToday day: Day) {
+        refreshToday()
+        guard day == today else { return }
+        update { $0.toggleHabit(id, on: today, through: today) }
+    }
+
+    func setCurrent(_ value: Double, for id: NumberGoal.ID) {
+        guard value.isFinite else { return }
+        update { data in
+            guard let index = data.numberGoals.firstIndex(where: { $0.id == id }) else { return }
+            data.numberGoals[index].current = max(0, value)
+        }
+    }
+
+    /// Saves while typing, so that closing the menu or quitting loses nothing. Ignores text that is not a number.
+    func setCurrent(typed text: String, for id: NumberGoal.ID) {
+        if let value = Double(typed: text) { setCurrent(value, for: id) }
+    }
+
+    func refreshToday() {
+        let day = Day(now())
+        if day != today { today = day }
+    }
+
+    private func refresh(on name: Notification.Name) {
+        Task { [weak self] in
+            for await _ in NotificationCenter.default.notifications(named: name).map({ _ in }) {
+                self?.refreshToday()
+                self?.reloadWidgets()
+            }
+        }
+    }
+
+    private static func showAlert(_ title: String, _ text: String) {
+        NSApp.activate()
+        let alert = NSAlert()
+        alert.messageText = title
+        alert.informativeText = text
+        alert.runModal()
+    }
+}
