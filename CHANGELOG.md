@@ -4,6 +4,17 @@ All notable changes to MAC Widgets. Versions follow [Semantic Versioning](https:
 
 ## Unreleased
 
+### Added
+
+- Two areas in the title bar: Work for your plans, and Vibe for live and fun widgets. Command-1 and Command-2 switch between them.
+- Vibe opens with your live widgets, and has pages for GitHub and Themes.
+- Themes, starting with Snow: in the Vibe area, as a still picture on widgets, and falling on the desktop behind your windows.
+
+### Changed
+
+- The pages Today, Dates, Numbers, Habits and Milestones moved from the title bar to a row below it.
+- GitHub is connected in Vibe. Its widgets open that page.
+
 ## 2.3.0 (2026-12-13)
 
 ### Added

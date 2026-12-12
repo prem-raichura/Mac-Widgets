@@ -26,6 +26,7 @@ MAC Widgets counts the days to what matters to you and keeps it on your desktop.
 - [Install](#install)
 - [Use](#use)
 - [Widget Studio](#widget-studio)
+- [Themes](#themes)
 - [GitHub](#github)
 - [Widgets](#widgets)
 - [Your data](#your-data)
@@ -36,6 +37,8 @@ MAC Widgets counts the days to what matters to you and keeps it on your desktop.
 
 ## Features
 
+- **Work and Vibe:** your plans in one area, and everything that is live or just for fun in the other.
+- **Themes:** let it snow in the app, on your widgets and on the desktop.
 - **Widget Studio** lets you preview a widget, change its typeface and colours, or choose a photo from your Mac.
 - **Study Days** counts the days you plan to study before a deadline.
 - **Weekly Target** shows how many days you checked in this week and how many more you need.
@@ -82,11 +85,17 @@ Either way, the app is at `/Applications/MAC Widgets.app`.
 
 Open **MAC Widgets** from Applications or from its icon in the menu bar. The app has no Dock icon.
 
+The window has two areas:
+
+- **Work** (Command-1) has **Today, Dates, Numbers, Habits** and **Milestones**.
+- **Vibe** (Command-2) has **Now**, which shows your live widgets, **GitHub** and **Themes**.
+
 | To do this | Do that |
 |---|---|
+| Change the page | Click its name below the title bar. Each area opens where you left it. |
 | Add something | Click **+** and choose what to add. In a list, press Command-N. |
 | Edit or delete | Click **…** at the end of a row, or right-click the row. |
-| Open Widget Studio | Click the sliders beside **+** or press Command-Comma. |
+| Open Widget Studio | Click the sliders at the top right or press Command-Comma. |
 | Choose the main goal | In **Dates**, drag a goal to the top or pin a goal in **Widget Studio → Goal Heatmap → Content**. It leads on **Today**, in the menu bar and in Goal Heatmap. |
 | Check in a habit | Click it on **Today**, in the menu bar panel, or in the Habit streak or Weekly Target widget. |
 | Correct a past day | In **Habits**, click the calendar of a habit, then click the day. |
@@ -119,7 +128,7 @@ With the keyboard:
   <img src="Support/StudioLight.png" width="760" alt="Six widget examples including a violet dotted countdown, a serif Study Days card and a Weekly Target with four check-ins">
 </picture>
 
-1. Open the main window and click the **sliders** beside **+**. Choose a widget from the menu at the top right.
+1. Open the main window and click the **sliders** at the top right. Choose a widget from the menu at the top right.
 2. Try the supported sizes. Switch between **My data** and **Sample**, or choose **Tomorrow** to preview the next day. These switches only affect the preview.
 3. Under **Style**, choose System, Rounded, Serif or Mono, then adjust the weight and accent. Pick a plain background, a gradient or a local JPEG, PNG or HEIC photo. Use **Crop** to align the photo and **Dim** to keep text readable. The heatmaps also support dots, squares and adjustable spacing.
 4. Choose **Roll** for changing digits, **Fade** for a crossfade or **Off** for still updates. The app respects Reduce Motion. On the desktop, macOS controls when updates animate. Tinted appearances may hide custom backgrounds.
@@ -130,6 +139,20 @@ With the keyboard:
 - In **Study Days → Content**, select a goal or follow your main goal. Choose the weekdays you study and whether to include today. Counting begins no earlier than the goal's start date and excludes the deadline. A Monday-to-Friday schedule with a Friday exam gives you four study days on Monday morning if you include today.
 - In **Weekly Target → Content**, choose a habit and set its target from 1 to 7 days. Each habit starts at 5. Use the Mac's first day of the week or choose Monday or Sunday. Clicking the widget checks in once for today. To correct a check-in, use the calendar in **Habits**.
 - Both widgets have an option to show their progress on the app's **Today** screen.
+
+## Themes
+
+<img src="Support/Vibe.png" width="760" alt="The Vibe area with the snow theme: GitHub Commits, GitHub Contributions and the theme card in front of snowy hills, with snow falling">
+
+Open **Vibe → Themes** and choose **Snow**. Then decide where you want it:
+
+| Place | What you see |
+|---|---|
+| **In the Vibe area** | Falling snow behind your live widgets. **Work** stays plain. |
+| **On widgets** | A still winter picture that changes every day, because macOS does not let widgets move all the time. Widgets with a style of their own keep it. |
+| **On the desktop** | Snow over your wallpaper, behind your icons and windows. You click through it as if it were not there. The menu bar panel has a switch for it. |
+
+**Amount** goes from a few flakes to a lot. To save power, nothing moves on battery, in Low Power Mode, with Reduce Motion or while the screen is locked. Choose **None** to go back to the plain look.
 
 ## GitHub
 
@@ -142,7 +165,7 @@ Two widgets show your own activity. Everything else in the app works without an 
 
 ### Connect
 
-1. Open **Widget Studio**, choose **GitHub Commits** or **GitHub Contributions**, and select **Content**. A click on one of these widgets leads to the same place.
+1. Open **Vibe → GitHub**. A click on one of these widgets leads to the same place.
 2. Click **Connect GitHub**. The app shows a code and copies it.
 3. Click **Open GitHub**, paste the code and approve the app.
 
@@ -150,7 +173,7 @@ Only enter a code that your own app is showing. If someone sends you a code, do 
 
 ### Set your goals
 
-Under **GitHub Commits → Content**, set a daily and a weekly goal and choose what counts:
+In **Vibe → GitHub**, set a daily and a weekly goal and choose what counts:
 
 - **Commits** counts your public commits.
 - **All contributions** also counts pull requests, issues, reviews and your private total. Choose this if you mostly work in private repositories, because GitHub shares private work only as a total and not as commits.
@@ -307,6 +330,7 @@ scripts/build.sh                # build, install and open
 | `Sources/MACWidgetsCore` | Dates, goals, habits, saving, and the drawing that the app and the widgets share |
 | `Sources/MACWidgetsApp` | The window, the menu bar panel and the GitHub connection |
 | `Sources/MACWidgetsCards` | The SwiftUI views shared by the Studio preview and desktop widgets |
+| `Sources/MACWidgetsScenes` | The moving part of the themes, for the app only |
 | `Sources/MACWidgetsExtension` | WidgetKit configurations and timelines for all 17 widgets |
 | `Support` | Logo, pictures, property lists and the widget's permissions |
 | `scripts` | Build and install |
