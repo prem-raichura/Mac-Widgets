@@ -29,12 +29,13 @@ struct EditorView: View {
     let model: AppModel
     let gitHub: GitHubAccount
     let motion: MotionWatcher
+    let updates: Updates
     @State private var studio: StudioKind?
     @Environment(\.colorScheme) private var scheme
 
     /// A native window with a standard toolbar, so that the close button, the tabs and Add share one bar.
-    static func makeWindow(for model: AppModel, gitHub: GitHubAccount, motion: MotionWatcher) -> NSWindow {
-        let content = NSHostingController(rootView: EditorView(model: model, gitHub: gitHub, motion: motion))
+    static func makeWindow(for model: AppModel, gitHub: GitHubAccount, motion: MotionWatcher, updates: Updates) -> NSWindow {
+        let content = NSHostingController(rootView: EditorView(model: model, gitHub: gitHub, motion: motion, updates: updates))
         content.sceneBridgingOptions = [.toolbars]
         let window = NSWindow(contentViewController: content)
         window.title = "MAC Widgets"
@@ -52,6 +53,18 @@ struct EditorView: View {
 
     var body: some View {
         content
+            .safeAreaInset(edge: .bottom, spacing: 0) {
+                if updates.isBannerShown {
+                    VStack(spacing: 0) {
+                        Divider()
+                        UpdateBanner(updates: updates)
+                    }
+                    .background {
+                        let vibe = model.data.studio.vibe
+                        if model.page.area == .vibe, vibe.shows(.app) { vibe.colors[0] } else { Rectangle().fill(.bar) }
+                    }
+                }
+            }
             .frame(minWidth: 760, maxWidth: .infinity, minHeight: 460, maxHeight: .infinity)
             .background { areaShortcuts }
             .toolbar {

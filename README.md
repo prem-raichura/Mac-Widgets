@@ -81,6 +81,8 @@ For the GitHub widgets, open **Vibe > GitHub** and click **Connect GitHub**.
 
 ## Update
 
+The app looks for a new version once a day and tells you when there is one.
+
 | Installed with | Command |
 |---|---|
 | Homebrew | `brew update && brew upgrade mac-widgets && mac-widgets` |
@@ -89,8 +91,8 @@ For the GitHub widgets, open **Vibe > GitHub** and click **Connect GitHub**.
 ## Privacy
 
 - Your goals stay on your Mac, in `~/Library/Application Support/MAC Widgets`. Copy this folder to back them up.
-- The app only goes online if you connect GitHub.
-- With GitHub, the app reads how many contributions you made each day. It never asks for access to your repositories. Your sign-in is kept in the macOS Keychain.
+- Once a day, the app asks GitHub for the newest version number and sends nothing about you. You can switch this off in the menu bar panel.
+- If you connect GitHub, the app reads how many contributions you made each day. It never asks for access to your repositories. Your sign-in is kept in the macOS Keychain.
 
 ## Troubleshooting
 

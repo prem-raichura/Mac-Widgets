@@ -18,7 +18,7 @@ Use these scripts instead of `swift build`. They choose the macOS 26 SDK, becaus
 | `Sources/MACWidgetsCore` | Dates, goals, habits, settings, saving, and the drawing that the app and the widgets share |
 | `Sources/MACWidgetsCards` | The widgets as SwiftUI views, also used for previews in the app |
 | `Sources/MACWidgetsScenes` | The moving part of the themes, for the app only |
-| `Sources/MACWidgetsApp` | The window, the menu bar panel and the GitHub connection |
+| `Sources/MACWidgetsApp` | The window, the menu bar panel, the GitHub connection and the update check |
 | `Sources/MACWidgetsExtension` | WidgetKit configurations and timelines |
 | `Support` | Logo, pictures, property lists and the widgets' permissions |
 | `Formula` | The Homebrew formula |
@@ -38,15 +38,21 @@ The app writes `data.json` and `github.json` in `~/Library/Application Support/M
 1. Run `scripts/build.sh` and try your change in the app and on the desktop, in light and dark mode.
 2. Add a line under `## Unreleased` in `CHANGELOG.md`.
 
+To see the update notice, start the app as an older version:
+
+```sh
+open -a "MAC Widgets" --args -pretendVersion 1.0.0
+```
+
 ## Your own version of the app
 
-The GitHub connection uses a public client ID, `GitHubClient.appID`. If you publish your own version, please use your own ID: on GitHub, open **Settings > Developer settings > OAuth Apps**, create an app and switch on **Device Flow**. It needs no client secret.
+The GitHub connection uses a public client ID, `GitHubClient.appID`. If you publish your own version, please use your own ID: on GitHub, open **Settings > Developer settings > OAuth Apps**, create an app and switch on **Device Flow**. It needs no client secret. Change the address in `Updates.swift` too.
 
 ## Releases
 
 Versions follow [Semantic Versioning](https://semver.org). The number is in `VERSION` and nowhere else.
 
 1. Run `scripts/release.sh patch`, `minor` or `major`. It builds the app, closes the list in `CHANGELOG.md`, and commits and tags the version.
-2. Run `scripts/release.sh publish`. It pushes the code and the tag, and creates the release page.
+2. Run `scripts/release.sh publish`. It pushes the code and the tag, and creates the release page. The app tells its users about the version from this page.
 
 Do not publish with `git push` alone. Homebrew needs the tag.

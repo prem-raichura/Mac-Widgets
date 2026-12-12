@@ -4,6 +4,15 @@ All notable changes to MAC Widgets. Versions follow [Semantic Versioning](https:
 
 ## Unreleased
 
+### Added
+
+- The app looks for a new version once a day and tells you with a notification, a line in the window and one in the menu bar panel. It shows the right command for Homebrew or Git. You can switch it off.
+- Check for Updates in the app menu.
+
+### Changed
+
+- A shorter README. Everything about development moved to CONTRIBUTING.md.
+
 ## 2.4.0 (2026-12-13)
 
 ### Added

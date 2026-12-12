@@ -1,6 +1,7 @@
 import AppKit
 import MACWidgetsCore
 import SwiftUI
+import UserNotifications
 
 @main
 struct MACWidgetsApp: App {
@@ -8,13 +9,16 @@ struct MACWidgetsApp: App {
 
     var body: some Scene {
         MenuBarExtra {
-            MenuView(model: delegate.model, openEditor: delegate.openEditor)
+            MenuView(model: delegate.model, updates: delegate.updates, openEditor: delegate.openEditor)
         } label: {
             Image(nsImage: Self.menuBarIcon)
                 .accessibilityLabel("MAC Widgets")
         }
         .menuBarExtraStyle(.window)
         .commands {
+            CommandGroup(after: .appInfo) {
+                Button("Check for Updates…") { Task { await delegate.checkForUpdates() } }
+            }
             CommandGroup(before: .windowSize) {
                 Button("Close") { NSApp.keyWindow?.performClose(nil) }.keyboardShortcut("w")
             }
@@ -22,7 +26,7 @@ struct MACWidgetsApp: App {
                 Button("Open MAC Widgets") { delegate.openEditor() }.keyboardShortcut("0")
             }
             CommandGroup(replacing: .help) {
-                Link("MAC Widgets on GitHub", destination: URL(string: "https://github.com/prem-raichura/Mac-Widgets#use")!)
+                Link("MAC Widgets on GitHub", destination: URL(string: "https://github.com/prem-raichura/Mac-Widgets#readme")!)
             }
         }
     }
@@ -54,8 +58,9 @@ struct MACWidgetsApp: App {
 }
 
 @MainActor
-final class AppDelegate: NSObject, NSApplicationDelegate {
+final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCenterDelegate {
     let model = AppModel()
+    private(set) lazy var updates = Updates(model: model)
     let gitHub = GitHubAccount()
     private let motion = MotionWatcher()
     private let desktop = DesktopScene()
@@ -69,6 +74,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         motion.start()
         followDesktop()
         followDock()
+        UNUserNotificationCenter.current().delegate = self
+        updates.start()
         // Started by the Mac at login, the app stays quietly in the menu bar.
         let atLogin = NSAppleEventManager.shared().currentAppleEvent?.isLoginLaunch ?? false
         if !receivedLink && !atLogin { openEditor() }
@@ -82,6 +89,39 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         } onChange: { [weak self] in
             Task { @MainActor in self?.followDesktop() }
         }
+    }
+
+    // MARK: Updates
+
+    /// Asked for in the menu, so there is an answer in every case.
+    func checkForUpdates() async {
+        let alert = NSAlert()
+        switch await updates.check() {
+        case .available:
+            updates.showBanner()
+            return openEditor()
+        case .current:
+            alert.messageText = "You have the newest version"
+            alert.informativeText = "MAC Widgets \(updates.current) is up to date."
+        case .failed:
+            alert.messageText = "The check did not work"
+            alert.informativeText = "GitHub could not be reached. Try again later."
+        }
+        NSApp.activate()
+        alert.runModal()
+    }
+
+    /// A click on the notification shows the line with the update command.
+    nonisolated func userNotificationCenter(_ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse) async {
+        await MainActor.run {
+            updates.showBanner()
+            openEditor()
+        }
+    }
+
+    nonisolated func userNotificationCenter(_ center: UNUserNotificationCenter,
+                                            willPresent notification: UNNotification) async -> UNNotificationPresentationOptions {
+        [.banner, .list]
     }
 
     // MARK: The Dock
@@ -160,7 +200,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     func openEditor() {
         model.refreshToday()
         if editor == nil {
-            editor = EditorView.makeWindow(for: model, gitHub: gitHub, motion: motion)
+            editor = EditorView.makeWindow(for: model, gitHub: gitHub, motion: motion, updates: updates)
             NotificationCenter.default.addObserver(self, selector: #selector(editorWillClose),
                                                    name: NSWindow.willCloseNotification, object: editor)
         }

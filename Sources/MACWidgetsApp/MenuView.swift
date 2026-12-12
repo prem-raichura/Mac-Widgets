@@ -3,11 +3,16 @@ import SwiftUI
 
 struct MenuView: View {
     let model: AppModel
+    let updates: Updates
     let openEditor: () -> Void
     @State private var contentHeight: CGFloat = 180
 
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
+            if updates.available != nil {
+                UpdateBanner(updates: updates, isCompact: true)
+                Divider()
+            }
             ScrollView {
                 VStack(alignment: .leading, spacing: 18) {
                     if let goal = model.data.mainGoal {
@@ -57,6 +62,9 @@ struct MenuView: View {
                     }
                 }
                 LoginToggle(fillsWidth: true)
+                Toggle(isOn: Binding(get: { model.data.checksForUpdates }, set: { on in model.update { $0.checksForUpdates = on } })) {
+                    SwitchLabel("Tell me about updates", symbol: "arrow.down.circle")
+                }
             }
             .toggleStyle(.switch).controlSize(.small)
             HStack {
