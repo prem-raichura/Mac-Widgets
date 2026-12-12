@@ -171,6 +171,8 @@ If a line appears but the gallery is still empty, log out and back in.
 
 An update keeps your data. [CHANGELOG.md](CHANGELOG.md) lists what is new in each version. To see which version you have, select the app in Finder and press Command-I.
 
+### Update
+
 Update the same way you installed.
 
 With Git, in the `Mac-Widgets` folder:
@@ -185,11 +187,29 @@ With Homebrew:
 brew update && brew upgrade mac-widgets && mac-widgets
 ```
 
-To uninstall, quit the app from the menu bar and remove its widgets from the desktop. If you used Homebrew, run `brew uninstall mac-widgets`. Then delete:
+### Uninstall
 
-- `/Applications/MAC Widgets.app`
-- `~/Library/Application Support/MAC Widgets` (your data)
-- `~/Library/Caches/MACWidgets` (build files, if it is there)
+These commands quit the app and remove it with its widgets. Your goals stay, in case you install it again.
+
+If you installed with Git:
+
+```sh
+pkill -x "MAC Widgets"; rm -rf "/Applications/MAC Widgets.app" "$HOME/Library/Caches/MACWidgets"
+```
+
+You can then delete the `Mac-Widgets` folder you downloaded.
+
+If you installed with Homebrew:
+
+```sh
+pkill -x "MAC Widgets"; brew uninstall mac-widgets && brew untap prem-raichura/mac-widgets; rm -rf "/Applications/MAC Widgets.app"
+```
+
+To delete your goals, habits and milestones too, run this as well. It cannot be undone:
+
+```sh
+rm -rf "$HOME/Library/Application Support/MAC Widgets"
+```
 
 ## Development
 

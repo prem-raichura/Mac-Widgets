@@ -4,6 +4,10 @@ All notable changes to MAC Widgets. Versions follow [Semantic Versioning](https:
 
 ## Unreleased
 
+### Added
+
+- Commands in the README to remove the app.
+
 ## 2.1.0 (2026-12-12)
 
 The first public version.
