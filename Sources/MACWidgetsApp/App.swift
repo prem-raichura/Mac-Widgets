@@ -14,6 +14,17 @@ struct MACWidgetsApp: App {
                 .accessibilityLabel("MAC Widgets")
         }
         .menuBarExtraStyle(.window)
+        .commands {
+            CommandGroup(before: .windowSize) {
+                Button("Close") { NSApp.keyWindow?.performClose(nil) }.keyboardShortcut("w")
+            }
+            CommandGroup(before: .windowList) {
+                Button("Open MAC Widgets") { delegate.openEditor() }.keyboardShortcut("0")
+            }
+            CommandGroup(replacing: .help) {
+                Link("MAC Widgets on GitHub", destination: URL(string: "https://github.com/prem-raichura/Mac-Widgets#use")!)
+            }
+        }
     }
 
     private static let menuBarIcon: NSImage = {
@@ -103,9 +114,23 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         if editor == nil {
             editor = EditorView.makeWindow(for: model, gitHub: gitHub, motion: motion)
         }
+        guard let editor else { return }
+        if editor.isMiniaturized { editor.deminiaturize(nil) }
+        if !editor.frame.isReachable(on: NSScreen.screens.map(\.visibleFrame)) { editor.center() }
         NSApp.activate()
-        editor?.makeKeyAndOrderFront(nil)
-        editor?.orderFrontRegardless()
+        editor.makeKeyAndOrderFront(nil)
+        editor.orderFrontRegardless()
+    }
+}
+
+extension NSRect {
+    /// True while enough of a window's title bar is on a screen to move it.
+    func isReachable(on screens: [NSRect]) -> Bool {
+        let bar = NSRect(x: minX, y: maxY - 40, width: width, height: 40)
+        return screens.contains { screen in
+            let part = screen.intersection(bar)
+            return part.width >= 120 && part.height >= 20
+        }
     }
 }
 

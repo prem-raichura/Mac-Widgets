@@ -83,7 +83,7 @@ Either way, the app is at `/Applications/MAC Widgets.app`.
 
 ## Use
 
-Open **MAC Widgets** from Applications or from its icon in the menu bar. The app has no Dock icon.
+Open **MAC Widgets** from Applications, the Dock or its icon in the menu bar. To keep it in the Dock, right-click its icon there and choose **Options > Keep in Dock**. When you close the window, the app goes on running in the menu bar.
 
 The window has two areas:
 
@@ -183,7 +183,7 @@ Private work is included when your GitHub profile shows private contributions. O
 ### Good to know
 
 - GitHub decides what counts: commits on the default branch of a repository that is not a fork, made with an email address of your account. It can take up to 24 hours to count a commit. See [GitHub's rules](https://docs.github.com/en/account-and-profile/reference/profile-contributions-reference).
-- The app updates the counts every half hour while it runs. Switch on **Open at login** to keep them current. After six hours without an update, the widgets say when the last one was.
+- The app updates the counts every half hour while it runs. Switch on **Open at login**, here or in the menu bar panel, to keep them current. The app then starts without opening its window. After six hours without an update, the widgets say when the last one was.
 - A new day starts at 0, even when the app is closed.
 - **Disconnect…** removes the sign-in and the counts from your Mac. To take away the app's access for good, also remove it under **Settings > Applications** on GitHub.
 

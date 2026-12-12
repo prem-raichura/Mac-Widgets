@@ -48,6 +48,7 @@ struct MenuView: View {
                     .frame(maxWidth: .infinity, alignment: .leading)
             }
             .toggleStyle(.switch).controlSize(.small)
+            LoginToggle(fillsWidth: true).toggleStyle(.switch).controlSize(.small)
             HStack {
                 Button("Open MAC Widgets") {
                     model.show(.today)

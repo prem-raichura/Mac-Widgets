@@ -41,6 +41,7 @@ final class DesktopScene {
         window.backgroundColor = .clear
         window.hasShadow = false
         window.canHide = false
+        window.isExcludedFromWindowsMenu = true
         window.animationBehavior = .none
         window.setAccessibilityElement(false)
         let view = SceneLayerView(frame: NSRect(origin: .zero, size: screen.frame.size))

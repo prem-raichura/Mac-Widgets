@@ -1,6 +1,5 @@
 import AppKit
 import MACWidgetsCore
-import ServiceManagement
 import SwiftUI
 
 /// Connects GitHub and sets the commit goals. The connection changes at once, while the goals are part of
@@ -213,40 +212,5 @@ struct GitHubPanel: View {
             AccessibilityNotification.Announcement("GitHub is connected.").post()
         default: copied = false
         }
-    }
-}
-
-/// Counts are only updated while the app runs, so it can start with the Mac. Once switched on, the switch
-/// stays visible without a connection too.
-private struct LoginToggle: View {
-    let isOffered: Bool
-    @State private var wasOn = false
-    @State private var isOn = false
-    @State private var problem: String?
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 6) {
-            if isOffered || wasOn { Toggle("Open at login", isOn: Binding(get: { isOn }, set: change)) }
-            if let problem { Text(problem).font(.callout).foregroundStyle(.quiet) }
-        }
-        .onAppear(perform: refresh)
-    }
-
-    private func change(_ on: Bool) {
-        problem = nil
-        do {
-            if on { try SMAppService.mainApp.register() } else { try SMAppService.mainApp.unregister() }
-        } catch {
-            problem = error.localizedDescription
-        }
-        refresh()
-        if on, SMAppService.mainApp.status == .requiresApproval {
-            problem = "Allow MAC Widgets in System Settings > General > Login Items."
-        }
-    }
-
-    private func refresh() {
-        isOn = SMAppService.mainApp.status == .enabled
-        if isOn { wasOn = true }
     }
 }

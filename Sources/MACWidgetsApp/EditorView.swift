@@ -44,6 +44,8 @@ struct EditorView: View {
         window.titlebarSeparatorStyle = .line
         window.setContentSize(NSSize(width: 940, height: 560))
         window.isReleasedWhenClosed = false
+        // Opens on the desktop in use, instead of the one where it was left.
+        window.collectionBehavior = [.managed, .moveToActiveSpace, .fullScreenPrimary]
         window.center()
         return window
     }
