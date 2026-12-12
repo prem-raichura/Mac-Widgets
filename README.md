@@ -44,34 +44,26 @@ MAC Widgets counts the days to what matters to you and keeps it on your desktop.
 
 ## Install
 
-You build the app on your own Mac. It takes a few minutes the first time.
+You need **macOS 26 or later**. Choose one way and paste its command into Terminal. Both build the app on your own Mac, which takes about a minute, and open it when it is ready.
 
-### What you need
-
-- macOS 26 or later
-- Apple's Command Line Tools with the macOS 26.5 SDK. Xcode is not needed.
-
-Install the tools if you do not have them:
+### With Git
 
 ```sh
-xcode-select --install
+git clone https://github.com/prem-raichura/Mac-Widgets.git && cd Mac-Widgets && ./scripts/build.sh
 ```
 
-Check that the SDK is there. The list must contain `MacOSX26.5.sdk`:
+This needs Apple's free Command Line Tools. If your Mac does not have them, run `xcode-select --install` first. Xcode is not needed.
+
+### With Homebrew
 
 ```sh
-ls /Library/Developer/CommandLineTools/SDKs
+brew tap prem-raichura/mac-widgets https://github.com/prem-raichura/Mac-Widgets
+brew install prem-raichura/mac-widgets/mac-widgets && mac-widgets
 ```
 
-### Build and install
+The last word, `mac-widgets`, is a command of its own: it puts the app in Applications and opens it.
 
-Download or clone this repository, open Terminal in its folder, and run:
-
-```sh
-scripts/build.sh
-```
-
-The script builds the app, signs it for your Mac, installs it to `/Applications/MAC Widgets.app` and opens it.
+Either way, the app is at `/Applications/MAC Widgets.app`.
 
 ### Add widgets to your desktop
 
@@ -156,9 +148,11 @@ The widgets can read this file but not change it.
 
 ## Troubleshooting
 
-**The build says that an SDK does not exist.** The macOS 26.5 SDK is missing. Install a version of the Command Line Tools that contains it from [Apple's download page](https://developer.apple.com/download/all/).
+**The build says that the macOS 26 SDK is missing.** Your Command Line Tools are too old or incomplete. Update them in **System Settings > General > Software Update**, or get them from [Apple's download page](https://developer.apple.com/download/all/).
 
-**The build says `SwiftUIMacros.StateMacro` could not be found.** The code was built with a newer SDK than 26.5. Use `scripts/build.sh` instead of `swift build`. It chooses the right SDK.
+**The build says `SwiftUIMacros.StateMacro` could not be found.** The code was built with the SDK for macOS 27, which needs Xcode. Use `scripts/build.sh` instead of `swift build`. It chooses the right SDK.
+
+**Homebrew refuses to load the formula because the tap is not trusted.** Use the full name, `prem-raichura/mac-widgets/mac-widgets`, as in the install command.
 
 **The widgets are not in the gallery.** Open the app once and wait a moment. Then check that macOS knows them:
 
@@ -174,13 +168,25 @@ If a line appears but the gallery is still empty, log out and back in.
 
 ## Update or uninstall
 
-To update, get the latest code and run `scripts/build.sh` again. Your data stays.
+An update keeps your data. Use the way you installed with.
 
-To uninstall, quit the app from the menu bar, remove its widgets from the desktop, and delete:
+With Git, in the `Mac-Widgets` folder:
+
+```sh
+git pull && ./scripts/build.sh
+```
+
+With Homebrew:
+
+```sh
+brew update && brew upgrade mac-widgets && mac-widgets
+```
+
+To uninstall, quit the app from the menu bar and remove its widgets from the desktop. If you used Homebrew, run `brew uninstall mac-widgets`. Then delete:
 
 - `/Applications/MAC Widgets.app`
 - `~/Library/Application Support/MAC Widgets` (your data)
-- `~/Library/Caches/MACWidgets` (build files)
+- `~/Library/Caches/MACWidgets` (build files, if it is there)
 
 ## Development
 
@@ -198,6 +204,7 @@ scripts/build.sh                # build, install and open
 | `Sources/MACWidgetsExtension` | The 13 widgets |
 | `Support` | Logo, pictures, property lists and the widget's permissions |
 | `scripts` | Build and install |
+| `Formula` | The Homebrew formula |
 
 The app writes `data.json`. The widgets run in a sandbox and only read it. Each time you change something, the app saves the file and asks macOS to redraw the widgets.
 
