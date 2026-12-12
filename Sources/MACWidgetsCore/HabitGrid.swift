@@ -31,7 +31,6 @@ public struct HabitGrid: Sendable {
 }
 
 public struct HabitHeatmap: View {
-    @Environment(\.widgetLook) private var look
     private let grid: HabitGrid
     private let today: Day
     private let alignment: Alignment
@@ -43,15 +42,35 @@ public struct HabitHeatmap: View {
     }
 
     public var body: some View {
+        ActivityGrid(weeks: grid.weeks, today: today, alignment: alignment)
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel("Habit activity for \(grid.weeks.count) weeks")
+            .accessibilityValue("\(grid.weeks.joined().count { ($0.fraction ?? 0) > 0 }) active days")
+    }
+}
+
+/// Draws weeks as columns. A stronger colour means more, and today has an outline.
+public struct ActivityGrid: View {
+    @Environment(\.widgetLook) private var look
+    private let weeks: [[HabitGrid.Cell]]
+    private let today: Day
+    private let alignment: Alignment
+
+    public init(weeks: [[HabitGrid.Cell]], today: Day, alignment: Alignment = .center) {
+        self.weeks = weeks
+        self.today = today
+        self.alignment = alignment
+    }
+
+    public var body: some View {
         GeometryReader { geometry in
-            let columns = CGFloat(grid.weeks.count)
-            let pitch = min(geometry.size.width / columns, geometry.size.height / 7)
+            let pitch = min(geometry.size.width / CGFloat(max(1, weeks.count)), geometry.size.height / 7)
             let gap = pitch * min(0.35, max(0.06, look.spacing))
             let side = max(0, pitch - gap)
             HStack(spacing: gap) {
-                ForEach(grid.weeks.indices, id: \.self) { index in
+                ForEach(weeks.indices, id: \.self) { index in
                     VStack(spacing: gap) {
-                        ForEach(grid.weeks[index], id: \.day) { cell in
+                        ForEach(weeks[index], id: \.day) { cell in
                             let square = RoundedRectangle(cornerRadius: side * (look.shape == .dots ? 0.5 : 0.26))
                             square.fill(cell.fraction == 0 ? AnyShapeStyle(.primary) : AnyShapeStyle(.planner))
                                 .opacity(opacity(cell.fraction))
@@ -68,9 +87,6 @@ public struct HabitHeatmap: View {
             .frame(width: geometry.size.width, height: geometry.size.height, alignment: alignment)
             .widgetAccentable()
         }
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel("Habit activity for \(grid.weeks.count) weeks")
-        .accessibilityValue("\(grid.weeks.joined().count { ($0.fraction ?? 0) > 0 }) active days")
     }
 
     private func opacity(_ fraction: Double?) -> Double {

@@ -38,6 +38,15 @@ public struct GitHubActivity: Codable, Equatable, Sendable {
 
     public func isStale(at date: Date) -> Bool { date >= staleDate }
 
+    /// What a widget has to say besides the counts. Nil while everything is current.
+    public func status(at date: Date) -> String? {
+        if needsReconnect { return "Reconnect GitHub" }
+        guard isStale(at: date) else { return nil }
+        let today = Day(date)
+        let day = Day(syncedAt)
+        return "Updated \(day == today ? syncedAt.formatted(date: .omitted, time: .shortened) : day.shortDate(seenFrom: today))"
+    }
+
     public var total: Int { days.reduce(0) { $0 + $1.contributions } }
 
     public func progress(_ goal: GitHubGoal, on today: Day,

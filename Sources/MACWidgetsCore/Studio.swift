@@ -3,16 +3,20 @@ import Foundation
 /// Stable WidgetKit identifiers double as keys in the local preferences.
 public enum StudioKind: String, Codable, CaseIterable, Identifiable, Sendable {
     case heatmap = "goal-heatmap", study = "study-days", weekly = "weekly-target"
+    case commits = "github-commits", contributions = "github-contributions"
     case goal1 = "countdown.1", goal2 = "countdown.2", goal3 = "countdown.3"
     case habitMap = "habit-heatmap", streak = "habit", calendar = "habit-calendar"
     case number, milestone = "days-since", today, list = "goal-list", deadlines = "weekly-deadlines", year
     public var id: String { rawValue }
+    public var isGitHub: Bool { self == .commits || self == .contributions }
     public static let countdowns: [Self] = [.goal1, .goal2, .goal3]
     public var name: String {
         switch self {
         case .heatmap: "Goal Heatmap"
         case .study: "Study Days"
         case .weekly: "Weekly Target"
+        case .commits: "GitHub Commits"
+        case .contributions: "GitHub Contributions"
         case .goal1: "Goal 1"
         case .goal2: "Goal 2"
         case .goal3: "Goal 3"

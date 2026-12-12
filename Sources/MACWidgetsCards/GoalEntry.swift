@@ -7,11 +7,14 @@ public struct GoalEntry: TimelineEntry {
     /// Nil when the data file exists but cannot be read.
     let data: AppData?
     let photo: CGImage?
+    /// Nil until GitHub is connected.
+    let github: GitHubActivity?
 
-    public init(date: Date, data: AppData?, photo: CGImage? = nil) {
+    public init(date: Date, data: AppData?, photo: CGImage? = nil, github: GitHubActivity? = nil) {
         self.date = date
         self.data = data
         self.photo = photo
+        self.github = github
     }
 
     var today: Day { Day(date) }
@@ -37,5 +40,18 @@ public extension AppData {
                 Habit(title: "Walk", doneDays: Set((0..<190).filter { $0 % 5 < 2 }.map { today.adding(-$0) })),
             ],
             milestones: [Milestone(title: "First run", date: today.adding(-42))])
+    }
+}
+
+public extension GitHubActivity {
+    /// A made-up year for the widget gallery and the Studio.
+    static var sample: GitHubActivity {
+        let today = Day(.now)
+        let days = (0..<364).reversed().map { age in
+            let level = age < 4 ? [4, 2, 3, 1][age] : (age * 7 + age / 5 * 3 + age / 31) % 9 % 5
+            let count = [0, 2, 5, 8, 12][level]
+            return DayCount(day: today.adding(-age), contributions: count, level: level, commits: count * 3 / 4)
+        }
+        return GitHubActivity(login: "octocat", days: days, syncedAt: .now)
     }
 }

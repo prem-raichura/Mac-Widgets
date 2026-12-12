@@ -6,7 +6,7 @@ public extension StudioKind {
     var sizes: [WidgetFamily] {
         switch self {
         case .goal1, .goal2, .goal3: [.systemSmall]
-        case .heatmap, .habitMap: [.systemSmall, .systemMedium, .systemLarge]
+        case .heatmap, .habitMap, .contributions: [.systemSmall, .systemMedium, .systemLarge]
         case .calendar, .list, .deadlines: [.systemMedium, .systemLarge]
         default: [.systemSmall, .systemMedium]
         }
@@ -145,6 +145,8 @@ public struct WidgetCard: View {
         case .milestone: MilestoneSummary(entry: entry, family: family)
         case .study: StudyDaysCard(entry: entry, family: family)
         case .weekly: WeeklyTargetCard(entry: entry, family: family)
+        case .commits: GitHubCommitsCard(entry: entry, family: family)
+        case .contributions: GitHubContributionsCard(entry: entry, family: family)
         }
     }
 }

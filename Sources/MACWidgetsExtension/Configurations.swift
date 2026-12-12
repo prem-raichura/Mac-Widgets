@@ -82,3 +82,11 @@ struct StudyDaysWidget: Widget {
 struct WeeklyTargetWidget: Widget {
     var body: some WidgetConfiguration { configuration(.weekly, "Track a weekly habit goal. Click to check in today.") }
 }
+
+struct GitHubCommitsWidget: Widget {
+    var body: some WidgetConfiguration { configuration(.commits, "Your commits today and this week, next to your goals.") }
+}
+
+struct GitHubContributionsWidget: Widget {
+    var body: some WidgetConfiguration { configuration(.contributions, "Your GitHub contributions, as on your profile.") }
+}

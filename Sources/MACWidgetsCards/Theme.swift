@@ -47,6 +47,8 @@ struct Notice: View {
     let title: String
     let action: String
     var section: PlannerSection = .today
+    /// Where a click leads when it is not a section of the main window.
+    var link: DeepLink?
 
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
@@ -55,7 +57,7 @@ struct Notice: View {
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .accessibilityElement(children: .combine)
-        .widgetURL(DeepLink.show(section).url)
+        .widgetURL((link ?? .show(section)).url)
     }
 
     static let broken = Notice(title: "Goals could not be read", action: "Open MAC Widgets to fix your data.")

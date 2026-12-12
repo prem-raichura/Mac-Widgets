@@ -96,7 +96,7 @@ struct WidgetStudio: View {
         var data = sample ? sampleData : model.data
         data.studio = settings
         let date = (tomorrow ? model.today.adding(1) : model.today).startOfDay()
-        let entry = GoalEntry(date: date, data: data, photo: image)
+        let entry = GoalEntry(date: date, data: data, photo: image, github: sample ? .sample : nil)
         let family = kind.sizes.contains(size) ? size : kind.sizes[0]
         return VStack(spacing: 8) {
             HStack {
@@ -216,7 +216,7 @@ struct WidgetStudio: View {
                 Text("Saved locally. Full-colour widgets can show photos.").font(.caption).foregroundStyle(.quiet)
             }
         }
-        if kind == .heatmap || kind == .habitMap {
+        if [.heatmap, .habitMap, .contributions].contains(kind) {
             VStack(alignment: .leading, spacing: 8) {
                 Picker("Cells", selection: look.shape) {
                     Text("Squares").tag(WidgetLook.Cell.squares)

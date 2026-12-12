@@ -19,5 +19,7 @@ struct MACWidgetsBundle: WidgetBundle {
         WeeklyDeadlinesWidget()
         HabitCalendarWidget()
         DaysSinceWidget()
+        GitHubCommitsWidget()
+        GitHubContributionsWidget()
     }
 }

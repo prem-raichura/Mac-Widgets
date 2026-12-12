@@ -42,7 +42,9 @@ final class GitHubAccount {
         client: GitHubClient = GitHubClient(clientID: GitHubClient.appID), vault: any TokenVault = KeychainVault(),
         store: Store = Store(), now: @escaping () -> Date = { .now },
         sleep: @escaping (Int) async throws -> Void = { try await Task.sleep(for: .seconds($0)) },
-        reloadWidgets: @escaping () -> Void = { WidgetCenter.shared.reloadAllTimelines() }
+        reloadWidgets: @escaping () -> Void = {
+            for kind in StudioKind.allCases where kind.isGitHub { WidgetCenter.shared.reloadTimelines(ofKind: kind.rawValue) }
+        }
     ) {
         self.client = client
         self.vault = vault
