@@ -10,5 +10,18 @@ public struct MotionRules: Equatable, Sendable {
 
     public init() {}
 
+    public func allowing(battery: Bool) -> MotionRules {
+        var rules = self
+        if battery { rules.onBattery = false }
+        return rules
+    }
+
+    /// Why nothing moves, for a reason that a person can change. Such as "on battery".
+    public var reason: String? {
+        if reduceMotion { return "because Reduce Motion is on" }
+        if lowPower { return "in Low Power Mode" }
+        return onBattery ? "on battery" : nil
+    }
+
     public var isPaused: Bool { reduceMotion || lowPower || onBattery || isLocked || isAsleep || isHidden }
 }

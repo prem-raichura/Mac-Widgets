@@ -31,6 +31,7 @@ public struct VibeSettings: Codable, Equatable, Sendable {
     public var places: Set<Place> = [.app, .widgets]
     /// How much falls, from a few flakes to a lot.
     public var intensity = 0.6
+    public var movesOnBattery = false
 
     public init() {}
 
@@ -41,6 +42,7 @@ public struct VibeSettings: Codable, Equatable, Sendable {
         places = values.value(.places, or: nil as [String]?).map { Set($0.compactMap(Place.init)) } ?? standard.places
         let range = Self.intensityRange
         intensity = min(range.upperBound, max(range.lowerBound, values.value(.intensity, or: standard.intensity)))
+        movesOnBattery = values.value(.movesOnBattery, or: standard.movesOnBattery)
     }
 
     public func shows(_ place: Place) -> Bool { theme != .none && places.contains(place) }

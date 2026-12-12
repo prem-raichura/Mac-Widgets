@@ -10,6 +10,8 @@ struct VibeView: View {
     let model: AppModel
     let gitHub: GitHubAccount
     let page: VibePage
+    /// Why the theme stands still, or nil while it moves.
+    let rest: String?
     @State private var width = 940.0
     private let scrollBar = NSScroller.scrollerWidth(for: .regular, scrollerStyle: .legacy)
 
@@ -19,7 +21,7 @@ struct VibeView: View {
                 switch page {
                 case .now: VibeNow(model: model, gitHub: gitHub, width: width - 2 * 52 - scrollBar)
                 case .github: GitHubPage(model: model, gitHub: gitHub)
-                case .themes: ThemesPage(model: model)
+                case .themes: ThemesPage(model: model, rest: rest)
                 }
             }
             .frame(maxWidth: .infinity, alignment: .topLeading)

@@ -4,6 +4,7 @@ import SwiftUI
 
 struct ThemesPage: View {
     let model: AppModel
+    let rest: String?
     /// Saved after a short rest, so that the widgets are not redrawn at every step. Mouse, keyboard and
     /// VoiceOver all end up here.
     @State private var intensity: Double?
@@ -31,7 +32,15 @@ struct ThemesPage: View {
                         }
                         .onDisappear(perform: saveIntensity)
                 }
-                Text("Movement stops on battery, in Low Power Mode, with Reduce Motion and while the screen is locked.")
+                Toggle(isOn: Binding(get: { vibe.movesOnBattery },
+                                     set: { on in model.update { $0.studio.vibe.movesOnBattery = on } })) {
+                    Text("Move on battery too").frame(maxWidth: .infinity, alignment: .leading)
+                }
+                if vibe.theme != .none, let rest {
+                    Label("The \(vibe.theme.name.lowercased()) is resting \(rest).", systemImage: "pause.circle").font(.callout)
+                        .accessibilityElement(children: .combine)
+                }
+                Text("To save power, nothing moves on battery, in Low Power Mode or while the screen is locked. Reduce Motion stops it too.")
                     .font(.callout).foregroundStyle(.quiet)
                     .fixedSize(horizontal: false, vertical: true)
             }

@@ -76,7 +76,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     /// Runs again after each change of the theme, the power source or the lock.
     private func followDesktop() {
         withObservationTracking {
-            desktop.update(model.data.studio.vibe, rules: motion.rules)
+            let vibe = model.data.studio.vibe
+            desktop.update(vibe, rules: motion.rules.allowing(battery: vibe.movesOnBattery))
         } onChange: { [weak self] in
             Task { @MainActor in self?.followDesktop() }
         }
@@ -96,7 +97,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             case .studio(let kind):
                 model.openStudio(kind)
                 openEditor()
-            case .markHabitDone(let id): model.markHabitDone(id)
+            case .markHabitDone(let id):
+                model.markHabitDone(id)
+                giveFocusBack()
             case nil: break
             }
         }
@@ -105,6 +108,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows: Bool) -> Bool {
         openEditor()
         return false
+    }
+
+    /// A click on a widget brings the app to the front. Without an open window there is nothing to show, so
+    /// the person goes on in the app they were using.
+    private func giveFocusBack() {
+        if editor?.isVisible != true { NSApp.hide(nil) }
     }
 
     // An AppKit window rather than a SwiftUI scene: SwiftUI would also open the scene
@@ -117,6 +126,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         guard let editor else { return }
         if editor.isMiniaturized { editor.deminiaturize(nil) }
         if !editor.frame.isReachable(on: NSScreen.screens.map(\.visibleFrame)) { editor.center() }
+        NSApp.unhide(nil)
         NSApp.activate()
         editor.makeKeyAndOrderFront(nil)
         editor.orderFrontRegardless()

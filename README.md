@@ -152,7 +152,7 @@ Open **Vibe → Themes** and choose **Snow**. Then decide where you want it:
 | **On widgets** | A still winter picture that changes every day, because macOS does not let widgets move all the time. Widgets with a style of their own keep it. |
 | **On the desktop** | Snow over your wallpaper, behind your icons and windows. You click through it as if it were not there. The menu bar panel has a switch for it. |
 
-**Amount** goes from a few flakes to a lot. To save power, nothing moves on battery, in Low Power Mode, with Reduce Motion or while the screen is locked. Choose **None** to go back to the plain look.
+**Amount** goes from a few flakes to a lot. To save power, nothing moves on battery, in Low Power Mode, with Reduce Motion or while the screen is locked. The page says when the theme rests and why, and **Move on battery too** changes the first of these. Choose **None** to go back to the plain look.
 
 ## GitHub
 
