@@ -4,7 +4,8 @@ import SwiftUI
 
 struct ThemesPage: View {
     let model: AppModel
-    /// Only saved when the slider is let go, so that the widgets are not redrawn at every step.
+    /// Saved after a short rest, so that the widgets are not redrawn at every step. Mouse, keyboard and
+    /// VoiceOver all end up here.
     @State private var intensity: Double?
 
     private var vibe: VibeSettings { model.data.studio.vibe }
@@ -22,12 +23,13 @@ struct ThemesPage: View {
                 Divider()
                 LabeledContent("Amount") {
                     Slider(value: Binding(get: { intensity ?? vibe.intensity }, set: { intensity = $0 }),
-                           in: VibeSettings.intensityRange) { editing in
-                        guard !editing, let value = intensity else { return }
-                        model.update { $0.studio.vibe.intensity = value }
-                        intensity = nil
-                    }
-                    .frame(width: 200)
+                           in: VibeSettings.intensityRange) { Text("Amount") }
+                        .labelsHidden().frame(width: 200)
+                        .task(id: intensity) {
+                            try? await Task.sleep(for: .milliseconds(400))
+                            if !Task.isCancelled { saveIntensity() }
+                        }
+                        .onDisappear(perform: saveIntensity)
                 }
                 Text("Movement stops on battery, in Low Power Mode, with Reduce Motion and while the screen is locked.")
                     .font(.callout).foregroundStyle(.quiet)
@@ -38,6 +40,12 @@ struct ThemesPage: View {
             .frame(maxWidth: 440, alignment: .leading)
             .vibePanel(vibe)
         }
+    }
+
+    private func saveIntensity() {
+        guard let value = intensity else { return }
+        model.update { $0.studio.vibe.intensity = value }
+        intensity = nil
     }
 
     private func tile(_ theme: VibeTheme) -> some View {

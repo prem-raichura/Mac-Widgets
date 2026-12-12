@@ -13,8 +13,8 @@ final class MotionWatcher {
         update()
         let workspace = NSWorkspace.shared.notificationCenter
         follow(workspace, NSWorkspace.accessibilityDisplayOptionsDidChangeNotification) { $0.update() }
-        follow(workspace, NSWorkspace.screensDidSleepNotification) { $0.rules.isLocked = true }
-        follow(workspace, NSWorkspace.screensDidWakeNotification) { $0.rules.isLocked = false }
+        follow(workspace, NSWorkspace.screensDidSleepNotification) { $0.rules.isAsleep = true }
+        follow(workspace, NSWorkspace.screensDidWakeNotification) { $0.rules.isAsleep = false }
         follow(.default, .NSProcessInfoPowerStateDidChange) { $0.update() }
         let system = DistributedNotificationCenter.default()
         follow(system, Notification.Name("com.apple.screenIsLocked")) { $0.rules.isLocked = true }

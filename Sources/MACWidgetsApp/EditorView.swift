@@ -30,6 +30,7 @@ struct EditorView: View {
     let gitHub: GitHubAccount
     let motion: MotionWatcher
     @State private var studio: StudioKind?
+    @Environment(\.colorScheme) private var scheme
 
     /// A native window with a standard toolbar, so that the close button, the tabs and Add share one bar.
     static func makeWindow(for model: AppModel, gitHub: GitHubAccount, motion: MotionWatcher) -> NSWindow {
@@ -92,7 +93,7 @@ struct EditorView: View {
             .background { WindowLook(color: nil) }
         case .vibe(let page):
             let vibe = model.data.studio.vibe
-            let area = VStack(spacing: 0) {
+            VStack(spacing: 0) {
                 PageTabs(model: model)
                     .background { if vibe.shows(.app) { vibe.theme.colors[0].ignoresSafeArea(edges: .top) } }
                 VibeView(model: model, gitHub: gitHub, page: page)
@@ -100,7 +101,7 @@ struct EditorView: View {
             .background { VibeBackdrop(vibe: vibe, today: model.today, rules: motion.rules) }
             .background { WindowLook(color: vibe.shows(.app) ? vibe.theme.colors[0] : nil) }
             // The pictures of the themes are dark in light mode too.
-            if vibe.shows(.app) { area.environment(\.colorScheme, .dark) } else { area }
+            .environment(\.colorScheme, vibe.shows(.app) ? .dark : scheme)
         }
     }
 

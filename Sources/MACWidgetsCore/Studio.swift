@@ -106,7 +106,9 @@ public struct StudioSettings: Codable, Equatable, Sendable {
 
     /// The style of a widget. Without `themed`, a widget that has no style of its own looks as it does without a theme.
     public func look(_ kind: StudioKind, themed: Bool = true) -> WidgetLook {
-        var value = styles[kind.rawValue] ?? (themed ? standardLook : WidgetLook())
+        var value = styles[kind.rawValue] ?? standardLook
+        // The theme as a background means the current theme, wherever it is switched on.
+        if value.background == .theme, !themed || !vibe.shows(.widgets) { value.background = .plain }
         let dimming = WidgetLook.dimmingRange
         value.dim = min(dimming.upperBound, max(dimming.lowerBound, value.dim))
         value.spacing = min(0.35, max(0.06, value.spacing))

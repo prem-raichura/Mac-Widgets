@@ -205,7 +205,12 @@ extension AppModel {
             alert("Could not save the background", error.localizedDescription)
             return false
         }
-        committed = update { $0.studio = settings }
+        committed = update { data in
+            // The menu bar may have changed the theme while the Studio was open.
+            let vibe = data.studio.vibe
+            data.studio = settings
+            data.studio.vibe = vibe
+        }
         return committed
     }
 }

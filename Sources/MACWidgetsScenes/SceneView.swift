@@ -33,6 +33,7 @@ public final class SceneLayerView: NSView {
 
     private var scene = Scene()
     private var moving: CALayer?
+    private var builtSize = CGSize.zero
 
     public override init(frame: NSRect) {
         super.init(frame: frame)
@@ -63,7 +64,13 @@ public final class SceneLayerView: NSView {
 
     private func apply(_ next: Scene) {
         guard next != scene else { return }
+        let old = scene
         scene = next
+        if let moving, next.size.width > 0, next.size.height > 0, next.theme == old.theme, next.intensity == old.intensity,
+           next.isPaused == old.isPaused {
+            return resize(moving, to: next.size)
+        }
+        builtSize = next.size
         moving?.removeFromSuperlayer()
         moving = nil
         // A paused scene is taken away. Flakes that hang in the air would look broken.
@@ -71,6 +78,21 @@ public final class SceneLayerView: NSView {
         let new = Self.snow(in: next.size, intensity: next.intensity)
         layer?.addSublayer(new)
         moving = new
+    }
+
+    /// Goes on with the same flakes, so that nothing blinks while a window is resized.
+    private func resize(_ sky: CALayer, to size: CGSize) {
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        sky.frame = CGRect(origin: .zero, size: size)
+        sky.sublayers?.forEach { $0.frame = sky.frame }
+        if let falling = sky.sublayers?.last as? CAEmitterLayer {
+            falling.emitterPosition = CGPoint(x: size.width / 2, y: size.height + 12)
+            falling.emitterSize = CGSize(width: size.width * 1.2, height: 0)
+            falling.birthRate = Float(size.width / builtSize.width)
+            falling.lifetime = Float(size.height / builtSize.height)
+        }
+        CATransaction.commit()
     }
 
     /// Flakes per second for a width in points, at three distances.

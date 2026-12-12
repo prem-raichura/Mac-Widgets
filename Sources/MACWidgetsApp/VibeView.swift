@@ -74,13 +74,6 @@ struct VibeBackdrop: View {
     }
 }
 
-extension AppModel {
-    /// What the widgets would show now.
-    func entry(_ gitHub: GitHubAccount) -> GoalEntry {
-        GoalEntry(date: today.startOfDay(), data: data, github: gitHub.activity)
-    }
-}
-
 /// A widget as a button. A click opens the page it belongs to.
 struct LiveCard: View {
     let kind: StudioKind
@@ -90,10 +83,16 @@ struct LiveCard: View {
     /// Compared with the size on the desktop.
     var scale = 1.0
     var action: (() -> Void)?
+    @State private var photo: CGImage?
 
     var body: some View {
         let width = family == .systemSmall ? 164.0 : 344, height = family == .systemLarge ? 344.0 : 164
-        let card = WidgetCard(kind: kind, entry: model.entry(gitHub), family: family, preview: true)
+        // Draws again from time to time, because a card also says when its counts are old.
+        let card = TimelineView(.periodic(from: .now, by: 300)) { time in
+            WidgetCard(kind: kind, entry: GoalEntry(date: time.date, data: model.data, photo: photo, github: gitHub.activity),
+                       family: family, preview: true)
+        }
+            .task(id: model.data.studio.look(kind).photo) { photo = model.photo(model.data.studio.look(kind).photo) }
             .overlay { RoundedRectangle(cornerRadius: 24).strokeBorder(.primary.opacity(0.09)) }
             .scaleEffect(scale, anchor: .topLeading)
             .frame(width: width * scale, height: height * scale, alignment: .topLeading)
