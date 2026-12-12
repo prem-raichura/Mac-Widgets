@@ -4,6 +4,13 @@ All notable changes to MAC Widgets. Versions follow [Semantic Versioning](https:
 
 ## Unreleased
 
+### Added
+
+- GitHub Commits: your commits today and this week, next to a daily and a weekly goal.
+- GitHub Contributions: your year on GitHub as a heatmap, in three sizes.
+- An optional GitHub connection in Widget Studio. It asks for no access to repositories, and the app stays offline without it.
+- A switch to open the app at login.
+
 ### Fixed
 
 - One setting that cannot be read no longer resets the other settings in Widget Studio.

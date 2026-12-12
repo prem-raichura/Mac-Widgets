@@ -18,7 +18,7 @@
 
 </div>
 
-MAC Widgets counts the days to what matters to you and keeps it on your desktop. It is a native app with 15 widgets and 29 size layouts. It needs no account, sends nothing over the network, and uses no third-party code.
+MAC Widgets counts the days to what matters to you and keeps it on your desktop. It is a native app with 17 widgets and 34 size layouts. It needs no account and uses no third-party code. It only goes online if you connect GitHub.
 
 ## Contents
 
@@ -26,6 +26,7 @@ MAC Widgets counts the days to what matters to you and keeps it on your desktop.
 - [Install](#install)
 - [Use](#use)
 - [Widget Studio](#widget-studio)
+- [GitHub](#github)
 - [Widgets](#widgets)
 - [Your data](#your-data)
 - [Troubleshooting](#troubleshooting)
@@ -42,6 +43,7 @@ MAC Widgets counts the days to what matters to you and keeps it on your desktop.
 - **Number goals:** progress to a number, such as 40 of 100 problems, and the pace you need to finish on time.
 - **Habits:** daily check-ins, streaks and a heatmap of the last 26 weeks.
 - **Milestones:** days since something happened.
+- **GitHub:** your commits next to a daily and a weekly goal, and your year of contributions. Optional.
 - **Year and month progress:** how much is gone and how many days are left.
 - **Menu bar panel:** check in and update numbers without opening the app.
 - **Widgets that stay right:** they are planned ahead, so day counts change at midnight even when the app is closed.
@@ -119,7 +121,7 @@ With the keyboard:
 
 1. Open the main window and click the **sliders** beside **+**. Choose a widget from the menu at the top right.
 2. Try the supported sizes. Switch between **My data** and **Sample**, or choose **Tomorrow** to preview the next day. These switches only affect the preview.
-3. Under **Style**, choose System, Rounded, Serif or Mono, then adjust the weight and accent. Pick a plain background, a gradient or a local JPEG, PNG or HEIC photo. Use **Crop** to align the photo and **Dim** to keep text readable. Both heatmaps also support dots, squares and adjustable spacing.
+3. Under **Style**, choose System, Rounded, Serif or Mono, then adjust the weight and accent. Pick a plain background, a gradient or a local JPEG, PNG or HEIC photo. Use **Crop** to align the photo and **Dim** to keep text readable. The heatmaps also support dots, squares and adjustable spacing.
 4. Choose **Roll** for changing digits, **Fade** for a crossfade or **Off** for still updates. The app respects Reduce Motion. On the desktop, macOS controls when updates animate. Tinted appearances may hide custom backgrounds.
 5. Use **Content** where available to pin an item. Switch widgets to edit several at once. **Copy style from** leaves your pinned items alone. **Reset style** restores the selected widget's appearance. **Save** applies all edits and **Cancel** discards them.
 
@@ -128,6 +130,48 @@ With the keyboard:
 - In **Study Days → Content**, select a goal or follow your main goal. Choose the weekdays you study and whether to include today. Counting begins no earlier than the goal's start date and excludes the deadline. A Monday-to-Friday schedule with a Friday exam gives you four study days on Monday morning if you include today.
 - In **Weekly Target → Content**, choose a habit and set its target from 1 to 7 days. Each habit starts at 5. Use the Mac's first day of the week or choose Monday or Sunday. Clicking the widget checks in once for today. To correct a check-in, use the calendar in **Habits**.
 - Both widgets have an option to show their progress on the app's **Today** screen.
+
+## GitHub
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="Support/GitHubDark.png">
+  <img src="Support/GitHubLight.png" width="640" alt="GitHub Commits with 9 of 3 commits today and a bar for each day of the week, and GitHub Contributions as a heatmap">
+</picture>
+
+Two widgets show your own activity. Everything else in the app works without an account.
+
+### Connect
+
+1. Open **Widget Studio**, choose **GitHub Commits** or **GitHub Contributions**, and select **Content**. A click on one of these widgets leads to the same place.
+2. Click **Connect GitHub**. The app shows a code and copies it.
+3. Click **Open GitHub**, paste the code and approve the app.
+
+Only enter a code that your own app is showing. If someone sends you a code, do not use it.
+
+### Set your goals
+
+Under **GitHub Commits → Content**, set a daily and a weekly goal and choose what counts:
+
+- **Commits** counts your public commits.
+- **All contributions** also counts pull requests, issues, reviews and your private total. Choose this if you mostly work in private repositories, because GitHub shares private work only as a total and not as commits.
+
+Private work is included when your GitHub profile shows private contributions. Otherwise, click **Include private totals…** to allow it for this app.
+
+### Good to know
+
+- GitHub decides what counts: commits on the default branch of a repository that is not a fork, made with an email address of your account. It can take up to 24 hours to count a commit. See [GitHub's rules](https://docs.github.com/en/account-and-profile/reference/profile-contributions-reference).
+- The app updates the counts every half hour while it runs. Switch on **Open at login** to keep them current. After six hours without an update, the widgets say when the last one was.
+- A new day starts at 0, even when the app is closed.
+- **Disconnect…** removes the sign-in and the counts from your Mac. To take away the app's access for good, also remove it under **Settings > Applications** on GitHub.
+
+### What the app sees
+
+| | |
+|---|---|
+| **Asks GitHub for** | Your public information. With private totals, read access to your profile. Never access to repositories. |
+| **Saves** | Your username and the number of contributions and commits per day, in `github.json` next to your goals. No repository names. |
+| **Sign-in** | In the macOS Keychain of this Mac, under the name `MAC Widgets GitHub`. |
+| **Contacts** | `github.com` to sign in and `api.github.com` for the counts. Nothing is sent to anyone else, and nothing at all before you connect. |
 
 ## Widgets
 
@@ -151,6 +195,8 @@ With the keyboard:
 | **Habit Calendar** | | First habit, this month | First habit, this month |
 | **Days Since** | First milestone | First two milestones | |
 | **Year and month** | Year | Year and month | |
+| **GitHub Commits** | Today and this week with your goals | The same, with a bar for each day | |
+| **GitHub Contributions** | 8 weeks | 20 weeks and the total | A full year and the total |
 
 The table shows the default selections. A pin takes priority over list order and follows the item when you reorder it. Deleting the item restores the automatic selection. Clicking Habit streak or Weekly Target checks in for today. A second click leaves the check-in in place. Other widgets open the app.
 
@@ -161,7 +207,7 @@ The table shows the default selections. A pin takes priority over list order and
 
 ## Your data
 
-Goals and Studio preferences live in `data.json`. The app saves resized copies of your photos in `Backgrounds/` and leaves the originals alone. Both are in the same local folder.
+Goals and Studio preferences live in `data.json`. The counts from GitHub are in `github.json`, which the app can fetch again at any time. The app saves resized copies of your photos in `Backgrounds/` and leaves the originals alone. All of it is in one local folder.
 
 ```
 ~/Library/Application Support/MAC Widgets/
@@ -190,6 +236,10 @@ pluginkit -m -p com.apple.widgetkit-extension | grep macwidgets
 If a line appears but the gallery is still empty, log out and back in.
 
 **A widget still looks old after an update.** Remove it from the desktop and add it again.
+
+**A GitHub widget says "Reconnect GitHub".** Click it. After an update of the app, macOS protects the saved sign-in from the new version: click **Allow access**, enter your Mac password and choose **Always Allow**. If the sign-in has ended, connect again. Your goals and the last counts stay.
+
+**The commits are lower than expected.** The GitHub widgets show what GitHub counts. See [Good to know](#good-to-know), and choose **All contributions** if your work is mostly private.
 
 **A widget says "Goals could not be read".** Open the app. It explains what is wrong with the file and where it put the old one.
 
@@ -231,7 +281,13 @@ If you installed with Homebrew:
 pkill -x "MAC Widgets"; brew uninstall mac-widgets && brew untap prem-raichura/mac-widgets; rm -rf "/Applications/MAC Widgets.app"
 ```
 
-To delete your goals, habits, milestones, settings and saved background copies too, run this as well. It cannot be undone:
+If you connected GitHub, remove the saved sign-in as well:
+
+```sh
+security delete-generic-password -s "MAC Widgets GitHub"
+```
+
+To delete your goals, habits, milestones, settings, GitHub counts and saved background copies too, run this as well. It cannot be undone:
 
 ```sh
 rm -rf "$HOME/Library/Application Support/MAC Widgets"
@@ -249,14 +305,18 @@ scripts/build.sh                # build, install and open
 | Folder | Contents |
 |---|---|
 | `Sources/MACWidgetsCore` | Dates, goals, habits, saving, and the drawing that the app and the widgets share |
-| `Sources/MACWidgetsApp` | The window and the menu bar panel |
+| `Sources/MACWidgetsApp` | The window, the menu bar panel and the GitHub connection |
 | `Sources/MACWidgetsCards` | The SwiftUI views shared by the Studio preview and desktop widgets |
-| `Sources/MACWidgetsExtension` | WidgetKit configurations and timelines for all 15 widgets |
+| `Sources/MACWidgetsExtension` | WidgetKit configurations and timelines for all 17 widgets |
 | `Support` | Logo, pictures, property lists and the widget's permissions |
 | `scripts` | Build and install |
 | `Formula` | The Homebrew formula |
 
-The app writes `data.json` and the local background images. The widgets read them in a sandbox. Each time you change something, the app saves the file and asks macOS to redraw the widgets.
+The app writes `data.json`, `github.json` and the local background images. The widgets read them in a sandbox without network access. Each time you change something, the app saves the file and asks macOS to redraw the widgets.
+
+### Your own GitHub ID
+
+The GitHub connection uses a public client ID, `GitHubClient.appID`. If you publish your own version of the app, please use your own ID: on GitHub, open **Settings > Developer settings > OAuth Apps**, create an app and switch on **Device Flow**. It does not need a client secret.
 
 ### Versions
 
@@ -280,7 +340,8 @@ Some rules keep the project building and looking the same:
 - No third-party packages, and nothing that needs Xcode, such as App Intents or `#Preview`.
 - Widget names and descriptions must be plain strings. With text put together at run time, macOS stops all widgets of the app.
 - Use the two colours in `Palette.swift`: `.planner` for progress and `.quiet` for supporting text.
-- Keep `data.json` readable for older files. New fields need a default value.
+- Keep `data.json` readable for older files. New fields need a default value, and a value that cannot be read must not reset the others.
+- Never log a GitHub token or save it outside the Keychain.
 
 ## License
 
