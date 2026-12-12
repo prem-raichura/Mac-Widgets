@@ -68,6 +68,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         gitHub.start()
         motion.start()
         followDesktop()
+        followDock()
         // Started by the Mac at login, the app stays quietly in the menu bar.
         let atLogin = NSAppleEventManager.shared().currentAppleEvent?.isLoginLaunch ?? false
         if !receivedLink && !atLogin { openEditor() }
@@ -81,6 +82,44 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         } onChange: { [weak self] in
             Task { @MainActor in self?.followDesktop() }
         }
+    }
+
+    // MARK: The Dock
+
+    static func dockPolicy(runsInBackground: Bool, windowIsOpen: Bool) -> NSApplication.ActivationPolicy {
+        runsInBackground && !windowIsOpen ? .accessory : .regular
+    }
+
+    private func followDock() {
+        withObservationTracking {
+            let open = editor.map { $0.isVisible || $0.isMiniaturized } ?? false
+            updateDock(windowIsOpen: open, runsInBackground: model.data.runsInBackground)
+        } onChange: { [weak self] in
+            Task { @MainActor in self?.followDock() }
+        }
+    }
+
+    private func updateDock(windowIsOpen: Bool, runsInBackground: Bool) {
+        let policy = Self.dockPolicy(runsInBackground: runsInBackground, windowIsOpen: windowIsOpen)
+        if NSApp.activationPolicy() != policy { NSApp.setActivationPolicy(policy) }
+    }
+
+    /// Shown with a right-click on the Dock icon.
+    func applicationDockMenu(_ sender: NSApplication) -> NSMenu? {
+        let menu = NSMenu()
+        menu.addItem(withTitle: "Run in Background", action: #selector(runInBackground), keyEquivalent: "").target = self
+        return menu
+    }
+
+    @objc func runInBackground() {
+        guard model.update({ $0.runsInBackground = true }) else { return }
+        // Closing the window would throw away what was typed into an open form.
+        if model.isEditing { openEditor() } else { editor?.close() }
+    }
+
+    @objc private func editorWillClose() {
+        updateDock(windowIsOpen: false, runsInBackground: model.data.runsInBackground)
+        if model.data.runsInBackground { NSApp.hide(nil) }   // The next app gets the focus.
     }
 
     func application(_ application: NSApplication, open urls: [URL]) {
@@ -122,10 +161,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         model.refreshToday()
         if editor == nil {
             editor = EditorView.makeWindow(for: model, gitHub: gitHub, motion: motion)
+            NotificationCenter.default.addObserver(self, selector: #selector(editorWillClose),
+                                                   name: NSWindow.willCloseNotification, object: editor)
         }
         guard let editor else { return }
         if editor.isMiniaturized { editor.deminiaturize(nil) }
         if !editor.frame.isReachable(on: NSScreen.screens.map(\.visibleFrame)) { editor.center() }
+        updateDock(windowIsOpen: true, runsInBackground: model.data.runsInBackground)
         NSApp.unhide(nil)
         NSApp.activate()
         editor.makeKeyAndOrderFront(nil)

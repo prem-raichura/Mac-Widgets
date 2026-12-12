@@ -4,6 +4,8 @@ import Foundation
 public struct AppData: Codable, Equatable, Sendable {
     public var version = 1
     public var studio = StudioSettings()
+    /// Without an open window, the app leaves the Dock and stays in the menu bar.
+    public var runsInBackground = false
     public var dateGoals: [DateGoal]
     public var numberGoals: [NumberGoal]
     public var habits: [Habit]
@@ -21,6 +23,7 @@ public struct AppData: Codable, Equatable, Sendable {
         let values = try decoder.container(keyedBy: CodingKeys.self)
         // Optional settings must never prevent older goals from loading.
         studio = (try? values.decode(StudioSettings.self, forKey: .studio)) ?? StudioSettings()
+        runsInBackground = (try? values.decode(Bool.self, forKey: .runsInBackground)) ?? false
         version = try values.decode(Int.self, forKey: .version)
         dateGoals = try values.decode([DateGoal].self, forKey: .dateGoals)
         numberGoals = try values.decode([NumberGoal].self, forKey: .numberGoals)

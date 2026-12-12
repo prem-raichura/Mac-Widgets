@@ -48,6 +48,18 @@ struct MenuView: View {
                     .frame(maxWidth: .infinity, alignment: .leading)
             }
             .toggleStyle(.switch).controlSize(.small)
+            VStack(alignment: .leading, spacing: 6) {
+                Toggle(isOn: Binding(get: { model.data.runsInBackground },
+                                     set: { on in model.update { $0.runsInBackground = on } })) {
+                    Label("Run in background", systemImage: "dock.arrow.down.rectangle")
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                }
+                if model.data.runsInBackground {
+                    Text("When you close the window, the app leaves the Dock and stays here.")
+                        .font(.callout).foregroundStyle(.quiet).fixedSize(horizontal: false, vertical: true)
+                }
+            }
+            .toggleStyle(.switch).controlSize(.small)
             LoginToggle(fillsWidth: true).toggleStyle(.switch).controlSize(.small)
             HStack {
                 Button("Open MAC Widgets") {

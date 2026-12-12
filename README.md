@@ -83,7 +83,9 @@ Either way, the app is at `/Applications/MAC Widgets.app`.
 
 ## Use
 
-Open **MAC Widgets** from Applications, the Dock or its icon in the menu bar. To keep it in the Dock, right-click its icon there and choose **Options > Keep in Dock**. When you close the window, the app goes on running in the menu bar.
+Open **MAC Widgets** from Applications, the Dock or its icon in the menu bar. To keep it in the Dock, right-click its icon there and choose **Options > Keep in Dock**. When you close the window, the app goes on running.
+
+If you do not want it in the Dock all the time, right-click its Dock icon and choose **Run in Background**, or switch it on in the menu bar panel. The icon is then in the Dock only while the window is open. Your widgets, the snow and the GitHub counts go on. To end the app, click **Quit** in the menu bar panel.
 
 The window has two areas:
 

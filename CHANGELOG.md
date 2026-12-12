@@ -12,7 +12,7 @@ All notable changes to MAC Widgets. Versions follow [Semantic Versioning](https:
 
 ### Changed
 
-- The app has a Dock icon, and its window opens on the desktop you are using.
+- The app has a Dock icon, and its window opens on the desktop you are using. With Run in background, the icon is there only while the window is open.
 - Open at login is in the menu bar panel too.
 - The pages Today, Dates, Numbers, Habits and Milestones moved from the title bar to a row below it.
 - GitHub is connected in Vibe. Its widgets open that page.
