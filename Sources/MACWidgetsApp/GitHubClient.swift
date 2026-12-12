@@ -29,7 +29,7 @@ enum GitHubError: Error, Equatable {
 struct GitHubClient: Sendable {
     /// Names this app to GitHub. It is public and not a secret. A copy of this project needs its own:
     /// GitHub > Settings > Developer settings > OAuth Apps, with the device flow switched on.
-    static let appID = ""
+    static let appID = "Ov23liHj2bHSf64AodXT"
 
     typealias Transport = @Sendable (URLRequest) async throws -> (Data, HTTPURLResponse)
 
