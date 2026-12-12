@@ -44,6 +44,18 @@ public struct VibeSettings: Codable, Equatable, Sendable {
     }
 
     public func shows(_ place: Place) -> Bool { theme != .none && places.contains(place) }
+
+    /// Without a theme, the first switch starts the snow in that one place only.
+    public mutating func set(_ place: Place, shown: Bool) {
+        if shown, theme == .none {
+            theme = .snow
+            places = [place]
+        } else if shown {
+            places.insert(place)
+        } else {
+            places.remove(place)
+        }
+    }
 }
 
 /// The same numbers for the same seed, so that a widget keeps its picture when macOS draws it again.

@@ -25,6 +25,11 @@ public extension WidgetLook.Accent {
         return Color(hex: dark ? pair.1 : pair.0)
     }
 }
+public extension VibeTheme {
+    /// From the sky down to the ground.
+    var colors: [Color] { shadesBehindText.map(Color.init(hex:)) }
+}
+
 public struct PlannerStyle: ShapeStyle {
     enum Role { case accent, quiet }
     let role: Role
@@ -51,7 +56,7 @@ extension Color {
     /// A background that white text stays readable on, in light and dark mode.
     public static let plannerFill = Color(hex: 0x4453E0)
 
-    package init(hex: UInt32) {
+    fileprivate init(hex: UInt32) {
         self.init(
             red: Double(hex >> 16 & 0xFF) / 255, green: Double(hex >> 8 & 0xFF) / 255, blue: Double(hex & 0xFF) / 255)
     }

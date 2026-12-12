@@ -18,7 +18,7 @@ public struct ThemeArt: View {
         Group {
             switch theme {
             case .none: Color.clear
-            case .snow: SnowArt(shades: theme.shadesBehindText.map(Color.init(hex:)), day: day, showsFlakes: showsFlakes)
+            case .snow: SnowArt(shades: theme.colors, day: day, showsFlakes: showsFlakes)
             }
         }
         .accessibilityHidden(true)

@@ -9,7 +9,9 @@ let package = Package(
         .target(name: "MACWidgetsCore", swiftSettings: [.unsafeFlags(["-application-extension"])]),
         .target(name: "MACWidgetsCards", dependencies: ["MACWidgetsCore"],
                 swiftSettings: [.unsafeFlags(["-application-extension"])]),
-        .executableTarget(name: "MACWidgetsApp", dependencies: ["MACWidgetsCore", "MACWidgetsCards"]),
+        // Movement for the app. Widgets cannot use it.
+        .target(name: "MACWidgetsScenes", dependencies: ["MACWidgetsCore"]),
+        .executableTarget(name: "MACWidgetsApp", dependencies: ["MACWidgetsCore", "MACWidgetsCards", "MACWidgetsScenes"]),
         .executableTarget(
             name: "MACWidgetsExtension",
             dependencies: ["MACWidgetsCore", "MACWidgetsCards"],

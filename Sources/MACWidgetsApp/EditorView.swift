@@ -28,11 +28,12 @@ extension PlannerSection {
 struct EditorView: View {
     let model: AppModel
     let gitHub: GitHubAccount
+    let motion: MotionWatcher
     @State private var studio: StudioKind?
 
     /// A native window with a standard toolbar, so that the close button, the tabs and Add share one bar.
-    static func makeWindow(for model: AppModel, gitHub: GitHubAccount) -> NSWindow {
-        let content = NSHostingController(rootView: EditorView(model: model, gitHub: gitHub))
+    static func makeWindow(for model: AppModel, gitHub: GitHubAccount, motion: MotionWatcher) -> NSWindow {
+        let content = NSHostingController(rootView: EditorView(model: model, gitHub: gitHub, motion: motion))
         content.sceneBridgingOptions = [.toolbars]
         let window = NSWindow(contentViewController: content)
         window.title = "MAC Widgets"
@@ -47,23 +48,26 @@ struct EditorView: View {
     }
 
     var body: some View {
-        TrackerList(model: model)
+        content
             .frame(minWidth: 760, maxWidth: .infinity, minHeight: 460, maxHeight: .infinity)
-            .background { PlannerBackdrop() }
+            .background { areaShortcuts }
             .toolbar {
                 ToolbarItem(placement: .principal) {
-                    Picker("Section", selection: Binding(get: { model.section }, set: { model.show($0) })) {
-                        ForEach(PlannerSection.allCases, id: \.self) { Text($0.label).tag($0) }
+                    Picker("Area", selection: Binding(get: { model.page.area }, set: { model.show(area: $0) })) {
+                        ForEach(AppArea.allCases, id: \.self) { Text($0.label).frame(minWidth: 72).tag($0) }
                     }
                     .pickerStyle(.segmented)
                     .labelsHidden()
+                    .help("Command-1 and Command-2")
                 }
                 ToolbarItem(placement: .primaryAction) {
-                    Button("Widget Studio", systemImage: "slider.horizontal.3") { model.openStudio(.heatmap) }
+                    Button("Widget Studio", systemImage: "slider.horizontal.3") {
+                        model.openStudio(model.page.area == .work ? .heatmap : .commits)
+                    }
                     .help("Widget Studio · Customize your widgets")
                     .keyboardShortcut(",", modifiers: .command)
                 }
-                ToolbarItem(placement: .primaryAction) { addControl }
+                if model.page.area == .work { ToolbarItem(placement: .primaryAction) { addControl } }
             }
             .onChange(of: model.pendingStudio, initial: true) {
                 guard let kind = model.pendingStudio else { return }
@@ -75,6 +79,39 @@ struct EditorView: View {
                 WidgetStudio(model: model, gitHub: gitHub, kind: kind)
             }
             .onAppear { model.refreshToday() }
+    }
+
+    @ViewBuilder private var content: some View {
+        switch model.page {
+        case .work:
+            VStack(spacing: 0) {
+                PageTabs(model: model)
+                TrackerList(model: model)
+            }
+            .background { PlannerBackdrop() }
+            .background { WindowLook(color: nil) }
+        case .vibe(let page):
+            let vibe = model.data.studio.vibe
+            let area = VStack(spacing: 0) {
+                PageTabs(model: model)
+                    .background { if vibe.shows(.app) { vibe.theme.colors[0].ignoresSafeArea(edges: .top) } }
+                VibeView(model: model, gitHub: gitHub, page: page)
+            }
+            .background { VibeBackdrop(vibe: vibe, today: model.today, rules: motion.rules) }
+            .background { WindowLook(color: vibe.shows(.app) ? vibe.theme.colors[0] : nil) }
+            // The pictures of the themes are dark in light mode too.
+            if vibe.shows(.app) { area.environment(\.colorScheme, .dark) } else { area }
+        }
+    }
+
+    /// A picker has no shortcuts of its own.
+    private var areaShortcuts: some View {
+        Group {
+            Button("Work") { model.show(area: .work) }.keyboardShortcut("1", modifiers: .command)
+            Button("Vibe") { model.show(area: .vibe) }.keyboardShortcut("2", modifiers: .command)
+        }
+        .opacity(0)
+        .accessibilityHidden(true)
     }
 
     @ViewBuilder private var addControl: some View {

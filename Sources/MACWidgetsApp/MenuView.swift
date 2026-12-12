@@ -41,6 +41,13 @@ struct MenuView: View {
             .scrollBounceBehavior(.basedOnSize)
             .frame(height: min(420, contentHeight))
             Divider()
+            let vibe = model.data.studio.vibe
+            Toggle(isOn: Binding(get: { vibe.shows(.desktop) },
+                                 set: { on in model.update { $0.studio.vibe.set(.desktop, shown: on) } })) {
+                Label("\(vibe.theme == .none ? "Snow" : vibe.theme.name) on the desktop", systemImage: "snowflake")
+                    .frame(maxWidth: .infinity, alignment: .leading)
+            }
+            .toggleStyle(.switch).controlSize(.small)
             HStack {
                 Button("Open MAC Widgets") {
                     model.show(.today)

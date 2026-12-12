@@ -46,6 +46,8 @@ struct MACWidgetsApp: App {
 final class AppDelegate: NSObject, NSApplicationDelegate {
     let model = AppModel()
     let gitHub = GitHubAccount()
+    private let motion = MotionWatcher()
+    private let desktop = DesktopScene()
     private var editor: NSWindow?
 
     private var receivedLink = false
@@ -53,9 +55,20 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     func applicationDidFinishLaunching(_ notification: Notification) {
         model.showStartupProblem()
         gitHub.start()
+        motion.start()
+        followDesktop()
         // Started by the Mac at login, the app stays quietly in the menu bar.
         let atLogin = NSAppleEventManager.shared().currentAppleEvent?.isLoginLaunch ?? false
         if !receivedLink && !atLogin { openEditor() }
+    }
+
+    /// Runs again after each change of the theme, the power source or the lock.
+    private func followDesktop() {
+        withObservationTracking {
+            desktop.update(model.data.studio.vibe, rules: motion.rules)
+        } onChange: { [weak self] in
+            Task { @MainActor in self?.followDesktop() }
+        }
     }
 
     func application(_ application: NSApplication, open urls: [URL]) {
@@ -88,7 +101,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     func openEditor() {
         model.refreshToday()
         if editor == nil {
-            editor = EditorView.makeWindow(for: model, gitHub: gitHub)
+            editor = EditorView.makeWindow(for: model, gitHub: gitHub, motion: motion)
         }
         NSApp.activate()
         editor?.makeKeyAndOrderFront(nil)

@@ -1,0 +1,229 @@
+import AppKit
+import MACWidgetsCards
+import MACWidgetsCore
+import MACWidgetsScenes
+import SwiftUI
+import WidgetKit
+
+/// The area for everything that runs by itself or is there for fun.
+struct VibeView: View {
+    let model: AppModel
+    let gitHub: GitHubAccount
+    let page: VibePage
+    @State private var width = 940.0
+    private let scrollBar = NSScroller.scrollerWidth(for: .regular, scrollerStyle: .legacy)
+
+    var body: some View {
+        ScrollView {
+            Group {
+                switch page {
+                case .now: VibeNow(model: model, gitHub: gitHub, width: width - 2 * 52 - scrollBar)
+                case .github: GitHubPage(model: model, gitHub: gitHub)
+                case .themes: ThemesPage(model: model)
+                }
+            }
+            .frame(maxWidth: .infinity, alignment: .topLeading)
+            .padding(.horizontal, 52)
+            .padding(.top, 28)
+            .padding(.bottom, 96)   // Keeps the hills of a theme in view.
+        }
+        .scrollBounceBehavior(.basedOnSize)
+        // Measured outside the scroll view. Inside, its bar would change the width, and the width the bar.
+        .onGeometryChange(for: Double.self) { $0.size.width } action: { width = $0 }
+    }
+}
+
+/// The theme's pictures are dark in light mode too, so the title bar follows them while Vibe is open.
+struct WindowLook: NSViewRepresentable {
+    /// The colour of the title bar, or nil for the usual look.
+    let color: Color?
+
+    final class Anchor: NSView {
+        var color: Color? { didSet { follow() } }
+        override func viewDidMoveToWindow() { follow() }
+        private func follow() {
+            guard let window else { return }
+            let name: NSAppearance.Name? = color == nil ? nil : .darkAqua
+            if window.appearance?.name != name { window.appearance = name.flatMap(NSAppearance.init(named:)) }
+            window.titlebarAppearsTransparent = color != nil
+            window.titlebarSeparatorStyle = color == nil ? .line : .none
+            window.backgroundColor = color.map(NSColor.init) ?? .windowBackgroundColor
+        }
+    }
+
+    func makeNSView(context: Context) -> Anchor { Anchor() }
+    func updateNSView(_ view: Anchor, context: Context) { view.color = color }
+}
+
+/// The picture of the theme with the moving part in front, or the plain window colour.
+struct VibeBackdrop: View {
+    let vibe: VibeSettings
+    let today: Day
+    let rules: MotionRules
+
+    var body: some View {
+        if vibe.shows(.app) {
+            ZStack {
+                ThemeArt(vibe.theme, day: today, showsFlakes: rules.isPaused)
+                SceneView(theme: vibe.theme, intensity: vibe.intensity, isPaused: rules.isPaused)
+            }
+            .accessibilityHidden(true)
+        } else {
+            PlannerBackdrop()
+        }
+    }
+}
+
+extension AppModel {
+    /// What the widgets would show now.
+    func entry(_ gitHub: GitHubAccount) -> GoalEntry {
+        GoalEntry(date: today.startOfDay(), data: data, github: gitHub.activity)
+    }
+}
+
+/// A widget as a button. A click opens the page it belongs to.
+struct LiveCard: View {
+    let kind: StudioKind
+    let family: WidgetFamily
+    let model: AppModel
+    let gitHub: GitHubAccount
+    /// Compared with the size on the desktop.
+    var scale = 1.0
+    var action: (() -> Void)?
+
+    var body: some View {
+        let width = family == .systemSmall ? 164.0 : 344, height = family == .systemLarge ? 344.0 : 164
+        let card = WidgetCard(kind: kind, entry: model.entry(gitHub), family: family, preview: true)
+            .overlay { RoundedRectangle(cornerRadius: 24).strokeBorder(.primary.opacity(0.09)) }
+            .scaleEffect(scale, anchor: .topLeading)
+            .frame(width: width * scale, height: height * scale, alignment: .topLeading)
+        if let action {
+            Button(action: action) { card.contentShape(.rect(cornerRadius: 24 * scale)) }.buttonStyle(CardButtonStyle())
+        } else {
+            card
+        }
+    }
+}
+
+struct CardButtonStyle: ButtonStyle {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var hovering = false
+
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .shadow(color: .black.opacity(hovering ? 0.22 : 0.1), radius: hovering ? 12 : 6, y: hovering ? 6 : 3)
+            .scaleEffect(configuration.isPressed && !reduceMotion ? 0.985 : 1)
+            .animation(reduceMotion ? nil : .smooth(duration: 0.18), value: hovering)
+            .onHover { hovering = $0 }
+    }
+}
+
+private struct VibeNow: View {
+    let model: AppModel
+    let gitHub: GitHubAccount
+    /// Without the room for a scroll bar.
+    let width: Double
+
+    /// Two medium cards fill a row, whatever the width of the window.
+    private var scale: Double { min(1.3, max(0.85, (width - 18) / 688)) }
+
+    var body: some View {
+        FlowLayout(spacing: 18) {
+            LiveCard(kind: .commits, family: .systemMedium, model: model, gitHub: gitHub, scale: scale) { model.show(.vibe(.github)) }
+            LiveCard(kind: .contributions, family: .systemMedium, model: model, gitHub: gitHub, scale: scale) { model.show(.vibe(.github)) }
+            Button { model.show(.vibe(.themes)) } label: {
+                themeCard.scaleEffect(scale, anchor: .topLeading)
+                    .frame(width: 344 * scale, height: 164 * scale, alignment: .topLeading)
+            }
+            .buttonStyle(CardButtonStyle())
+        }
+    }
+
+    private var themeCard: some View {
+        let theme = model.data.studio.vibe.theme
+        return ZStack(alignment: .topLeading) {
+            ThemeArt(theme == .none ? .snow : theme, day: model.today)
+            VStack(alignment: .leading, spacing: 4) {
+                Text("Themes").font(.system(size: 13, weight: .medium)).opacity(0.92)
+                Spacer()
+                Text(theme == .none ? "Let it snow" : theme.name).font(.system(size: 28))
+                Text(theme == .none ? "Choose a theme for your Mac" : "Change the theme").font(.system(size: 12)).opacity(0.92)
+            }
+            .foregroundStyle(.white)
+            .padding(16)
+            .padding(.bottom, 10)
+        }
+        .frame(width: 344, height: 164)
+        .clipShape(.rect(cornerRadius: 24))
+        .overlay { RoundedRectangle(cornerRadius: 24).strokeBorder(.primary.opacity(0.09)) }
+        .contentShape(.rect(cornerRadius: 24))
+    }
+}
+
+private struct GitHubPage: View {
+    let model: AppModel
+    let gitHub: GitHubAccount
+
+    var body: some View {
+        HStack(alignment: .top, spacing: 36) {
+            VStack(alignment: .leading, spacing: 18) {
+                LiveCard(kind: .commits, family: .systemMedium, model: model, gitHub: gitHub)
+                LiveCard(kind: .contributions, family: .systemMedium, model: model, gitHub: gitHub)
+                Button("Style these widgets", systemImage: "slider.horizontal.3") { model.openStudio(.commits) }
+                    .buttonStyle(AddLinkStyle())
+            }
+            .frame(width: 344)
+            GitHubPanel(account: gitHub, goal: Binding(
+                get: { model.data.studio.github }, set: { goal in model.update { $0.studio.github = goal } }), showsGoal: true)
+                .frame(maxWidth: 380, alignment: .leading)
+                .vibePanel(model.data.studio.vibe)
+        }
+    }
+}
+
+extension View {
+    /// Keeps text calm in front of a moving theme.
+    func vibePanel(_ vibe: VibeSettings) -> some View {
+        padding(20).background(vibe.surface, in: .rect(cornerRadius: 20))
+    }
+}
+
+extension VibeSettings {
+    /// Nearly solid with a theme, so that nothing moves behind text.
+    var surface: Color {
+        shows(.app) ? theme.colors[1].opacity(0.9) : .primary.opacity(0.035)
+    }
+}
+
+/// Puts views next to each other and starts a new row when the width is used up.
+struct FlowLayout: Layout {
+    var spacing: CGFloat
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        let spots = arrange(subviews, width: proposal.width ?? .infinity)
+        return CGSize(width: proposal.width ?? spots.map(\.maxX).max() ?? 0, height: spots.map(\.maxY).max() ?? 0)
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        for (view, spot) in zip(subviews, arrange(subviews, width: bounds.width)) {
+            view.place(at: CGPoint(x: bounds.minX + spot.minX, y: bounds.minY + spot.minY), proposal: ProposedViewSize(spot.size))
+        }
+    }
+
+    private func arrange(_ subviews: Subviews, width: CGFloat) -> [CGRect] {
+        var x: CGFloat = 0, y: CGFloat = 0, row: CGFloat = 0
+        return subviews.map { view in
+            let size = view.sizeThatFits(.unspecified)
+            if x > 0, x + size.width > width + 0.5 {   // Sizes that fill a row exactly may be a hair wider.
+                x = 0
+                y += row + spacing
+                row = 0
+            }
+            defer {
+                x += size.width + spacing
+                row = max(row, size.height)
+            }
+            return CGRect(origin: CGPoint(x: x, y: y), size: size)
+        }
+    }
+}
