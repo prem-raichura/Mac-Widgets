@@ -4,6 +4,7 @@ import Foundation
 public enum DeepLink: Equatable, Sendable {
     case open
     case show(PlannerSection)
+    case vibe(VibePage)
     case markHabitDone(UUID)
     /// Opens Widget Studio on one widget.
     case studio(StudioKind)
@@ -14,6 +15,7 @@ public enum DeepLink: Equatable, Sendable {
         switch self {
         case .open: URL(string: "\(Self.scheme)://open")!
         case .show(let section): URL(string: "\(Self.scheme)://open/\(section.rawValue)")!
+        case .vibe(let page): URL(string: "\(Self.scheme)://vibe/\(page.rawValue)")!
         case .markHabitDone(let id): URL(string: "\(Self.scheme)://habit/\(id.uuidString)/done")!
         case .studio(let kind): URL(string: "\(Self.scheme)://studio/\(kind.rawValue)")!
         }
@@ -28,6 +30,9 @@ public enum DeepLink: Equatable, Sendable {
         case "open" where path.count == 1:
             guard let section = PlannerSection(rawValue: path[0]) else { return nil }
             self = .show(section)
+        case "vibe" where path.count == 1:
+            guard let page = VibePage(rawValue: path[0]) else { return nil }
+            self = .vibe(page)
         case "habit" where path.count == 2 && path[1] == "done":
             guard let id = UUID(uuidString: path[0]) else { return nil }
             self = .markHabitDone(id)

@@ -66,6 +66,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             case .show(let section):
                 model.show(section)
                 openEditor()
+            case .vibe(let page):
+                model.show(.vibe(page))
+                openEditor()
             case .studio(let kind):
                 model.openStudio(kind)
                 openEditor()

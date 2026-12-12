@@ -8,7 +8,8 @@ import WidgetKit
 final class AppModel {
     private(set) var data = AppData()
     private(set) var today: Day
-    private(set) var section = PlannerSection.today
+    private(set) var page = AppPage.work(.today)
+    @ObservationIgnored private var lastPages: [AppArea: AppPage] = [:]
     var pendingAddition: PlannerSection?
     /// The widget that the window should open in Widget Studio next.
     var pendingStudio: StudioKind?
@@ -75,15 +76,28 @@ final class AppModel {
         alert("Your goals could not be loaded", startupProblem)
     }
 
-    func show(_ section: PlannerSection) {
+    /// The open list in Work. Today while Vibe is open.
+    var section: PlannerSection {
+        if case .work(let section) = page { section } else { .today }
+    }
+
+    func show(_ section: PlannerSection) { show(.work(section)) }
+
+    func show(_ page: AppPage) {
         guard !isEditing else { return }
-        self.section = section
+        self.page = page
+        lastPages[page.area] = page
+    }
+
+    /// Goes back to the page that was open in this area before.
+    func show(area: AppArea) {
+        show(lastPages[area] ?? AppPage.pages(in: area)[0])
     }
 
     func beginAdding(_ section: PlannerSection) {
         guard !isEditing else { return }
         pendingAddition = section
-        self.section = section
+        show(section)
     }
 
     func openStudio(_ kind: StudioKind) {
