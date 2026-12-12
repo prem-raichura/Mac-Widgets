@@ -4,6 +4,8 @@ All notable changes to MAC Widgets. Versions follow [Semantic Versioning](https:
 
 ## Unreleased
 
+## 2.3.0 (2026-12-13)
+
 ### Added
 
 - GitHub Commits: your commits today and this week, next to a daily and a weekly goal.
