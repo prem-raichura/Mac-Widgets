@@ -27,11 +27,12 @@ extension PlannerSection {
 
 struct EditorView: View {
     let model: AppModel
-    @State private var studioShown = false
+    let gitHub: GitHubAccount
+    @State private var studio: StudioKind?
 
     /// A native window with a standard toolbar, so that the close button, the tabs and Add share one bar.
-    static func makeWindow(for model: AppModel) -> NSWindow {
-        let content = NSHostingController(rootView: EditorView(model: model))
+    static func makeWindow(for model: AppModel, gitHub: GitHubAccount) -> NSWindow {
+        let content = NSHostingController(rootView: EditorView(model: model, gitHub: gitHub))
         content.sceneBridgingOptions = [.toolbars]
         let window = NSWindow(contentViewController: content)
         window.title = "MAC Widgets"
@@ -58,18 +59,20 @@ struct EditorView: View {
                     .labelsHidden()
                 }
                 ToolbarItem(placement: .primaryAction) {
-                    Button("Widget Studio", systemImage: "slider.horizontal.3") {
-                        guard !model.isEditing else { return }
-                        model.isEditing = true
-                        studioShown = true
-                    }
+                    Button("Widget Studio", systemImage: "slider.horizontal.3") { model.openStudio(.heatmap) }
                     .help("Widget Studio · Customize your widgets")
                     .keyboardShortcut(",", modifiers: .command)
                 }
                 ToolbarItem(placement: .primaryAction) { addControl }
             }
-            .sheet(isPresented: $studioShown, onDismiss: { model.isEditing = false }) {
-                WidgetStudio(model: model)
+            .onChange(of: model.pendingStudio, initial: true) {
+                guard let kind = model.pendingStudio else { return }
+                model.pendingStudio = nil
+                model.isEditing = true
+                studio = kind
+            }
+            .sheet(item: $studio, onDismiss: { model.isEditing = false }) { kind in
+                WidgetStudio(model: model, gitHub: gitHub, kind: kind)
             }
             .onAppear { model.refreshToday() }
     }

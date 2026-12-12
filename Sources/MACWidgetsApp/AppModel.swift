@@ -10,6 +10,8 @@ final class AppModel {
     private(set) var today: Day
     private(set) var section = PlannerSection.today
     var pendingAddition: PlannerSection?
+    /// The widget that the window should open in Widget Studio next.
+    var pendingStudio: StudioKind?
     /// True while a form is open. Leaving its section would throw away what was typed.
     @ObservationIgnored var isEditing = false
 
@@ -82,6 +84,11 @@ final class AppModel {
         guard !isEditing else { return }
         pendingAddition = section
         self.section = section
+    }
+
+    func openStudio(_ kind: StudioKind) {
+        guard !isEditing else { return }
+        pendingStudio = kind
     }
 
     @discardableResult

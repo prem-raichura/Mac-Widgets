@@ -60,9 +60,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         receivedLink = true
         for url in urls {
             switch DeepLink(url: url) {
-            case .open, .github: openEditor()
+            case .open: openEditor()
             case .show(let section):
                 model.show(section)
+                openEditor()
+            case .studio(let kind):
+                model.openStudio(kind)
                 openEditor()
             case .markHabitDone(let id): model.markHabitDone(id)
             case nil: break
@@ -80,7 +83,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     func openEditor() {
         model.refreshToday()
         if editor == nil {
-            editor = EditorView.makeWindow(for: model)
+            editor = EditorView.makeWindow(for: model, gitHub: gitHub)
         }
         NSApp.activate()
         editor?.makeKeyAndOrderFront(nil)

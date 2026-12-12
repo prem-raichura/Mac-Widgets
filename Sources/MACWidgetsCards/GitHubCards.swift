@@ -28,9 +28,9 @@ struct GitHubCommitsCard: View {
                 }
                 .accessibilityElement(children: .ignore)
                 .accessibilityLabel(label(progress, activity))
-                .widgetURL(DeepLink.github.url)
+                .widgetURL(DeepLink.studio(.commits).url)
             } else {
-                Notice(title: "GitHub Commits", action: "Connect GitHub to see your commits.", link: .github)
+                Notice(title: "GitHub Commits", action: "Connect GitHub to see your commits.", link: .studio(.commits))
             }
         } else { Notice.broken }
     }
@@ -119,9 +119,9 @@ struct GitHubContributionsCard: View {
             .accessibilityElement(children: .ignore)
             .accessibilityLabel("\(activity.total.formatted()) GitHub contributions in the last year."
                 + (status.map { " \($0)." } ?? ""))
-            .widgetURL(DeepLink.github.url)
+            .widgetURL(DeepLink.studio(.contributions).url)
         } else {
-            Notice(title: "GitHub Contributions", action: "Connect GitHub to see your year.", link: .github)
+            Notice(title: "GitHub Contributions", action: "Connect GitHub to see your year.", link: .studio(.contributions))
         }
     }
 

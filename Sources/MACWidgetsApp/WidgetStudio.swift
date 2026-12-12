@@ -7,12 +7,13 @@ import WidgetKit
 
 struct WidgetStudio: View {
     let model: AppModel
+    let gitHub: GitHubAccount
     @Environment(\.dismiss) private var dismiss
     @Environment(\.accessibilityReduceMotion) private var reduce
     @State private var settings: StudioSettings
-    @State private var kind: StudioKind = .heatmap
+    @State private var kind: StudioKind
     @State private var size = WidgetFamily.systemMedium
-    @State private var contentTab = false
+    @State private var contentTab: Bool
     @State private var imports: [UUID: Data] = [:]
     @State private var image: CGImage?
     @State private var photoError = false
@@ -20,8 +21,11 @@ struct WidgetStudio: View {
     @State private var sample = false
     @State private var sampleData = AppData.sample
 
-    init(model: AppModel) {
+    init(model: AppModel, gitHub: GitHubAccount, kind: StudioKind = .heatmap) {
         self.model = model
+        self.gitHub = gitHub
+        _kind = State(initialValue: kind)
+        _contentTab = State(initialValue: kind.isGitHub)
         _settings = State(initialValue: model.data.studio)
     }
 
@@ -52,7 +56,9 @@ struct WidgetStudio: View {
                     }
                     ScrollView {
                         VStack(alignment: .leading, spacing: 16) {
-                            if contentTab && hasContent {
+                            if contentTab && kind.isGitHub {
+                                GitHubPanel(account: gitHub, goal: $settings.github, showsGoal: kind == .commits)
+                            } else if contentTab && hasContent {
                                 StudioContent(data: model.data, kind: kind, settings: $settings)
                             } else { appearance }
                         }
@@ -71,6 +77,8 @@ struct WidgetStudio: View {
         .onChange(of: kind) {
             if !kind.sizes.contains(size) { size = kind.sizes[0] }
             if !hasContent { contentTab = false }
+            // Without a connection there is nothing to style yet.
+            if kind.isGitHub && gitHub.state != .connected { contentTab = true }
             tomorrow = false
             refreshImage()
         }
@@ -96,7 +104,7 @@ struct WidgetStudio: View {
         var data = sample ? sampleData : model.data
         data.studio = settings
         let date = (tomorrow ? model.today.adding(1) : model.today).startOfDay()
-        let entry = GoalEntry(date: date, data: data, photo: image, github: sample ? .sample : nil)
+        let entry = GoalEntry(date: date, data: data, photo: image, github: sample ? .sample : gitHub.activity)
         let family = kind.sizes.contains(size) ? size : kind.sizes[0]
         return VStack(spacing: 8) {
             HStack {
