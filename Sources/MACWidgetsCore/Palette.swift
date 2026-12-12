@@ -25,9 +25,13 @@ public extension WidgetLook.Accent {
         return Color(hex: dark ? pair.1 : pair.0)
     }
 }
-public extension VibeTheme {
-    /// From the sky down to the ground.
-    var colors: [Color] { shadesBehindText.map(Color.init(hex:)) }
+public extension SnowScene {
+    var colors: [Color] { shades.map(Color.init(hex:)) }
+}
+
+public extension VibeSettings {
+    /// From the sky down to the ground. Empty without a theme.
+    var colors: [Color] { theme == .none ? [] : scene.colors }
 }
 
 public struct PlannerStyle: ShapeStyle {

@@ -1,13 +1,35 @@
 import AppKit
+import MACWidgetsCards
 import MACWidgetsCore
 import MACWidgetsScenes
+import SwiftUI
 
-/// Lets the theme move over the wallpaper, behind the icons, the widgets and all windows.
+/// Shows the theme over the wallpaper, behind the icons, the widgets and all windows: its picture, its
+/// movement, or both. The wallpaper of the Mac itself is never changed, because macOS cannot put back every
+/// kind of it.
 @MainActor
 final class DesktopScene {
-    private var windows: [NSWindow] = []
-    private var settings = VibeSettings()
+    struct Plan: Equatable {
+        var picture: Bool
+        var moves: Bool
+        var isNeeded: Bool { picture || moves }
+    }
+
+    /// Nothing moves while the scene has to rest, but the picture stays.
+    static func plan(_ vibe: VibeSettings, _ rules: MotionRules) -> Plan {
+        Plan(picture: vibe.shows(.wallpaper), moves: vibe.shows(.desktop) && !rules.isPaused)
+    }
+
+    private struct Layer {
+        let window: NSWindow
+        let picture: NSHostingView<AnyView>
+        let movement: SceneLayerView
+    }
+
+    private var layers: [Layer] = []
+    private var vibe = VibeSettings()
     private var rules = MotionRules()
+    private var today = Day(.now)
 
     init() {
         Task { [weak self] in
@@ -16,22 +38,33 @@ final class DesktopScene {
         }
     }
 
-    func update(_ settings: VibeSettings, rules: MotionRules) {
-        let wasShown = isShown
-        let changed = settings != self.settings
-        self.settings = settings
+    func update(_ vibe: VibeSettings, rules: MotionRules, today: Day) {
+        self.vibe = vibe
         self.rules = rules
-        if isShown != wasShown || (isShown && changed) { rebuild() }
+        self.today = today
+        let plan = Self.plan(vibe, rules)
+        if plan.isNeeded != !layers.isEmpty { rebuild() } else { layers.forEach { show(plan, in: $0) } }
     }
-
-    private var isShown: Bool { settings.shows(.desktop) && !rules.isPaused }
 
     private func rebuild() {
-        windows.forEach { $0.close() }
-        windows = isShown ? NSScreen.screens.map(makeWindow) : []
+        layers.forEach { $0.window.close() }
+        let plan = Self.plan(vibe, rules)
+        layers = plan.isNeeded ? NSScreen.screens.map(makeLayer) : []
+        for layer in layers {
+            show(plan, in: layer)
+            layer.window.orderFrontRegardless()
+        }
     }
 
-    private func makeWindow(on screen: NSScreen) -> NSWindow {
+    private func show(_ plan: Plan, in layer: Layer) {
+        layer.picture.isHidden = !plan.picture
+        // Still flakes while no real ones fall.
+        layer.picture.rootView = plan.picture
+            ? AnyView(ThemeArt(vibe.theme, scene: vibe.scene, day: today, showsFlakes: !plan.moves)) : AnyView(EmptyView())
+        layer.movement.show(vibe.theme, intensity: vibe.intensity, isPaused: !plan.moves)
+    }
+
+    private func makeLayer(on screen: NSScreen) -> Layer {
         let window = NSWindow(contentRect: screen.frame, styleMask: .borderless, backing: .buffered, defer: false)
         window.isReleasedWhenClosed = false
         window.level = NSWindow.Level(Int(CGWindowLevelForKey(.desktopWindow)) + 1)
@@ -44,11 +77,19 @@ final class DesktopScene {
         window.isExcludedFromWindowsMenu = true
         window.animationBehavior = .none
         window.setAccessibilityElement(false)
-        let view = SceneLayerView(frame: NSRect(origin: .zero, size: screen.frame.size))
-        window.contentView = view
+
+        let frame = NSRect(origin: .zero, size: screen.frame.size)
+        let content = NSView(frame: frame)
+        let picture = NSHostingView(rootView: AnyView(EmptyView()))
+        picture.safeAreaRegions = []   // The picture goes on behind the menu bar and the notch.
+        let movement = SceneLayerView(frame: frame)
+        for view in [picture, movement] {
+            view.frame = frame
+            view.autoresizingMask = [.width, .height]
+            content.addSubview(view)
+        }
+        window.contentView = content
         window.setFrame(screen.frame, display: true)
-        window.orderFrontRegardless()
-        view.show(settings.theme, intensity: settings.intensity, isPaused: false)
-        return window
+        return Layer(window: window, picture: picture, movement: movement)
     }
 }

@@ -9,6 +9,7 @@ All notable changes to MAC Widgets. Versions follow [Semantic Versioning](https:
 - Two areas in the title bar: Work for your plans, and Vibe for live and fun widgets. Command-1 and Command-2 switch between them.
 - Vibe opens with your live widgets, and has pages for GitHub and Themes.
 - Themes, starting with Snow: in the Vibe area, as a still picture on widgets, and falling on the desktop behind your windows.
+- Five pictures for the snow theme: Dusk, Starry night, Dawn, Northern lights and Forest. Any of them can cover your wallpaper, or be saved as a file.
 
 ### Changed
 

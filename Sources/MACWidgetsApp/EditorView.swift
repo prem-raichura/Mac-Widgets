@@ -98,11 +98,11 @@ struct EditorView: View {
             let rules = motion.rules.allowing(battery: vibe.movesOnBattery)
             VStack(spacing: 0) {
                 PageTabs(model: model)
-                    .background { if vibe.shows(.app) { vibe.theme.colors[0].ignoresSafeArea(edges: .top) } }
+                    .background { if vibe.shows(.app) { vibe.colors[0].ignoresSafeArea(edges: .top) } }
                 VibeView(model: model, gitHub: gitHub, page: page, rest: rules.reason)
             }
             .background { VibeBackdrop(vibe: vibe, today: model.today, rules: rules) }
-            .background { WindowLook(color: vibe.shows(.app) ? vibe.theme.colors[0] : nil) }
+            .background { WindowLook(color: vibe.shows(.app) ? vibe.colors[0] : nil) }
             // The pictures of the themes are dark in light mode too.
             .environment(\.colorScheme, vibe.shows(.app) ? .dark : scheme)
         }

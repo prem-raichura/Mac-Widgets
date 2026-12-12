@@ -152,7 +152,16 @@ Open **Vibe → Themes** and choose **Snow**. Then decide where you want it:
 |---|---|
 | **In the Vibe area** | Falling snow behind your live widgets. **Work** stays plain. |
 | **On widgets** | A still winter picture that changes every day, because macOS does not let widgets move all the time. Widgets with a style of their own keep it. |
+| **As wallpaper** | The picture covers your wallpaper, behind your icons and widgets. The app does not change the wallpaper of your Mac: switch it off or quit the app, and yours is back. The menu bar panel has a switch for it. |
 | **On the desktop** | Snow over your wallpaper, behind your icons and windows. You click through it as if it were not there. The menu bar panel has a switch for it. |
+
+### Choose a picture
+
+<img src="Support/Wallpapers.png" width="760" alt="The five pictures: Dusk, Starry night with a moon, Dawn, Northern lights and Forest">
+
+**Dusk, Starry night, Dawn, Northern lights** or **Forest**. Your choice applies to the Vibe area, the widgets and the wallpaper. **Save picture…** stores it as a file in the size of your display. You can set that file in **System Settings > Wallpaper**, for example to see it on the lock screen.
+
+### Movement
 
 **Amount** goes from a few flakes to a lot. To save power, nothing moves on battery, in Low Power Mode, with Reduce Motion or while the screen is locked. The page says when the theme rests and why, and **Move on battery too** changes the first of these. Choose **None** to go back to the plain look.
 

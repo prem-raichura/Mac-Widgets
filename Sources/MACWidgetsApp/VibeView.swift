@@ -66,7 +66,7 @@ struct VibeBackdrop: View {
     var body: some View {
         if vibe.shows(.app) {
             ZStack {
-                ThemeArt(vibe.theme, day: today, showsFlakes: rules.isPaused)
+                ThemeArt(vibe.theme, scene: vibe.scene, day: today, showsFlakes: rules.isPaused)
                 SceneView(theme: vibe.theme, intensity: vibe.intensity, isPaused: rules.isPaused)
             }
             .accessibilityHidden(true)
@@ -141,9 +141,10 @@ private struct VibeNow: View {
     }
 
     private var themeCard: some View {
-        let theme = model.data.studio.vibe.theme
+        let vibe = model.data.studio.vibe
+        let theme = vibe.theme
         return ZStack(alignment: .topLeading) {
-            ThemeArt(theme == .none ? .snow : theme, day: model.today)
+            ThemeArt(theme == .none ? .snow : theme, scene: vibe.scene, day: model.today)
             VStack(alignment: .leading, spacing: 4) {
                 Text("Themes").font(.system(size: 13, weight: .medium)).opacity(0.92)
                 Spacer()
@@ -192,7 +193,7 @@ extension View {
 extension VibeSettings {
     /// Nearly solid with a theme, so that nothing moves behind text.
     var surface: Color {
-        shows(.app) ? theme.colors[1].opacity(0.9) : .primary.opacity(0.035)
+        shows(.app) ? colors[1].opacity(0.9) : .primary.opacity(0.035)
     }
 }
 

@@ -116,7 +116,7 @@ public struct WidgetCard: View {
                            startPoint: .topLeading, endPoint: .bottomTrailing)
                 .background(.black)
                 .overlay(.black.opacity(0.22))
-        case .theme: ThemeArt(theme, day: entry.today)
+        case .theme: ThemeArt(theme, scene: entry.data?.studio.vibe.scene ?? .dusk, day: entry.today)
         case .photo:
             if let photo = entry.photo {
                 let anchor: Alignment = style.position == .start ? .topLeading : style.position == .end ? .bottomTrailing : .center

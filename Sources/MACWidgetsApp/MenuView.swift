@@ -42,25 +42,23 @@ struct MenuView: View {
             .frame(height: min(420, contentHeight))
             Divider()
             let vibe = model.data.studio.vibe
-            Toggle(isOn: Binding(get: { vibe.shows(.desktop) },
-                                 set: { on in model.update { $0.studio.vibe.set(.desktop, shown: on) } })) {
-                Label("\(vibe.theme == .none ? "Snow" : vibe.theme.name) on the desktop", systemImage: "snowflake")
-                    .frame(maxWidth: .infinity, alignment: .leading)
+            let name = vibe.theme == .none ? "Snow" : vibe.theme.name
+            Group {
+                Toggle(isOn: place(.desktop)) { SwitchLabel("\(name) on the desktop", symbol: "snowflake") }
+                Toggle(isOn: place(.wallpaper)) { SwitchLabel("\(name) as wallpaper", symbol: "photo") }
+                VStack(alignment: .leading, spacing: 6) {
+                    Toggle(isOn: Binding(get: { model.data.runsInBackground },
+                                         set: { on in model.update { $0.runsInBackground = on } })) {
+                        SwitchLabel("Run in background", symbol: "dock.arrow.down.rectangle")
+                    }
+                    if model.data.runsInBackground {
+                        Text("When you close the window, the app leaves the Dock and stays here.")
+                            .font(.callout).foregroundStyle(.quiet).fixedSize(horizontal: false, vertical: true)
+                    }
+                }
+                LoginToggle(fillsWidth: true)
             }
             .toggleStyle(.switch).controlSize(.small)
-            VStack(alignment: .leading, spacing: 6) {
-                Toggle(isOn: Binding(get: { model.data.runsInBackground },
-                                     set: { on in model.update { $0.runsInBackground = on } })) {
-                    Label("Run in background", systemImage: "dock.arrow.down.rectangle")
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                }
-                if model.data.runsInBackground {
-                    Text("When you close the window, the app leaves the Dock and stays here.")
-                        .font(.callout).foregroundStyle(.quiet).fixedSize(horizontal: false, vertical: true)
-                }
-            }
-            .toggleStyle(.switch).controlSize(.small)
-            LoginToggle(fillsWidth: true).toggleStyle(.switch).controlSize(.small)
             HStack {
                 Button("Open MAC Widgets") {
                     model.show(.today)
@@ -75,6 +73,29 @@ struct MenuView: View {
         .padding(18)
         .frame(width: 330)
         .onAppear { model.refreshToday() }
+    }
+
+    private func place(_ place: VibeSettings.Place) -> Binding<Bool> {
+        Binding(get: { model.data.studio.vibe.shows(place) }, set: { on in model.update { $0.studio.vibe.set(place, shown: on) } })
+    }
+}
+
+/// Icons of different widths, with all texts starting at the same place.
+struct SwitchLabel: View {
+    let text: String
+    let symbol: String
+
+    init(_ text: String, symbol: String) {
+        self.text = text
+        self.symbol = symbol
+    }
+
+    var body: some View {
+        HStack(spacing: 8) {
+            Image(systemName: symbol).frame(width: 18).accessibilityHidden(true)
+            Text(text)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
 }
 

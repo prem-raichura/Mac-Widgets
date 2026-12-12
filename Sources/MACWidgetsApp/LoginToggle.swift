@@ -15,7 +15,7 @@ struct LoginToggle: View {
             if isOffered || wasOn {
                 Toggle(isOn: Binding(get: { isOn }, set: change)) {
                     if fillsWidth {
-                        Label("Open at login", systemImage: "power").frame(maxWidth: .infinity, alignment: .leading)
+                        SwitchLabel("Open at login", symbol: "power")
                     } else {
                         Text("Open at login")
                     }

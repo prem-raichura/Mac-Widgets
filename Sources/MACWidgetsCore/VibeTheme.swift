@@ -12,22 +12,44 @@ public enum VibeTheme: String, Codable, CaseIterable, Identifiable, Sendable {
         case .snow: "Snow"
         }
     }
+}
 
-    /// The shades that can be behind text, from the sky down to the ground. They are dark in light mode too.
-    public var shadesBehindText: [UInt32] {
+/// The pictures of the snow theme.
+public enum SnowScene: String, Codable, CaseIterable, Identifiable, Sendable {
+    case dusk, night, dawn, aurora, forest
+
+    public var id: String { rawValue }
+
+    public var name: String {
         switch self {
-        case .none: []
-        case .snow: [0x0E1430, 0x1B2547, 0x2A3560, 0x263157, 0x323F6B]
+        case .dusk: "Dusk"
+        case .night: "Starry night"
+        case .dawn: "Dawn"
+        case .aurora: "Northern lights"
+        case .forest: "Forest"
+        }
+    }
+
+    /// Three for the sky from top to bottom, then the hill behind and the hill in front. Text can be on any
+    /// of them, so they are dark in light mode too.
+    public var shades: [UInt32] {
+        switch self {
+        case .dusk: [0x0E1430, 0x1B2547, 0x2A3560, 0x263157, 0x323F6B]
+        case .night: [0x05070F, 0x0B1024, 0x141C3A, 0x111830, 0x1C2648]
+        case .dawn: [0x1E1633, 0x3B2250, 0x5A2E55, 0x3A2A52, 0x4A3560]
+        case .aurora: [0x06121F, 0x0B2233, 0x123A45, 0x10303A, 0x1A4450]
+        case .forest: [0x0C1A1E, 0x15292D, 0x20393A, 0x172E30, 0x274645]
         }
     }
 }
 
 public struct VibeSettings: Codable, Equatable, Sendable {
-    public enum Place: String, Codable, CaseIterable, Sendable { case app, desktop, saver, widgets }
+    public enum Place: String, Codable, CaseIterable, Sendable { case app, desktop, saver, widgets, wallpaper }
 
     public static let intensityRange = 0.3...1.0
 
     public var theme = VibeTheme.none
+    public var scene = SnowScene.dusk
     public var places: Set<Place> = [.app, .widgets]
     /// How much falls, from a few flakes to a lot.
     public var intensity = 0.6
@@ -39,6 +61,7 @@ public struct VibeSettings: Codable, Equatable, Sendable {
         let values = try decoder.container(keyedBy: CodingKeys.self)
         let standard = VibeSettings()
         theme = values.value(.theme, or: standard.theme)
+        scene = values.value(.scene, or: standard.scene)
         places = values.value(.places, or: nil as [String]?).map { Set($0.compactMap(Place.init)) } ?? standard.places
         let range = Self.intensityRange
         intensity = min(range.upperBound, max(range.lowerBound, values.value(.intensity, or: standard.intensity)))
