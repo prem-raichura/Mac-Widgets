@@ -19,11 +19,12 @@ Use these scripts instead of `swift build`. They choose the macOS 26 SDK, becaus
 | `Sources/MACWidgetsCards` | The widgets as SwiftUI views, also used for previews in the app |
 | `Sources/MACWidgetsScenes` | The moving part of the themes, for the app only |
 | `Sources/MACWidgetsApp` | The window, the menu bar panel, the GitHub connection and the update check |
+| `Sources/MediaBridge` | A small library that tells the app what is playing. macOS allows this only to its own `perl`, so the app runs it there. `scripts/build.sh` compiles it |
 | `Sources/MACWidgetsExtension` | WidgetKit configurations and timelines |
 | `Support` | Logo, pictures, property lists and the widgets' permissions |
 | `Formula` | The Homebrew formula |
 
-The app writes `data.json` and `github.json` in `~/Library/Application Support/MAC Widgets`. The widgets read them in a sandbox without network access.
+The app writes `data.json`, `github.json` and `song.json` in `~/Library/Application Support/MAC Widgets`. The widgets read them in a sandbox without network access.
 
 ## Rules
 

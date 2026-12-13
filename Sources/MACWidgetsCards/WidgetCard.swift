@@ -63,16 +63,18 @@ public struct WidgetCard: View {
     public let entry: GoalEntry
     public let family: WidgetFamily
     private let preview: Bool
+    private let isInteractive: Bool
     @Environment(\.widgetRenderingMode) private var mode
     @Environment(\.showsWidgetContainerBackground) private var showsBackground
     @Environment(\.colorScheme) private var scheme
     @Environment(\.accessibilityReduceMotion) private var reduce
 
-    public init(kind: StudioKind, entry: GoalEntry, family: WidgetFamily, preview: Bool = false) {
+    public init(kind: StudioKind, entry: GoalEntry, family: WidgetFamily, preview: Bool = false, isInteractive: Bool = false) {
         self.kind = kind
         self.entry = entry
         self.family = family
         self.preview = preview
+        self.isInteractive = isInteractive
     }
 
     private var theme: VibeTheme { entry.data?.studio.vibe.theme ?? .none }
@@ -103,7 +105,7 @@ public struct WidgetCard: View {
                 .frame(width: family == .systemSmall ? 164 : 344, height: family == .systemLarge ? 344 : 164)
                 .background { backdrop(style) }
                 .clipShape(.rect(cornerRadius: 24))
-                .allowsHitTesting(false)
+                .allowsHitTesting(isInteractive)
         } else {
             card.containerBackground(for: .widget) { backdrop(style) }
         }

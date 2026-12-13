@@ -21,7 +21,8 @@ A free and native macOS app. No account needed, no ads, no tracking.
 
 ## Features
 
-- **17 widgets** for countdowns, habits, number goals, milestones and GitHub activity
+- **18 widgets** for countdowns, habits, number goals, milestones, GitHub activity and music
+- **Now Playing** for every player: Apple Music, Spotify, YouTube Music, videos and podcasts, in an app or in the browser
 - **Widget Studio** to change fonts, colours and photo backgrounds with a live preview
 - **Themes** with falling snow and five matching wallpapers
 - **GitHub** commits and contributions next to your own goals (optional)
@@ -57,7 +58,7 @@ git clone https://github.com/prem-raichura/Mac-Widgets.git && cd Mac-Widgets && 
 2. Right-click the desktop, choose **Edit Widgets** and search for **MAC Widgets**.
 3. Drag the widgets you like onto the desktop.
 
-For the GitHub widgets, open **Vibe > GitHub** and click **Connect GitHub**.
+For the GitHub widgets, open **Vibe > GitHub** and click **Connect GitHub**. For songs, switch on **Vibe > Songs**.
 
 ## Widgets
 
@@ -78,6 +79,7 @@ For the GitHub widgets, open **Vibe > GitHub** and click **Connect GitHub**.
 | **Year and month** | S, M | How much of the year and month has passed |
 | **GitHub Commits** | S, M | Commits today and this week, next to your goals |
 | **GitHub Contributions** | S, M, L | Your contributions as on your profile |
+| **Now Playing** | S, M, L | Cover, title and buttons for what is playing |
 
 ## Update
 
@@ -93,6 +95,7 @@ The app looks for a new version once a day and tells you when there is one. In t
 - Your goals stay on your Mac, in `~/Library/Application Support/MAC Widgets`. Copy this folder to back them up.
 - Once a day, the app asks GitHub for the newest version number and sends nothing about you. You can switch this off in the menu bar panel.
 - If you connect GitHub, the app reads how many contributions you made each day. It never asks for access to your repositories. Your sign-in is kept in the macOS Keychain.
+- If you switch on songs, the app sees what is playing. It keeps only the current title and cover, on your Mac, and deletes them when you switch it off.
 
 ## Troubleshooting
 
@@ -112,6 +115,12 @@ After an update, macOS protects your saved sign-in from the new version. Click t
 <summary><b>My commits are lower than expected</b></summary>
 
 GitHub shares private work only as a total. In **Vibe > GitHub**, let your goal count **All contributions**. New commits can take up to 24 hours to appear.
+</details>
+
+<details>
+<summary><b>Now Playing stays empty</b></summary>
+
+Check that **Vibe > Songs** is on and that the app is running. The widget shows what you also see under **Now Playing** in Control Center.
 </details>
 
 <details>

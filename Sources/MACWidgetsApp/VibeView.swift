@@ -97,14 +97,25 @@ struct LiveCard: View {
         let card = TimelineView(.periodic(from: .now, by: 300)) { time in
             WidgetCard(kind: kind, entry: GoalEntry(date: time.date, data: model.data, photo: photo, github: gitHub.activity,
                                                    song: songs?.song, cover: cover),
-                       family: family, preview: true)
+                       family: family, preview: true, isInteractive: kind == .song)
         }
             .task(id: model.data.studio.look(kind).photo) { photo = model.photo(model.data.studio.look(kind).photo) }
             .task(id: songs?.song?.cover) { cover = model.cover(songs?.song) }
             .overlay { RoundedRectangle(cornerRadius: 24).strokeBorder(.primary.opacity(0.09)) }
             .scaleEffect(scale, anchor: .topLeading)
             .frame(width: width * scale, height: height * scale, alignment: .topLeading)
-        if let action {
+        if kind == .song {
+            // Its own buttons work here as on the desktop, so the card cannot be one large button.
+            card.contentShape(.rect(cornerRadius: 24 * scale))
+                .onTapGesture { action?() }
+                .environment(\.openURL, OpenURLAction { url in
+                    guard case .song(let command) = DeepLink(url: url) else { return .systemAction }
+                    songs?.perform(command)
+                    return .handled
+                })
+                .shadow(color: .black.opacity(action == nil ? 0 : 0.1), radius: 6, y: 3)
+                .accessibilityAction(named: "Open") { action?() }
+        } else if let action {
             Button(action: action) { card.contentShape(.rect(cornerRadius: 24 * scale)) }.buttonStyle(CardButtonStyle())
         } else {
             card

@@ -26,10 +26,6 @@ struct SongsPage: View {
                     Label("This version of macOS does not let the app see what is playing. Switch it off and on to try again.",
                           systemImage: "exclamationmark.circle").font(.callout)
                 }
-                if songs.song != nil {
-                    Divider()
-                    SongButtons(songs: songs, size: 20)
-                }
                 Divider()
                 SectionHeading(title: "Works with every player")
                 Text("Apple Music, Spotify, YouTube Music, YouTube, VLC, podcasts and everything else that shows up in Control Center, in an app or in the browser.")
@@ -66,11 +62,12 @@ struct SongButtons: View {
 /// One line for the menu bar panel.
 struct SongLine: View {
     let songs: SongWatcher
+    @State private var cover: CGImage?
 
     var body: some View {
         if let song = songs.song {
             HStack(spacing: 10) {
-                SongCover(picture: Store().cover(song), side: 36)
+                SongCover(picture: cover, side: 36)
                 VStack(alignment: .leading, spacing: 1) {
                     Text(song.title).fontWeight(.medium).lineLimit(1)
                     if let artist = song.artist { Text(artist).font(.callout).foregroundStyle(.quiet).lineLimit(1) }
@@ -79,6 +76,7 @@ struct SongLine: View {
                 Spacer(minLength: 0)
                 SongButtons(songs: songs, size: 13)
             }
+            .task(id: song.cover) { cover = songs.model.cover(song) }
         }
     }
 }

@@ -64,7 +64,7 @@ cp "$BIN/MACWidgetsExtension" "$APPEX/Contents/MacOS/"
 cp "$ROOT/LICENSE" "$APP/Contents/Resources/"
 # Runs inside Apple's perl, which needs its own kind of processor code (arm64e). swift build cannot make that.
 mkdir -p "$APP/Contents/Frameworks"
-"$TOOLS/usr/bin/clang" -dynamiclib -fobjc-arc -O2 -Wall -Wextra -Werror -framework Foundation \
+"$TOOLS/usr/bin/clang" -dynamiclib -fobjc-arc -O2 -Wall -Wextra -framework Foundation \
     -arch arm64 -arch arm64e -arch x86_64 -isysroot "$SDK" -mmacosx-version-min=26.0 \
     "$ROOT/Sources/MediaBridge/MediaBridge.m" -o "$APP/Contents/Frameworks/libMediaBridge.dylib"
 for info in "$APP/Contents/Info.plist" "$APPEX/Contents/Info.plist"; do

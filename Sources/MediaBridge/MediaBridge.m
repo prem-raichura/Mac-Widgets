@@ -21,6 +21,7 @@ static Send sendCommand;
 static NSDictionary *lastState;
 static NSString *lastCover;
 static BOOL isWaiting;
+static dispatch_source_t input;   // Kept here, because it goes away without an owner.
 
 static void writeLine(NSDictionary *line) {
     NSData *json = [NSJSONSerialization dataWithJSONObject:line options:0 error:nil];
@@ -104,7 +105,7 @@ static void obey(NSString *word) {
 static void readCommands(void) {
     static NSMutableString *rest;
     rest = [NSMutableString string];
-    dispatch_source_t input = dispatch_source_create(DISPATCH_SOURCE_TYPE_READ, STDIN_FILENO, 0, queue);
+    input = dispatch_source_create(DISPATCH_SOURCE_TYPE_READ, STDIN_FILENO, 0, queue);
     dispatch_source_set_event_handler(input, ^{
         char bytes[256];
         ssize_t count = read(STDIN_FILENO, bytes, sizeof bytes);
@@ -118,8 +119,6 @@ static void readCommands(void) {
         }
         if (rest.length > 1000) [rest setString:@""];
     });
-    static NSMutableArray *kept;   // Without an owner, the input would go away.
-    kept = [NSMutableArray arrayWithObject:input];
     dispatch_resume(input);
 }
 
