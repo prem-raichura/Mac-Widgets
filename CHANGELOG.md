@@ -4,6 +4,8 @@ All notable changes to MAC Widgets. Versions follow [Semantic Versioning](https:
 
 ## Unreleased
 
+## 2.8.0 (2026-12-13)
+
 ### Added
 
 - Weather: the weather of your city now, in the next hours and the next days, in two sizes. Weather data by Open-Meteo.com.
