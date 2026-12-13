@@ -182,6 +182,7 @@ final class AppModel {
 
 extension AppModel {
     func photo(_ id: UUID?) -> CGImage? { store.photo(id) }
+    func cover(_ song: Song?) -> CGImage? { store.cover(song) }
 
     /// Commit new files before the JSON. Only discard the old files after a successful save.
     @discardableResult

@@ -4,6 +4,7 @@ import Foundation
 public enum StudioKind: String, Codable, CaseIterable, Identifiable, Sendable {
     case heatmap = "goal-heatmap", study = "study-days", weekly = "weekly-target"
     case commits = "github-commits", contributions = "github-contributions"
+    case song = "now-playing"
     case goal1 = "countdown.1", goal2 = "countdown.2", goal3 = "countdown.3"
     case habitMap = "habit-heatmap", streak = "habit", calendar = "habit-calendar"
     case number, milestone = "days-since", today, list = "goal-list", deadlines = "weekly-deadlines", year
@@ -17,6 +18,7 @@ public enum StudioKind: String, Codable, CaseIterable, Identifiable, Sendable {
         case .weekly: "Weekly Target"
         case .commits: "GitHub Commits"
         case .contributions: "GitHub Contributions"
+        case .song: "Now Playing"
         case .goal1: "Goal 1"
         case .goal2: "Goal 2"
         case .goal3: "Goal 3"
@@ -37,7 +39,7 @@ public struct WidgetLook: Codable, Equatable, Sendable {
     public enum Face: String, Codable, CaseIterable, Sendable { case system, rounded, serif, mono }
     public enum Weight: String, Codable, CaseIterable, Sendable { case regular, medium, bold }
     public enum Accent: String, Codable, CaseIterable, Sendable { case blue, teal, amber, rose, violet, graphite }
-    public enum Surface: String, Codable, CaseIterable, Sendable { case plain, gradient, photo, theme }
+    public enum Surface: String, Codable, CaseIterable, Sendable { case plain, gradient, photo, theme, cover }
     public enum Motion: String, Codable, CaseIterable, Sendable { case roll, fade, off }
     public enum Cell: String, Codable, CaseIterable, Sendable { case squares, dots }
     public enum Position: String, Codable, CaseIterable, Sendable { case start, center, end }
@@ -98,17 +100,19 @@ public struct StudioSettings: Codable, Equatable, Sendable {
     }
 
     /// How a widget without a style of its own looks.
-    private var standardLook: WidgetLook {
+    private func standardLook(_ kind: StudioKind, themed: Bool = true) -> WidgetLook {
         var look = WidgetLook()
-        if vibe.shows(.widgets) { look.background = .theme }
+        if kind == .song { look.background = .cover }
+        if themed, vibe.shows(.widgets) { look.background = .theme }
         return look
     }
 
     /// The style of a widget. Without `themed`, a widget that has no style of its own looks as it does without a theme.
     public func look(_ kind: StudioKind, themed: Bool = true) -> WidgetLook {
-        var value = styles[kind.rawValue] ?? standardLook
+        var value = styles[kind.rawValue] ?? standardLook(kind, themed: themed)
         // The theme as a background means the current theme, wherever it is switched on.
         if value.background == .theme, !themed || !vibe.shows(.widgets) { value.background = .plain }
+        if value.background == .cover, kind != .song { value.background = .plain }
         let dimming = WidgetLook.dimmingRange
         value.dim = min(dimming.upperBound, max(dimming.lowerBound, value.dim))
         value.spacing = min(0.35, max(0.06, value.spacing))
@@ -117,7 +121,7 @@ public struct StudioSettings: Codable, Equatable, Sendable {
     public mutating func setLook(_ look: WidgetLook, for kind: StudioKind) {
         var style = look
         if style.background != .photo { style.photo = nil }
-        styles[kind.rawValue] = style == standardLook ? nil : style
+        styles[kind.rawValue] = style == standardLook(kind) ? nil : style
     }
     public mutating func resetLook(_ kind: StudioKind) { styles[kind.rawValue] = nil }
     public var photos: Set<UUID> { Set(styles.values.compactMap(\.photo)) }

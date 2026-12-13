@@ -1,0 +1,271 @@
+import AppKit
+import MACWidgetsCore
+import Observation
+import WidgetKit
+
+/// Says what is playing, one line of JSON at a time, and takes commands.
+protocol MediaSource: Sendable {
+    /// `end` is called when it stops by itself. Trying again is of no use when macOS refuses it.
+    func start(line: @escaping @Sendable (Data) -> Void, end: @escaping @Sendable (_ canRetry: Bool) -> Void)
+    func send(_ word: String)
+    func stop()
+}
+
+/// Runs the bridge in Apple's perl. See MediaBridge.m for the reason.
+final class MediaBridgeProcess: MediaSource, @unchecked Sendable {
+    private static let program = """
+        require DynaLoader;
+        my $library = DynaLoader::dl_load_file($ARGV[0], 0) or exit 3;
+        my $run = DynaLoader::dl_find_symbol($library, "media_bridge_run") or exit 4;
+        DynaLoader::dl_install_xsub("main::run", $run);
+        main::run();
+        """
+
+    private let lock = NSLock()
+    private var process: Process?
+    private var input: FileHandle?
+    private var rest = Data()
+
+    func start(line: @escaping @Sendable (Data) -> Void, end: @escaping @Sendable (Bool) -> Void) {
+        stop()
+        guard let library = Bundle.main.privateFrameworksURL?.appending(path: "libMediaBridge.dylib"),
+              FileManager.default.fileExists(atPath: library.path) else { return end(false) }
+        // Writing to a bridge that has just ended must not end the app.
+        signal(SIGPIPE, SIG_IGN)
+        let new = Process(), output = Pipe(), commands = Pipe()
+        new.executableURL = URL(filePath: "/usr/bin/perl")
+        new.arguments = ["-e", Self.program, library.path]
+        new.environment = ["PATH": "/usr/bin:/bin"]   // No settings from outside can change what perl loads.
+        new.standardOutput = output
+        new.standardInput = commands
+        new.standardError = FileHandle.nullDevice
+        output.fileHandleForReading.readabilityHandler = { [weak self] handle in
+            let data = handle.availableData
+            guard !data.isEmpty else { return handle.readabilityHandler = nil }
+            self?.split(data, from: new).forEach(line)
+        }
+        new.terminationHandler = { [weak self] ended in
+            guard let self, self.forget(ended) else { return }
+            end(![3, 4, 5].contains(ended.terminationStatus))
+        }
+        lock.withLock {
+            process = new
+            input = commands.fileHandleForWriting
+            rest = Data()
+        }
+        do { try new.run() } catch {
+            if forget(new) { end(false) }
+        }
+    }
+
+    func send(_ word: String) {
+        let handle = lock.withLock { input }
+        try? handle?.write(contentsOf: Data((word + "\n").utf8))
+    }
+
+    func stop() {
+        let old = lock.withLock { () -> (Process?, FileHandle?) in
+            defer { process = nil; input = nil }
+            return (process, input)
+        }
+        try? old.1?.close()   // The bridge ends by itself then.
+    }
+
+    /// True when it was still in use, so when nobody had stopped it.
+    private func forget(_ ended: Process) -> Bool {
+        lock.withLock {
+            guard process === ended else { return false }
+            process = nil
+            input = nil
+            return true
+        }
+    }
+
+    private func split(_ data: Data, from source: Process) -> [Data] {
+        lock.withLock {
+            guard process === source else { return [] }
+            rest.append(data)
+            var lines: [Data] = []
+            while let end = rest.firstIndex(of: 0x0A) {
+                lines.append(rest[rest.startIndex..<end])
+                rest = Data(rest[rest.index(after: end)...])
+            }
+            if rest.count > 16_000_000 { rest = Data() }
+            return lines
+        }
+    }
+}
+
+/// Keeps the song of the moment for the widget. Nothing runs and nothing is saved while it is switched off,
+/// and nothing about songs ever leaves the Mac.
+@MainActor @Observable
+final class SongWatcher {
+    private struct Report: Decodable {
+        var title: String?
+        var artist: String?
+        var album: String?
+        var player: String?
+        var duration: Double?
+        var elapsed: Double?
+        var measured: Double?
+        var playing: Bool?
+        var picture: String?
+    }
+
+    private(set) var song: Song?
+    /// True when this version of macOS does not let the app see what is playing.
+    private(set) var isUnavailable = false
+
+    @ObservationIgnored let model: AppModel
+    @ObservationIgnored private let store: Store
+    @ObservationIgnored private let source: any MediaSource
+    @ObservationIgnored private let settle: Duration
+    @ObservationIgnored private let retry: Duration
+    @ObservationIgnored private let playerName: @MainActor (String) -> String?
+    @ObservationIgnored private let reloadWidgets: () -> Void
+
+    /// Goes up with every start and stop. Anything from an earlier run is late and does not count.
+    @ObservationIgnored private var run = 0
+    @ObservationIgnored private var failures = 0
+    @ObservationIgnored private var latest: Report?
+    @ObservationIgnored private var picture: String?
+    @ObservationIgnored private var settling: Task<Void, Never>?
+    @ObservationIgnored private var waiting: (action: SongAction, since: ContinuousClock.Instant)?
+
+    init(model: AppModel, store: Store = Store(), source: any MediaSource = MediaBridgeProcess(),
+         settle: Duration = .milliseconds(450), retry: Duration = .seconds(3),
+         playerName: @escaping @MainActor (String) -> String? = SongWatcher.appName,
+         reloadWidgets: @escaping () -> Void = { WidgetCenter.shared.reloadTimelines(ofKind: StudioKind.song.rawValue) }) {
+        self.model = model
+        self.store = store
+        self.source = source
+        self.settle = settle
+        self.retry = retry
+        self.playerName = playerName
+        self.reloadWidgets = reloadWidgets
+    }
+
+    func start() {
+        if model.data.showsSongs { begin() } else { try? store.deleteSong() }
+    }
+
+    func setOn(_ on: Bool) {
+        guard on != model.data.showsSongs, model.update({ $0.showsSongs = on }) else { return }
+        if on {
+            begin()
+        } else {
+            halt()
+            clear()
+        }
+    }
+
+    /// Before the app ends, so that the widget does not go on alone.
+    func quit() {
+        halt()
+        guard var last = song, last.isPlaying else { return }
+        last.position = min(last.duration ?? .infinity, last.position + max(0, Date.now.timeIntervalSince(last.measured)))
+        last.measured = .now
+        last.isPlaying = false
+        try? store.saveSong(last, cover: nil)
+        reloadWidgets()
+    }
+
+    func perform(_ action: SongAction) {
+        guard model.data.showsSongs, !isUnavailable else { return }
+        // A click on the widget may have started the app just now. Then the player is not known yet.
+        if song == nil { waiting = (action, .now) } else { source.send(action.rawValue) }
+    }
+
+    private func begin() {
+        isUnavailable = false
+        failures = 0
+        launch()
+    }
+
+    private func launch() {
+        run += 1
+        let current = run
+        source.start(line: { [weak self] data in
+            Task { @MainActor in self?.receive(data, in: current) }
+        }, end: { [weak self] canRetry in
+            Task { @MainActor in self?.ended(canRetry: canRetry, in: current) }
+        })
+    }
+
+    private func halt() {
+        run += 1
+        settling?.cancel()
+        source.stop()
+        latest = nil
+        picture = nil
+        waiting = nil
+    }
+
+    private func ended(canRetry: Bool, in current: Int) {
+        guard current == run else { return }
+        failures += 1
+        guard canRetry, failures <= 3 else {
+            isUnavailable = true
+            settling?.cancel()
+            return clear()
+        }
+        let pause = retry * failures
+        Task {
+            try? await Task.sleep(for: pause)
+            if current == run { launch() }
+        }
+    }
+
+    private func clear() {
+        let hadSong = song != nil
+        song = nil
+        try? store.deleteSong()
+        if hadSong { reloadWidgets() }
+    }
+
+    /// Players report one change in several steps, so the last one counts after a short rest.
+    private func receive(_ data: Data, in current: Int) {
+        guard current == run, let report = try? JSONDecoder().decode(Report.self, from: data) else { return }
+        if let new = report.picture {
+            picture = new
+        } else if report.title != latest?.title || report.artist != latest?.artist {
+            picture = nil
+        }
+        latest = report
+        settling?.cancel()
+        settling = Task {
+            try? await Task.sleep(for: settle)
+            if !Task.isCancelled { accept(report) }
+        }
+    }
+
+    private func accept(_ report: Report) {
+        failures = 0
+        guard let title = report.title, !title.isEmpty else { return clear() }
+        var new = Song(title: title, artist: report.artist, album: report.album, player: report.player.flatMap { playerName($0) },
+                       isPlaying: report.playing ?? false, duration: report.duration.flatMap { $0 > 0 ? $0 : nil },
+                       position: report.elapsed ?? 0, measured: report.measured.map(Date.init(timeIntervalSince1970:)) ?? .now)
+        var cover: Data?
+        if let ready = picture.flatMap({ Data(base64Encoded: $0) }).flatMap(Cover.prepare) {
+            new.cover = UUID()
+            new.tint = ready.tint
+            cover = ready.picture
+        } else if title == song?.title, new.artist == song?.artist {
+            new.cover = song?.cover
+            new.tint = song?.tint
+        }
+        picture = nil
+        if new.differs(from: song), (try? store.saveSong(new, cover: cover)) != nil {
+            song = new
+            reloadWidgets()
+        }
+        if let waiting, waiting.since.duration(to: .now) < .seconds(10) { source.send(waiting.action.rawValue) }
+        waiting = nil
+    }
+
+    private static func appName(_ identifier: String) -> String? {
+        guard let url = NSWorkspace.shared.urlForApplication(withBundleIdentifier: identifier) else { return nil }
+        let name = FileManager.default.displayName(atPath: url.path)
+        return name.hasSuffix(".app") ? String(name.dropLast(4)) : name
+    }
+}

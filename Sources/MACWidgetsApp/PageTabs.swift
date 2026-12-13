@@ -16,6 +16,7 @@ extension AppPage {
         case .work(let section): section.label
         case .vibe(.now): "Now"
         case .vibe(.github): "GitHub"
+        case .vibe(.songs): "Songs"
         case .vibe(.themes): "Themes"
         }
     }

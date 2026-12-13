@@ -29,6 +29,10 @@ public extension SnowScene {
     var colors: [Color] { shades.map(Color.init(hex:)) }
 }
 
+public extension Song {
+    var tintColor: Color? { tint.map(Color.init(hex:)) }
+}
+
 public extension VibeSettings {
     /// From the sky down to the ground. Empty without a theme.
     var colors: [Color] { theme == .none ? [] : scene.colors }

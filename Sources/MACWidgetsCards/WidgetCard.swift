@@ -6,7 +6,7 @@ public extension StudioKind {
     var sizes: [WidgetFamily] {
         switch self {
         case .goal1, .goal2, .goal3: [.systemSmall]
-        case .heatmap, .habitMap, .contributions: [.systemSmall, .systemMedium, .systemLarge]
+        case .heatmap, .habitMap, .contributions, .song: [.systemSmall, .systemMedium, .systemLarge]
         case .calendar, .list, .deadlines: [.systemMedium, .systemLarge]
         default: [.systemSmall, .systemMedium]
         }
@@ -80,9 +80,11 @@ public struct WidgetCard: View {
     private var look: WidgetLook {
         var value = entry.data?.studio.look(kind) ?? WidgetLook()
         if (!preview && (mode != .fullColor || !showsBackground)) || (value.background == .photo && entry.photo == nil)
-            || (value.background == .theme && theme == .none) {
+            || (value.background == .theme && theme == .none) || (value.background == .cover && entry.song?.tint == nil) {
             value.background = .plain
         }
+        // Blue would fight with the colour of most covers.
+        if value.background == .cover, value.accent == .blue { value.accent = .graphite }
         return value
     }
 
@@ -116,6 +118,10 @@ public struct WidgetCard: View {
                            startPoint: .topLeading, endPoint: .bottomTrailing)
                 .background(.black)
                 .overlay(.black.opacity(0.22))
+        case .cover:
+            (entry.song?.tintColor ?? .black).overlay {
+                LinearGradient(colors: [.white.opacity(0.04), .black.opacity(0.42)], startPoint: .topLeading, endPoint: .bottomTrailing)
+            }
         case .theme: ThemeArt(theme, scene: entry.data?.studio.vibe.scene ?? .dusk, day: entry.today)
         case .photo:
             if let photo = entry.photo {
@@ -151,6 +157,7 @@ public struct WidgetCard: View {
         case .weekly: WeeklyTargetCard(entry: entry, family: family)
         case .commits: GitHubCommitsCard(entry: entry, family: family)
         case .contributions: GitHubContributionsCard(entry: entry, family: family)
+        case .song: SongCard(entry: entry, family: family)
         }
     }
 }

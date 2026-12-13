@@ -9,7 +9,7 @@ struct MACWidgetsApp: App {
 
     var body: some Scene {
         MenuBarExtra {
-            MenuView(model: delegate.model, updates: delegate.updates, openEditor: delegate.openEditor)
+            MenuView(model: delegate.model, updates: delegate.updates, songs: delegate.songs, openEditor: delegate.openEditor)
         } label: {
             Image(nsImage: Self.menuBarIcon)
                 .accessibilityLabel("MAC Widgets")
@@ -61,6 +61,7 @@ struct MACWidgetsApp: App {
 final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCenterDelegate {
     let model = AppModel()
     private(set) lazy var updates = Updates(model: model)
+    private(set) lazy var songs = SongWatcher(model: model)
     let gitHub = GitHubAccount()
     private let motion = MotionWatcher()
     private let desktop = DesktopScene()
@@ -76,6 +77,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
         followDock()
         UNUserNotificationCenter.current().delegate = self
         updates.start()
+        songs.start()
         // Started by the Mac at login, the app stays quietly in the menu bar.
         let atLogin = NSAppleEventManager.shared().currentAppleEvent?.isLoginLaunch ?? false
         if !receivedLink && !atLogin { openEditor() }
@@ -90,6 +92,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
             Task { @MainActor in self?.followDesktop() }
         }
     }
+
+    func applicationWillTerminate(_ notification: Notification) { songs.quit() }
 
     // MARK: Updates
 
@@ -178,6 +182,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
             case .studio(let kind):
                 model.openStudio(kind)
                 openEditor()
+            case .song(let action):
+                songs.perform(action)
+                giveFocusBack()
             case .markHabitDone(let id):
                 model.markHabitDone(id)
                 giveFocusBack()
@@ -202,7 +209,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
     func openEditor() {
         model.refreshToday()
         if editor == nil {
-            editor = EditorView.makeWindow(for: model, gitHub: gitHub, motion: motion, updates: updates)
+            editor = EditorView.makeWindow(for: model, gitHub: gitHub, motion: motion, updates: updates, songs: songs)
             NotificationCenter.default.addObserver(self, selector: #selector(editorWillClose),
                                                    name: NSWindow.willCloseNotification, object: editor)
         }

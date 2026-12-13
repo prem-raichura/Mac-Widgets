@@ -21,5 +21,6 @@ struct MACWidgetsBundle: WidgetBundle {
         DaysSinceWidget()
         GitHubCommitsWidget()
         GitHubContributionsWidget()
+        NowPlayingWidget()
     }
 }

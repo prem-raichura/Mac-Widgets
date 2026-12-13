@@ -30,12 +30,14 @@ struct EditorView: View {
     let gitHub: GitHubAccount
     let motion: MotionWatcher
     let updates: Updates
+    let songs: SongWatcher
     @State private var studio: StudioKind?
     @Environment(\.colorScheme) private var scheme
 
     /// A native window with a standard toolbar, so that the close button, the tabs and Add share one bar.
-    static func makeWindow(for model: AppModel, gitHub: GitHubAccount, motion: MotionWatcher, updates: Updates) -> NSWindow {
-        let content = NSHostingController(rootView: EditorView(model: model, gitHub: gitHub, motion: motion, updates: updates))
+    static func makeWindow(for model: AppModel, gitHub: GitHubAccount, motion: MotionWatcher, updates: Updates,
+                           songs: SongWatcher) -> NSWindow {
+        let content = NSHostingController(rootView: EditorView(model: model, gitHub: gitHub, motion: motion, updates: updates, songs: songs))
         content.sceneBridgingOptions = [.toolbars]
         let window = NSWindow(contentViewController: content)
         window.title = "MAC Widgets"
@@ -92,7 +94,7 @@ struct EditorView: View {
                 studio = kind
             }
             .sheet(item: $studio, onDismiss: { model.isEditing = false }) { kind in
-                WidgetStudio(model: model, gitHub: gitHub, kind: kind)
+                WidgetStudio(model: model, gitHub: gitHub, songs: songs, kind: kind)
             }
             .onAppear { model.refreshToday() }
     }
@@ -112,7 +114,7 @@ struct EditorView: View {
             VStack(spacing: 0) {
                 PageTabs(model: model)
                     .background { if vibe.shows(.app) { vibe.colors[0].ignoresSafeArea(edges: .top) } }
-                VibeView(model: model, gitHub: gitHub, page: page, rest: rules.reason)
+                VibeView(model: model, gitHub: gitHub, songs: songs, page: page, rest: rules.reason)
             }
             .background { VibeBackdrop(vibe: vibe, today: model.today, rules: rules) }
             .background { WindowLook(color: vibe.shows(.app) ? vibe.colors[0] : nil) }

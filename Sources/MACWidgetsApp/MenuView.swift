@@ -4,6 +4,7 @@ import SwiftUI
 struct MenuView: View {
     let model: AppModel
     let updates: Updates
+    let songs: SongWatcher
     let openEditor: () -> Void
     @State private var contentHeight: CGFloat = 180
 
@@ -11,6 +12,10 @@ struct MenuView: View {
         VStack(alignment: .leading, spacing: 16) {
             if updates.available != nil {
                 UpdateBanner(updates: updates, isCompact: true)
+                Divider()
+            }
+            if songs.song != nil {
+                SongLine(songs: songs)
                 Divider()
             }
             ScrollView {

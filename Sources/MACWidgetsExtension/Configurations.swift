@@ -90,3 +90,7 @@ struct GitHubCommitsWidget: Widget {
 struct GitHubContributionsWidget: Widget {
     var body: some WidgetConfiguration { configuration(.contributions, "Your GitHub contributions, as on your profile.") }
 }
+
+struct NowPlayingWidget: Widget {
+    var body: some WidgetConfiguration { configuration(.song, "What is playing in any app, with buttons for it.") }
+}

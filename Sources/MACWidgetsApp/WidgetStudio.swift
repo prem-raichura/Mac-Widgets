@@ -8,6 +8,7 @@ import WidgetKit
 struct WidgetStudio: View {
     let model: AppModel
     let gitHub: GitHubAccount
+    let songs: SongWatcher
     @Environment(\.dismiss) private var dismiss
     @Environment(\.accessibilityReduceMotion) private var reduce
     @State private var settings: StudioSettings
@@ -21,9 +22,10 @@ struct WidgetStudio: View {
     @State private var sample = false
     @State private var sampleData = AppData.sample
 
-    init(model: AppModel, gitHub: GitHubAccount, kind: StudioKind = .heatmap) {
+    init(model: AppModel, gitHub: GitHubAccount, songs: SongWatcher, kind: StudioKind = .heatmap) {
         self.model = model
         self.gitHub = gitHub
+        self.songs = songs
         _kind = State(initialValue: kind)
         _contentTab = State(initialValue: kind.isGitHub)
         _settings = State(initialValue: model.data.studio)
@@ -37,7 +39,7 @@ struct WidgetStudio: View {
         reduce || settings.look(kind).motion == .off ? nil : .smooth(duration: 0.3)
     }
 
-    private var hasContent: Bool { ![.today, .year, .list, .deadlines].contains(kind) }
+    private var hasContent: Bool { ![.today, .year, .list, .deadlines, .song].contains(kind) }
 
     var body: some View {
         VStack(spacing: 0) {
@@ -104,7 +106,8 @@ struct WidgetStudio: View {
         var data = sample ? sampleData : model.data
         data.studio = settings
         let date = (tomorrow ? model.today.adding(1) : model.today).startOfDay()
-        let entry = GoalEntry(date: date, data: data, photo: image, github: sample ? .sample : gitHub.activity)
+        let entry = GoalEntry(date: date, data: data, photo: image, github: sample ? .sample : gitHub.activity,
+                              song: sample ? .sample : songs.song, cover: sample ? nil : model.cover(songs.song))
         let family = kind.sizes.contains(size) ? size : kind.sizes[0]
         return VStack(spacing: 8) {
             HStack {
@@ -206,7 +209,7 @@ struct WidgetStudio: View {
                 if surface == .photo && (image == nil || value.photo == nil) { pickPhoto() }
                 else { look.background.wrappedValue = surface }
             })) {
-                ForEach(WidgetLook.Surface.allCases.filter { $0 != .theme || settings.vibe.shows(.widgets) }, id: \.self) { Text($0.rawValue.capitalized).tag($0) }
+                ForEach(WidgetLook.Surface.allCases.filter { ($0 != .theme || settings.vibe.shows(.widgets)) && ($0 != .cover || kind == .song) }, id: \.self) { Text($0.rawValue.capitalized).tag($0) }
             }.pickerStyle(.segmented).labelsHidden()
             if value.background == .photo {
                 HStack {

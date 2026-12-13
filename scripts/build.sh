@@ -62,6 +62,11 @@ cp "$BIN/MACWidgetsApp" "$APP/Contents/MacOS/MAC Widgets"
 cp "$ROOT/Support/Widget-Info.plist" "$APPEX/Contents/Info.plist"
 cp "$BIN/MACWidgetsExtension" "$APPEX/Contents/MacOS/"
 cp "$ROOT/LICENSE" "$APP/Contents/Resources/"
+# Runs inside Apple's perl, which needs its own kind of processor code (arm64e). swift build cannot make that.
+mkdir -p "$APP/Contents/Frameworks"
+"$TOOLS/usr/bin/clang" -dynamiclib -fobjc-arc -O2 -Wall -Wextra -Werror -framework Foundation \
+    -arch arm64 -arch arm64e -arch x86_64 -isysroot "$SDK" -mmacosx-version-min=26.0 \
+    "$ROOT/Sources/MediaBridge/MediaBridge.m" -o "$APP/Contents/Frameworks/libMediaBridge.dylib"
 for info in "$APP/Contents/Info.plist" "$APPEX/Contents/Info.plist"; do
     plutil -replace CFBundleShortVersionString -string "$VERSION" "$info"
     plutil -replace CFBundleVersion -string "$BUILD" "$info"
@@ -77,7 +82,8 @@ iconutil -c icns -o "$APP/Contents/Resources/AppIcon.icns" "$ICONSET"
 cp "$APP/Contents/Resources/AppIcon.icns" "$APPEX/Contents/Resources/"
 xattr -cr "$APP"
 
-# Inside out: the extension first, then the app that contains it.
+# Inside out: what is inside first, then the app that contains it.
+codesign --force --sign - --timestamp=none --options runtime "$APP/Contents/Frameworks/libMediaBridge.dylib"
 codesign --force --sign - --timestamp=none --options runtime \
     --entitlements "$ROOT/Support/Widget.entitlements" "$APPEX"
 codesign --force --sign - --timestamp=none --options runtime "$APP"

@@ -9,12 +9,18 @@ public struct GoalEntry: TimelineEntry {
     let photo: CGImage?
     /// Nil until GitHub is connected.
     let github: GitHubActivity?
+    /// Nil while nothing plays.
+    let song: Song?
+    let cover: CGImage?
 
-    public init(date: Date, data: AppData?, photo: CGImage? = nil, github: GitHubActivity? = nil) {
+    public init(date: Date, data: AppData?, photo: CGImage? = nil, github: GitHubActivity? = nil,
+                song: Song? = nil, cover: CGImage? = nil) {
         self.date = date
         self.data = data
         self.photo = photo
         self.github = github
+        self.song = song
+        self.cover = cover
     }
 
     var today: Day { Day(date) }
@@ -22,6 +28,12 @@ public struct GoalEntry: TimelineEntry {
 
 public extension AppData {
     static var sample: AppData {
+        var data = sampleGoals
+        data.showsSongs = true
+        return data
+    }
+
+    private static var sampleGoals: AppData {
         let today = Day(.now)
         let activity = Set((0..<190).filter { $0 < 10 || $0 % 4 != 2 }.map { today.adding(-$0) })
         return AppData(
@@ -53,5 +65,13 @@ public extension GitHubActivity {
             return DayCount(day: today.adding(-age), contributions: count, level: level, commits: count * 3 / 4)
         }
         return GitHubActivity(login: "octocat", days: days, syncedAt: .now)
+    }
+}
+
+public extension Song {
+    /// A made-up song for the widget gallery and the Studio.
+    static var sample: Song {
+        Song(title: "Winter Lights", artist: "The Made-up Band", album: nil, player: "Music", isPlaying: true, duration: 214,
+             position: 76, measured: .now, tint: 0x3A2A52)
     }
 }

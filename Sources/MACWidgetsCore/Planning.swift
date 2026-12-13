@@ -10,7 +10,7 @@ public enum AppArea: String, CaseIterable, Sendable {
 }
 
 public enum VibePage: String, CaseIterable, Sendable {
-    case now, github, themes
+    case now, github, songs, themes
 }
 
 public enum AppPage: Hashable, Sendable {

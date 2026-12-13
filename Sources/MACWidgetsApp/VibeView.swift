@@ -9,6 +9,7 @@ import WidgetKit
 struct VibeView: View {
     let model: AppModel
     let gitHub: GitHubAccount
+    let songs: SongWatcher
     let page: VibePage
     /// Why the theme stands still, or nil while it moves.
     let rest: String?
@@ -19,8 +20,9 @@ struct VibeView: View {
         ScrollView {
             Group {
                 switch page {
-                case .now: VibeNow(model: model, gitHub: gitHub, width: width - 2 * 52 - scrollBar)
+                case .now: VibeNow(model: model, gitHub: gitHub, songs: songs, width: width - 2 * 52 - scrollBar)
                 case .github: GitHubPage(model: model, gitHub: gitHub)
+                case .songs: SongsPage(model: model, gitHub: gitHub, songs: songs)
                 case .themes: ThemesPage(model: model, rest: rest)
                 }
             }
@@ -82,19 +84,23 @@ struct LiveCard: View {
     let family: WidgetFamily
     let model: AppModel
     let gitHub: GitHubAccount
+    var songs: SongWatcher?
     /// Compared with the size on the desktop.
     var scale = 1.0
     var action: (() -> Void)?
     @State private var photo: CGImage?
+    @State private var cover: CGImage?
 
     var body: some View {
         let width = family == .systemSmall ? 164.0 : 344, height = family == .systemLarge ? 344.0 : 164
         // Draws again from time to time, because a card also says when its counts are old.
         let card = TimelineView(.periodic(from: .now, by: 300)) { time in
-            WidgetCard(kind: kind, entry: GoalEntry(date: time.date, data: model.data, photo: photo, github: gitHub.activity),
+            WidgetCard(kind: kind, entry: GoalEntry(date: time.date, data: model.data, photo: photo, github: gitHub.activity,
+                                                   song: songs?.song, cover: cover),
                        family: family, preview: true)
         }
             .task(id: model.data.studio.look(kind).photo) { photo = model.photo(model.data.studio.look(kind).photo) }
+            .task(id: songs?.song?.cover) { cover = model.cover(songs?.song) }
             .overlay { RoundedRectangle(cornerRadius: 24).strokeBorder(.primary.opacity(0.09)) }
             .scaleEffect(scale, anchor: .topLeading)
             .frame(width: width * scale, height: height * scale, alignment: .topLeading)
@@ -122,6 +128,7 @@ struct CardButtonStyle: ButtonStyle {
 private struct VibeNow: View {
     let model: AppModel
     let gitHub: GitHubAccount
+    let songs: SongWatcher
     /// Without the room for a scroll bar.
     let width: Double
 
@@ -132,6 +139,7 @@ private struct VibeNow: View {
         FlowLayout(spacing: 18) {
             LiveCard(kind: .commits, family: .systemMedium, model: model, gitHub: gitHub, scale: scale) { model.show(.vibe(.github)) }
             LiveCard(kind: .contributions, family: .systemMedium, model: model, gitHub: gitHub, scale: scale) { model.show(.vibe(.github)) }
+            LiveCard(kind: .song, family: .systemMedium, model: model, gitHub: gitHub, songs: songs, scale: scale) { model.show(.vibe(.songs)) }
             Button { model.show(.vibe(.themes)) } label: {
                 themeCard.scaleEffect(scale, anchor: .topLeading)
                     .frame(width: 344 * scale, height: 164 * scale, alignment: .topLeading)
