@@ -1,3 +1,4 @@
+import CoreGraphics
 import Foundation
 
 public enum PetColor: String, Codable, CaseIterable, Identifiable, Sendable {
@@ -16,14 +17,27 @@ public enum PetColor: String, Codable, CaseIterable, Identifiable, Sendable {
     }
 }
 
+/// How big Nimbus is on the screen, in points.
+public enum PetSize: String, Codable, CaseIterable, Sendable {
+    case small, medium, large
+    public var points: CGFloat { switch self { case .small: 64; case .medium: 88; case .large: 120 } }
+}
+
 public struct PetSettings: Codable, Equatable, Sendable {
-    public static let standardName = "Mochi"
+    public static let standardName = "Nimbus"
     public static let longestName = 16
 
     private var storedName = PetSettings.standardName
     public var color = PetColor.cream
+    /// Nimbus walks on the screen while the app runs.
+    public var roams = true
+    public var size = PetSize.medium
+    /// Nimbus sits and reads while you focus, instead of moving about.
+    public var quietFocus = true
+    /// Hidden for a while, from the menu bar panel.
+    public var hiddenUntil: Date?
 
-    /// Never empty, never too long for a widget.
+    /// Never empty, never too long.
     public var name: String {
         get { storedName }
         set {
@@ -34,18 +48,32 @@ public struct PetSettings: Codable, Equatable, Sendable {
 
     public init() {}
 
-    private enum CodingKeys: String, CodingKey { case name, color }
+    public func isShown(at date: Date, locked: Bool, fullScreen: Bool) -> Bool {
+        roams && !locked && !fullScreen && (hiddenUntil.map { $0 <= date } ?? true)
+    }
+
+    private enum CodingKeys: String, CodingKey { case name, color, roams, size, quietFocus, hiddenUntil }
 
     public init(from decoder: any Decoder) throws {
         let values = try decoder.container(keyedBy: CodingKeys.self)
-        name = values.value(.name, or: Self.standardName)
+        let saved: String = values.value(.name, or: Self.standardName)
+        // "Mochi" was the default of a test build only; that pet is Nimbus now.
+        name = saved == "Mochi" && !values.contains(.roams) ? Self.standardName : saved
         color = values.value(.color, or: PetColor.cream)
+        roams = values.value(.roams, or: true)
+        size = values.value(.size, or: PetSize.medium)
+        quietFocus = values.value(.quietFocus, or: true)
+        hiddenUntil = try? values.decodeIfPresent(Date.self, forKey: .hiddenUntil)
     }
 
     public func encode(to encoder: any Encoder) throws {
         var values = encoder.container(keyedBy: CodingKeys.self)
         try values.encode(name, forKey: .name)
         try values.encode(color, forKey: .color)
+        try values.encode(roams, forKey: .roams)
+        try values.encode(size, forKey: .size)
+        try values.encode(quietFocus, forKey: .quietFocus)
+        try values.encodeIfPresent(hiddenUntil, forKey: .hiddenUntil)
     }
 }
 
