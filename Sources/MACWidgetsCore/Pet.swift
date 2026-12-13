@@ -19,6 +19,9 @@ public struct PetSettings: Codable, Equatable, Sendable {
     public var quietFocus = true
     /// Hidden for a while, from the menu bar panel.
     public var hiddenUntil: Date?
+    /// A fixed look and shape; nil follows the situation.
+    public var look: PetLook?
+    public var shape: PetShape?
 
     /// Never empty, never too long.
     public var name: String {
@@ -35,7 +38,7 @@ public struct PetSettings: Codable, Equatable, Sendable {
         roams && !locked && !fullScreen && (hiddenUntil.map { $0 <= date } ?? true)
     }
 
-    private enum CodingKeys: String, CodingKey { case name, roams, size, quietFocus, hiddenUntil }
+    private enum CodingKeys: String, CodingKey { case name, roams, size, quietFocus, hiddenUntil, look, shape }
 
     public init(from decoder: any Decoder) throws {
         let values = try decoder.container(keyedBy: CodingKeys.self)
@@ -46,6 +49,8 @@ public struct PetSettings: Codable, Equatable, Sendable {
         size = values.value(.size, or: PetSize.medium)
         quietFocus = values.value(.quietFocus, or: true)
         hiddenUntil = try? values.decodeIfPresent(Date.self, forKey: .hiddenUntil)
+        look = try? values.decodeIfPresent(PetLook.self, forKey: .look)
+        shape = try? values.decodeIfPresent(PetShape.self, forKey: .shape)
     }
 
     public func encode(to encoder: any Encoder) throws {
@@ -55,6 +60,8 @@ public struct PetSettings: Codable, Equatable, Sendable {
         try values.encode(size, forKey: .size)
         try values.encode(quietFocus, forKey: .quietFocus)
         try values.encodeIfPresent(hiddenUntil, forKey: .hiddenUntil)
+        try values.encodeIfPresent(look, forKey: .look)
+        try values.encodeIfPresent(shape, forKey: .shape)
     }
 }
 
