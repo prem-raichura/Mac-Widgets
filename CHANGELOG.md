@@ -4,6 +4,12 @@ All notable changes to MAC Widgets. Versions follow [Semantic Versioning](https:
 
 ## Unreleased
 
+### Added
+
+- Weather: the weather of your city now, in the next hours and the next days, in two sizes. Weather data by Open-Meteo.com.
+- Moon: the phase of the moon and the next full or new moon, worked out on your Mac.
+- Focus: focus rounds with rests, with buttons in the widget and in the menu bar panel. Each finished round can add 1 to a number goal, and the app tells you when a round ends.
+
 ## 2.7.0 (2026-12-13)
 
 ### Added
