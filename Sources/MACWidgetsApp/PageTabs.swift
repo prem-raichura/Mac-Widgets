@@ -17,6 +17,7 @@ extension AppPage {
         case .vibe(.now): "Now"
         case .vibe(.github): "GitHub"
         case .vibe(.songs): "Songs"
+        case .vibe(.lock): "Lock Screen"
         case .vibe(.themes): "Themes"
         }
     }

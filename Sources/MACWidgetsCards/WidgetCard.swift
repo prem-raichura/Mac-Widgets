@@ -64,17 +64,21 @@ public struct WidgetCard: View {
     public let family: WidgetFamily
     private let preview: Bool
     private let isInteractive: Bool
+    /// On the lock screen, a card takes the colour of the picture behind it.
+    private let isOnPicture: Bool
     @Environment(\.widgetRenderingMode) private var mode
     @Environment(\.showsWidgetContainerBackground) private var showsBackground
     @Environment(\.colorScheme) private var scheme
     @Environment(\.accessibilityReduceMotion) private var reduce
 
-    public init(kind: StudioKind, entry: GoalEntry, family: WidgetFamily, preview: Bool = false, isInteractive: Bool = false) {
+    public init(kind: StudioKind, entry: GoalEntry, family: WidgetFamily, preview: Bool = false, isInteractive: Bool = false,
+                isOnPicture: Bool = false) {
         self.kind = kind
         self.entry = entry
         self.family = family
         self.preview = preview
         self.isInteractive = isInteractive
+        self.isOnPicture = isOnPicture
     }
 
     private var theme: VibeTheme { entry.data?.studio.vibe.theme ?? .none }
@@ -82,7 +86,7 @@ public struct WidgetCard: View {
     private var look: WidgetLook {
         var value = entry.data?.studio.look(kind) ?? WidgetLook()
         if (!preview && (mode != .fullColor || !showsBackground)) || (value.background == .photo && entry.photo == nil)
-            || (value.background == .theme && theme == .none) || (value.background == .cover && entry.song?.tint == nil) {
+            || (value.background == .theme && (theme == .none || isOnPicture)) || (value.background == .cover && entry.song?.tint == nil) {
             value.background = .plain
         }
         // Blue would fight with the colour of most covers.
@@ -111,9 +115,20 @@ public struct WidgetCard: View {
         }
     }
 
+    /// Nearly solid, so that no snow falls through the text.
+    private var pictureShade: Color {
+        guard let lock = entry.data?.lockScreen, lock.theme != .none else { return Color(white: 0.07) }
+        return lock.scene.colors[0].opacity(0.9)
+    }
+
     @ViewBuilder private func backdrop(_ style: WidgetLook) -> some View {
         switch style.background {
-        case .plain: Color(nsColor: .windowBackgroundColor)
+        case .plain:
+            if isOnPicture {
+                pictureShade.overlay { RoundedRectangle(cornerRadius: 24).strokeBorder(.white.opacity(0.14)) }
+            } else {
+                Color(nsColor: .windowBackgroundColor)
+            }
         case .gradient:
             let tint = style.accent.color(dark: false)
             LinearGradient(colors: [tint.opacity(0.85), tint.opacity(0.32), .black.opacity(0.96)],
@@ -159,7 +174,7 @@ public struct WidgetCard: View {
         case .weekly: WeeklyTargetCard(entry: entry, family: family)
         case .commits: GitHubCommitsCard(entry: entry, family: family)
         case .contributions: GitHubContributionsCard(entry: entry, family: family)
-        case .song: SongCard(entry: entry, family: family, isInApp: preview)
+        case .song: SongCard(entry: entry, family: family, isInApp: preview, hasButtons: !isOnPicture)
         }
     }
 }

@@ -25,6 +25,8 @@ struct SongCard: View {
     let entry: GoalEntry
     let family: WidgetFamily
     let isInApp: Bool
+    /// A click on the lock screen only wakes the Mac.
+    let hasButtons: Bool
 
     var body: some View {
         if let data = entry.data {
@@ -63,7 +65,7 @@ struct SongCard: View {
                     Spacer(minLength: 2)
                     names(song, lines: 2, size: 16)
                     SongBar(song: song, isPlaying: isPlaying, isInApp: isInApp).padding(.vertical, 9)
-                    buttons(isPlaying, size: 17)
+                    if hasButtons { buttons(isPlaying, size: 17) }
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
             }
@@ -74,7 +76,7 @@ struct SongCard: View {
                 Spacer(minLength: 8)
                 VStack(spacing: 3) { names(song, lines: 1, size: 18) }.multilineTextAlignment(.center)
                 SongBar(song: song, isPlaying: isPlaying, isInApp: isInApp).padding(.vertical, 12)
-                buttons(isPlaying, size: 22)
+                if hasButtons { buttons(isPlaying, size: 22) }
                 if let player = song.player { Caption(player).padding(.top, 8) }
             }
             .frame(maxWidth: .infinity)

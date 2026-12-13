@@ -8,6 +8,7 @@ public struct AppData: Codable, Equatable, Sendable {
     public var runsInBackground = false
     /// Off until somebody wants it, because titles say a lot about a person.
     public var showsSongs = false
+    public var lockScreen = LockScreenSettings()
     public var checksForUpdates = true
     /// Off means that only the app itself tells about a new version.
     public var notifiesAboutUpdates = true
@@ -32,6 +33,7 @@ public struct AppData: Codable, Equatable, Sendable {
         studio = (try? values.decode(StudioSettings.self, forKey: .studio)) ?? StudioSettings()
         runsInBackground = (try? values.decode(Bool.self, forKey: .runsInBackground)) ?? false
         showsSongs = (try? values.decode(Bool.self, forKey: .showsSongs)) ?? false
+        lockScreen = (try? values.decode(LockScreenSettings.self, forKey: .lockScreen)) ?? LockScreenSettings()
         checksForUpdates = (try? values.decode(Bool.self, forKey: .checksForUpdates)) ?? true
         notifiesAboutUpdates = (try? values.decode(Bool.self, forKey: .notifiesAboutUpdates)) ?? true
         announcedVersion = try? values.decode(String.self, forKey: .announcedVersion)

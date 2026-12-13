@@ -23,6 +23,7 @@ struct VibeView: View {
                 case .now: VibeNow(model: model, gitHub: gitHub, songs: songs, width: width - 2 * 52 - scrollBar)
                 case .github: GitHubPage(model: model, gitHub: gitHub)
                 case .songs: SongsPage(model: model, gitHub: gitHub, songs: songs)
+                case .lock: LockScreenPage(model: model, gitHub: gitHub, songs: songs)
                 case .themes: ThemesPage(model: model, rest: rest)
                 }
             }

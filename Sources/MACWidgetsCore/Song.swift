@@ -119,7 +119,7 @@ public enum Cover {
 }
 
 extension Store {
-    private var songURL: URL { directory.appending(path: "song.json") }
+    public var songURL: URL { directory.appending(path: "song.json") }
     var coversURL: URL { directory.appending(path: "Covers", directoryHint: .isDirectory) }
     func coverURL(_ id: UUID) -> URL { coversURL.appending(path: id.uuidString + ".jpg") }
 
