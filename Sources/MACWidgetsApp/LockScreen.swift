@@ -54,28 +54,22 @@ struct LockScreenGrid {
     }
 }
 
-/// A layer of the lock screen. Apple has no documented way for other apps, so the functions are looked up, and
-/// without them there is simply nothing.
+/// The layer in which macOS shows its own notifications while the Mac is locked. Apple has no documented way for
+/// other apps, so the functions are looked up, and without them there is simply nothing on the lock screen.
 @MainActor
 struct LockScreenLayer {
-    enum Place: Int32 {
-        /// The lock screen itself. The level of a window decides whether it is behind the clock.
-        case behindTheClock = 300
-        /// Where macOS shows its notifications while the Mac is locked.
-        case aboveTheClock = 400
-    }
-
     private typealias Connection = @convention(c) () -> Int32
     private typealias Create = @convention(c) (Int32, Int32, Int32) -> Int32
     private typealias SetLevel = @convention(c) (Int32, Int32, Int32) -> Int32
     private typealias Show = @convention(c) (Int32, CFArray) -> Void
     private typealias Add = @convention(c) (Int32, Int32, CFArray, Int32) -> Void
 
+    private static let aboveTheLockScreen: Int32 = 400
     private let connection: Int32
     private let space: Int32
     private let add: Add
 
-    init?(_ place: Place) {
+    init?() {
         let library = dlopen("/System/Library/PrivateFrameworks/SkyLight.framework/SkyLight", RTLD_NOW)
         func find<Function>(_ name: String, _: Function.Type) -> Function? {
             dlsym(library, name).map { unsafeBitCast($0, to: Function.self) }
@@ -85,56 +79,13 @@ struct LockScreenLayer {
               let add = find("SLSSpaceAddWindowsAndRemoveFromSpaces", Add.self) else { return nil }
         connection = connect()
         space = create(connection, 1, 0)
-        guard space != 0, setLevel(connection, space, place.rawValue) == 0 else { return nil }
+        guard space != 0, setLevel(connection, space, Self.aboveTheLockScreen) == 0 else { return nil }
         show(connection, [space] as CFArray)
         self.add = add
     }
 
     func take(_ window: NSWindow) { add(connection, space, [window.windowNumber] as CFArray, 7) }
 
-    /// macOS draws the background in one window, and the clock and the password field in others above it. Nil without
-    /// a gap between them, because nothing may ever cover the password field.
-    nonisolated static func levelBehindTheClock(among levels: [Int]) -> Int? {
-        let levels = Set(levels.filter { $0 > 1000 }).sorted()
-        guard levels.count > 1, levels[1] > levels[0] + 1 else { return nil }
-        return levels[0] + 1
-    }
-
-    static func levelBehindTheClock() -> Int? {
-        let windows = CGWindowListCopyWindowInfo([.optionOnScreenOnly], kCGNullWindowID) as? [[String: Any]] ?? []
-        return levelBehindTheClock(among: windows.filter { $0[kCGWindowOwnerName as String] as? String == "loginwindow" }
-            .compactMap { $0[kCGWindowLayer as String] as? Int })
-    }
-}
-
-struct LockScreenPicture: View {
-    private let picture: LockScreenSettings.Picture
-    private let day: Day
-    private let hasFlakes: Bool
-
-    init(_ picture: LockScreenSettings.Picture, day: Day, hasFlakes: Bool) {
-        self.picture = picture
-        self.day = day
-        self.hasFlakes = hasFlakes
-    }
-
-    var body: some View {
-        if let scene = picture.scene {
-            ThemeArt(.snow, scene: scene, day: day, showsFlakes: hasFlakes)
-        } else if picture == .black {
-            Color.black
-        }
-    }
-}
-
-extension LockScreenSettings.Picture {
-    var name: String {
-        switch self {
-        case .own: "Your wallpaper"
-        case .black: "Black"
-        default: scene?.name ?? ""
-        }
-    }
 }
 
 /// Shows the chosen widgets while the Mac is locked. Each has a window of its own, so that nothing else is covered.
@@ -143,13 +94,8 @@ final class LockScreen {
     struct Plan: Equatable {
         var items: [LockScreenSettings.Item]
         var hasMusicButtons: Bool
-        var picture = LockScreenSettings.Picture.own
         /// How much falls, or nil.
         var snow: Double?
-        /// Instead of falling snow while that has to rest.
-        var hasStillFlakes = false
-        /// Part of the plan, so that everything is built again when the display wakes up.
-        var isAsleep = false
 
         /// Anybody can stand in front of a locked Mac, so nothing else reacts.
         func takesClicks(_ kind: StudioKind) -> Bool { kind == .song && hasMusicButtons }
@@ -158,11 +104,10 @@ final class LockScreen {
     /// Nil when there is nothing to show.
     static func plan(_ settings: LockScreenSettings, _ vibe: VibeSettings, _ rules: MotionRules) -> Plan? {
         guard rules.isLocked, settings.isOn,
-              !settings.items.isEmpty || settings.hasSnow || settings.picture != .own else { return nil }
+              !settings.items.isEmpty || settings.hasSnow else { return nil }
         let rests = rules.forLockScreen.allowing(battery: vibe.movesOnBattery).isPaused
-        return Plan(items: settings.items, hasMusicButtons: settings.hasMusicButtons, picture: settings.picture,
-                    snow: settings.hasSnow && !rests ? vibe.intensity : nil, hasStillFlakes: settings.hasSnow && rests,
-                    isAsleep: rules.isAsleep)
+        return Plan(items: settings.items, hasMusicButtons: settings.hasMusicButtons,
+                    snow: settings.hasSnow && !rests ? vibe.intensity : nil)
     }
 
     /// AppKit counts from the bottom of the main display.
@@ -184,12 +129,10 @@ final class LockScreen {
     private let model: AppModel
     private let gitHub: GitHubAccount
     private let songs: SongWatcher
-    private lazy var front = LockScreenLayer(.aboveTheClock)
-    private lazy var back = LockScreenLayer(.behindTheClock)
+    private lazy var layer = LockScreenLayer()
     private var plan: Plan?
     private var windows: [NSWindow] = []
     private var wandering: Task<Void, Never>?
-    private var waiting: Task<Void, Never>?
 
     init(model: AppModel, gitHub: GitHubAccount, songs: SongWatcher) {
         self.model = model
@@ -209,37 +152,19 @@ final class LockScreen {
 
     private func rebuild() {
         wandering?.cancel()
-        waiting?.cancel()
         windows.forEach { $0.close() }
         windows = []
-        guard let plan else { return }
-        if let front {
-            for screen in NSScreen.screens { for item in plan.items { show(makeCard(item, plan, on: screen.frame), in: front) } }
-            wandering = Task { await wander() }
+        guard let plan, let layer else { return }
+        for screen in NSScreen.screens {
+            // In front of the clock. macOS draws the wallpaper and the clock in one window, so there is no place between them.
+            if let snow = plan.snow { windows.append(makeSnow(snow, on: screen.frame)) }
+            windows += plan.items.map { makeCard($0, plan, on: screen.frame) }
         }
-        if plan.picture != .own || plan.snow != nil { waiting = Task { await showBackground(plan) } }
-    }
-
-    private func show(_ window: NSWindow, in layer: LockScreenLayer) {
-        windows.append(window)
-        window.orderFrontRegardless()
-        layer.take(window)
-    }
-
-    /// macOS needs a moment to build its lock screen, and only then it is clear where the clock is.
-    private func showBackground(_ plan: Plan) async {
-        guard let back else { return }
-        for _ in 0..<50 where !Task.isCancelled {
-            if let level = LockScreenLayer.levelBehindTheClock() {
-                for screen in NSScreen.screens {
-                    let window = makeBackground(plan, on: screen.frame)
-                    window.level = NSWindow.Level(level)
-                    show(window, in: back)
-                }
-                return
-            }
-            try? await Task.sleep(for: .milliseconds(60))
+        for window in windows {
+            window.orderFrontRegardless()
+            layer.take(window)
         }
+        wandering = Task { await wander() }
     }
 
     /// A few points every minute, for displays that remember a picture which never moves.
@@ -269,22 +194,12 @@ final class LockScreen {
         return panel
     }
 
-    private func makeBackground(_ plan: Plan, on screen: CGRect) -> NSWindow {
+    private func makeSnow(_ intensity: Double, on screen: CGRect) -> NSWindow {
         let window = prepare(NSWindow(contentRect: screen, styleMask: .borderless, backing: .buffered, defer: false))
         window.ignoresMouseEvents = true
-        let frame = CGRect(origin: .zero, size: screen.size), content = NSView(frame: frame)
-        if plan.picture != .own {
-            let picture = NSHostingView(rootView: LockScreenPicture(plan.picture, day: model.today, hasFlakes: plan.hasStillFlakes))
-            picture.safeAreaRegions = []
-            picture.frame = frame
-            content.addSubview(picture)
-        }
-        if let intensity = plan.snow {
-            let snow = SceneLayerView(frame: frame)
-            snow.show(.snow, intensity: intensity, isPaused: false)
-            content.addSubview(snow)
-        }
-        window.contentView = content
+        let snow = SceneLayerView(frame: CGRect(origin: .zero, size: screen.size))
+        snow.show(.snow, intensity: intensity, isPaused: false)
+        window.contentView = snow
         return window
     }
 

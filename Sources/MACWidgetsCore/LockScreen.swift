@@ -55,17 +55,7 @@ public struct LockScreenSettings: Codable, Equatable, Sendable {
     /// Here macOS draws its clock, and the picture and the name of the person.
     public static let taken = [Area(columns: 4..<8, rows: 0..<2), Area(columns: 5..<7, rows: 6..<8)]
 
-    public enum Picture: String, Codable, CaseIterable, Identifiable, Sendable {
-        /// The wallpaper of the person.
-        case own
-        case dusk, night, dawn, aurora, forest, black
-
-        public var id: String { rawValue }
-        public var scene: SnowScene? { SnowScene(rawValue: rawValue) }
-    }
-
     public var isOn = true
-    public private(set) var picture = Picture.own
     public private(set) var items: [Item] = []
     public var hasSnow = false
     /// Everything else can only be read while the Mac is locked.
@@ -81,7 +71,6 @@ public struct LockScreenSettings: Codable, Equatable, Sendable {
         let values = try decoder.container(keyedBy: CodingKeys.self)
         let standard = LockScreenSettings()
         isOn = values.value(.isOn, or: standard.isOn)
-        picture = values.value(.picture, or: standard.picture)
         hasSnow = values.value(.hasSnow, or: standard.hasSnow)
         hasMusicButtons = values.value(.hasMusicButtons, or: standard.hasMusicButtons)
         // Placed one by one, so that not even a broken file can put two widgets in the same place.
@@ -124,11 +113,6 @@ public struct LockScreenSettings: Codable, Equatable, Sendable {
     }
 
     // MARK: Changes
-
-    public mutating func choose(_ picture: Picture) {
-        if self.picture.scene == nil, picture.scene != nil { hasSnow = true }
-        self.picture = picture
-    }
 
     /// False when there is no room for it.
     public mutating func add(_ kind: StudioKind) -> Bool {

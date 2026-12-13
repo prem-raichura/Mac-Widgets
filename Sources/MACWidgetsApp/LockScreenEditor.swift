@@ -9,6 +9,8 @@ struct LockScreenEditor: View {
     let gitHub: GitHubAccount
     let songs: SongWatcher
     let isResting: Bool
+    /// A picture to try, or nil for the wallpaper of the Mac.
+    let scene: SnowScene?
     let display: CGSize
     @Binding var selection: StudioKind?
     let change: ((inout LockScreenSettings) -> Void) -> Void
@@ -30,13 +32,13 @@ struct LockScreenEditor: View {
             let grid = LockScreenGrid(size: proxy.size), zoom = proxy.size.width / display.width
             ZStack(alignment: .topLeading) {
                 Group {
-                    if settings.picture == .own {
-                        Wallpaper()
-                    } else {
+                    if let scene {
                         // Drawn in the size of the display, so that the hills and trees are the same.
-                        LockScreenPicture(settings.picture, day: model.today, hasFlakes: settings.hasSnow && isResting)
+                        ThemeArt(.snow, scene: scene, day: model.today, showsFlakes: false)
                             .frame(width: display.width, height: display.height).scaleEffect(zoom, anchor: .topLeading)
                             .frame(width: proxy.size.width, height: proxy.size.height, alignment: .topLeading)
+                    } else {
+                        Wallpaper()
                     }
                 }
                 .allowsHitTesting(false).accessibilityHidden(true)
@@ -156,8 +158,8 @@ struct LockScreenEditor: View {
     }
 }
 
-/// The person's own wallpaper, which stays on the lock screen. Only Apple's are shown here, because macOS would ask
-/// for permission before the app may open a picture in somebody's folders.
+/// The wallpaper of the Mac, which is also on its lock screen. Only Apple's and the app's are shown here, because
+/// macOS would ask for permission before the app may open a picture in somebody's folders.
 struct Wallpaper: View {
     @State private var picture: CGImage?
 
@@ -176,7 +178,7 @@ struct Wallpaper: View {
 
     private static func load() async -> CGImage? {
         guard let screen = NSScreen.main, let url = NSWorkspace.shared.desktopImageURL(for: screen),
-              ["/System/", "/Library/"].contains(where: url.path.hasPrefix) else { return nil }
+              MacWallpaper().scene(of: url) != nil || ["/System/", "/Library/"].contains(where: url.path.hasPrefix) else { return nil }
         return await Task.detached {
             CGImageSourceCreateWithURL(url as CFURL, nil).flatMap { source in
                 CGImageSourceCreateThumbnailAtIndex(source, 0, [kCGImageSourceCreateThumbnailFromImageAlways: true,

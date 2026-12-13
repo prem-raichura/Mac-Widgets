@@ -12,8 +12,13 @@ struct LockScreenPage: View {
     /// Why snow stands still, or nil.
     let rest: String?
 
-    private static let isAvailable = LockScreenLayer(.aboveTheClock) != nil
+    private static let isAvailable = LockScreenLayer() != nil
     @State private var selection: StudioKind?
+    /// The picture to try in the preview.
+    @State private var scene: SnowScene?
+    /// The picture of ours that is the wallpaper of this Mac.
+    @State private var usedScene: SnowScene?
+    @State private var wallpaperProblem: String?
     /// Why the last change was not possible.
     @State private var note: String?
     @Environment(\.undoManager) private var undoManager
@@ -24,7 +29,7 @@ struct LockScreenPage: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 18) {
             VStack(alignment: .leading, spacing: 12) {
-                LockScreenEditor(model: model, gitHub: gitHub, songs: songs, isResting: rest != nil, display: NSScreen.main?.frame.size ?? CGSize(width: 1470, height: 956),
+                LockScreenEditor(model: model, gitHub: gitHub, songs: songs, isResting: rest != nil, scene: scene, display: NSScreen.main?.frame.size ?? CGSize(width: 1470, height: 956),
                                  selection: $selection, change: change)
                 controls
             }
@@ -41,6 +46,8 @@ struct LockScreenPage: View {
             pictures
         }
         .frame(maxWidth: 818)
+        .onAppear { usedScene = MacWallpaper().current }
+        .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in usedScene = MacWallpaper().current }
     }
 
     private func change(_ change: (inout LockScreenSettings) -> Void) {
@@ -171,34 +178,55 @@ struct LockScreenPage: View {
     private var pictures: some View {
         VStack(alignment: .leading, spacing: 13) {
             SectionHeading(title: "Picture")
-            FlowLayout(spacing: 12) { ForEach(LockScreenSettings.Picture.allCases) { tile($0) } }
+            Text("Your lock screen shows the wallpaper of your Mac. Click a picture to see it above.").font(.callout).foregroundStyle(.quiet)
+            FlowLayout(spacing: 12) {
+                tile("Your wallpaper", nil) { Wallpaper().id(usedScene) }
+                ForEach(SnowScene.allCases.filter { $0 != usedScene }) { scene in
+                    tile(scene.name, scene) {
+                        ThemeArt(.snow, scene: scene, day: model.today).frame(width: 1000, height: 625).scaleEffect(0.1)
+                    }
+                }
+            }
+            if let scene {
+                HStack(spacing: 12) {
+                    Button("Use as wallpaper") { use(scene) }.buttonStyle(.borderedProminent)
+                    Text("Also changes your desktop. To go back, choose your old wallpaper in System Settings > Wallpaper.")
+                        .font(.callout).foregroundStyle(.quiet).fixedSize(horizontal: false, vertical: true)
+                }
+            }
+            if let wallpaperProblem { Label(wallpaperProblem, systemImage: "exclamationmark.circle").font(.callout) }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .vibePanel(vibe)
     }
 
-    private func tile(_ picture: LockScreenSettings.Picture) -> some View {
-        let isChosen = settings.picture == picture
-        return Button { change { $0.choose(picture) } } label: {
+    private func use(_ picture: SnowScene) {
+        wallpaperProblem = nil
+        do {
+            try MacWallpaper().use(picture, today: model.today)
+            usedScene = picture
+            scene = nil
+            change { $0.hasSnow = true }
+        } catch {
+            wallpaperProblem = "The wallpaper was not changed. \(error.localizedDescription)"
+        }
+    }
+
+    private func tile(_ name: String, _ picture: SnowScene?, @ViewBuilder art: () -> some View) -> some View {
+        let isChosen = scene == picture
+        return Button { scene = picture } label: {
             VStack(spacing: 5) {
-                Group {
-                    if picture == .own {
-                        Wallpaper()
-                    } else {
-                        LockScreenPicture(picture, day: model.today, hasFlakes: true).frame(width: 1000, height: 625).scaleEffect(0.1)
+                art().frame(width: 100, height: 62.5).clipShape(.rect(cornerRadius: 10))
+                    .overlay {
+                        RoundedRectangle(cornerRadius: 10)
+                            .strokeBorder(isChosen ? AnyShapeStyle(.planner) : AnyShapeStyle(.primary.opacity(0.16)), lineWidth: isChosen ? 2.5 : 1)
                     }
-                }
-                .frame(width: 100, height: 62.5).clipShape(.rect(cornerRadius: 10))
-                .overlay {
-                    RoundedRectangle(cornerRadius: 10)
-                        .strokeBorder(isChosen ? AnyShapeStyle(.planner) : AnyShapeStyle(.primary.opacity(0.16)), lineWidth: isChosen ? 2.5 : 1)
-                }
-                Text(picture.name).font(.system(size: 12, weight: isChosen ? .semibold : .regular)).lineLimit(1)
+                Text(name).font(.system(size: 12, weight: isChosen ? .semibold : .regular)).lineLimit(1)
             }
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .accessibilityLabel(picture.name)
+        .accessibilityLabel(name)
         .accessibilityAddTraits(isChosen ? .isSelected : [])
     }
 
