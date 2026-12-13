@@ -172,7 +172,6 @@ private struct VibeNow: View {
             LiveCard(kind: .song, family: .systemMedium, model: model, gitHub: gitHub, songs: songs, scale: scale) { model.show(.vibe(.songs)) }
             LiveCard(kind: .weather, family: .systemMedium, model: model, gitHub: gitHub, scale: scale) { model.show(.vibe(.weather)) }
             LiveCard(kind: .focus, family: .systemMedium, model: model, gitHub: gitHub, scale: scale) { model.show(.vibe(.focus)) }
-            LiveCard(kind: .pet, family: .systemMedium, model: model, gitHub: gitHub, scale: scale) { model.show(.vibe(.pet)) }
             LiveCard(kind: .moods, family: .systemMedium, model: model, gitHub: gitHub, scale: scale) { model.show(.vibe(.moods)) }
             Button { model.show(.vibe(.themes)) } label: {
                 themeCard.scaleEffect(scale, anchor: .topLeading)

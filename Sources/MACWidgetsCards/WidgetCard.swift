@@ -179,7 +179,6 @@ public struct WidgetCard: View {
         case .moon: MoonCard(entry: entry)
         case .focus: FocusCard(entry: entry, family: family, hasButtons: !isOnPicture || isInteractive)
         case .song: SongCard(entry: entry, family: family, isInApp: preview, hasButtons: !isOnPicture || isInteractive)
-        case .pet: PetCard(entry: entry, family: family)
         case .moods: MoodsCard(entry: entry, family: family, hasButtons: !isOnPicture || isInteractive)
         }
     }

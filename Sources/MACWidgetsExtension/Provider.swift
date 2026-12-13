@@ -41,9 +41,7 @@ struct GoalProvider: TimelineProvider {
         let weather = weather
         // The kept forecast for the next hours, and the moment from which it counts as old.
         if let weather { dates += weather.refreshDates(from: .now) }
-        // The pet falls asleep and wakes up.
-        if kind == .pet { dates += PetDay.changeDates(from: .now) }
-        if kind == .focus || kind == .pet, let data, let end = data.focusTimer.endsAt {
+        if kind == .focus, let data, let end = data.focusTimer.endsAt {
             // At the end of the focus the rest begins, also when the app is closed.
             dates += [end, end.addingTimeInterval(Double(data.focusSettings.restMinutes) * 60)]
         }

@@ -6,14 +6,14 @@ public enum StudioKind: String, Codable, CaseIterable, Identifiable, Sendable {
     case commits = "github-commits", contributions = "github-contributions"
     case song = "now-playing"
     case weather, moon, focus = "focus-timer"
-    case pet = "vibe-pet", moods = "year-in-pixels"
+    case moods = "year-in-pixels"
     case goal1 = "countdown.1", goal2 = "countdown.2", goal3 = "countdown.3"
     case habitMap = "habit-heatmap", streak = "habit", calendar = "habit-calendar"
     case number, milestone = "days-since", today, list = "goal-list", deadlines = "weekly-deadlines", year
     public var id: String { rawValue }
     public var isGitHub: Bool { self == .commits || self == .contributions }
     /// Widgets that read the GitHub counts, and draw again after each sync.
-    public var usesGitHub: Bool { isGitHub || self == .pet }
+    public var usesGitHub: Bool { isGitHub }
     public static let countdowns: [Self] = [.goal1, .goal2, .goal3]
     public var name: String {
         switch self {
@@ -26,7 +26,6 @@ public enum StudioKind: String, Codable, CaseIterable, Identifiable, Sendable {
         case .weather: "Weather"
         case .moon: "Moon"
         case .focus: "Focus"
-        case .pet: "Vibe Pet"
         case .moods: "Year in Pixels"
         case .goal1: "Goal 1"
         case .goal2: "Goal 2"

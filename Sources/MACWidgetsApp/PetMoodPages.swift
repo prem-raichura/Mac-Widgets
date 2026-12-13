@@ -13,10 +13,7 @@ struct PetPage: View {
     var body: some View {
         HStack(alignment: .top, spacing: 36) {
             VStack(alignment: .leading, spacing: 18) {
-                LiveCard(kind: .pet, family: .systemMedium, model: model, gitHub: gitHub)
-                LiveCard(kind: .pet, family: .systemSmall, model: model, gitHub: gitHub)
-                Button("Style these widgets", systemImage: "slider.horizontal.3") { model.openStudio(.pet) }
-                    .buttonStyle(AddLinkStyle())
+                Text("Nimbus appears here soon.").foregroundStyle(.secondary)
             }
             .frame(width: 344)
             panel.frame(maxWidth: 380, alignment: .leading).vibePanel(model.data.studio.vibe)
@@ -28,8 +25,6 @@ struct PetPage: View {
         let day = model.data.petDay(at: .now, github: gitHub.activity)
         return VStack(alignment: .leading, spacing: 14) {
             HStack(spacing: 16) {
-                PetCreature(color: pet.color, mood: day.mood, wearsScarf: model.data.studio.vibe.theme == .snow, moves: true)
-                    .frame(width: 96, height: 96)
                 VStack(alignment: .leading, spacing: 4) {
                     Text(pet.name).font(.title2.weight(.semibold))
                     Text(day.line).foregroundStyle(.secondary)
@@ -43,20 +38,6 @@ struct PetPage: View {
                     .frame(maxWidth: 200)
             }
             .onChange(of: editingName) { _, editing in if !editing { saveName() } }
-            LabeledContent("Colour") {
-                HStack(spacing: 8) {
-                    ForEach(PetColor.allCases) { color in
-                        Button { model.update { $0.pet.color = color } } label: {
-                            Circle().fill(color.color).frame(width: 24, height: 24)
-                                .overlay(Circle().strokeBorder(Color.primary.opacity(pet.color == color ? 0.9 : 0.15), lineWidth: pet.color == color ? 2 : 1))
-                        }
-                        .buttonStyle(.plain)
-                        .help(color.name)
-                        .accessibilityLabel(color.name)
-                        .accessibilityAddTraits(pet.color == color ? .isSelected : [])
-                    }
-                }
-            }
             Divider()
             VStack(alignment: .leading, spacing: 6) {
                 Text("What \(pet.name) feels").font(.headline)

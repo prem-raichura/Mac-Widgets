@@ -107,10 +107,6 @@ struct FocusWidget: Widget {
     var body: some WidgetConfiguration { configuration(.focus, "A focus timer with rests, started from the desktop.") }
 }
 
-struct PetWidget: Widget {
-    var body: some WidgetConfiguration { configuration(.pet, "A small pet that cheers when your habits, commits and focus go well.") }
-}
-
 struct MoodsWidget: Widget {
     var body: some WidgetConfiguration { configuration(.moods, "One coloured square per day for how it felt. Set today's mood with one click.") }
 }

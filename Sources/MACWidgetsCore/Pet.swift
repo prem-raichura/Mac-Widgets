@@ -1,22 +1,6 @@
 import CoreGraphics
 import Foundation
 
-public enum PetColor: String, Codable, CaseIterable, Identifiable, Sendable {
-    case cream, peach, mint, sky, lilac
-
-    public var id: String { rawValue }
-    public var name: String { rawValue.capitalized }
-    public var hex: UInt32 {
-        switch self {
-        case .cream: 0xF4EAD5
-        case .peach: 0xF6C7B0
-        case .mint: 0xBFE6D3
-        case .sky: 0xBFD8F2
-        case .lilac: 0xD9CCF0
-        }
-    }
-}
-
 /// How big Nimbus is on the screen, in points.
 public enum PetSize: String, Codable, CaseIterable, Sendable {
     case small, medium, large
@@ -28,7 +12,6 @@ public struct PetSettings: Codable, Equatable, Sendable {
     public static let longestName = 16
 
     private var storedName = PetSettings.standardName
-    public var color = PetColor.cream
     /// Nimbus walks on the screen while the app runs.
     public var roams = true
     public var size = PetSize.medium
@@ -52,14 +35,13 @@ public struct PetSettings: Codable, Equatable, Sendable {
         roams && !locked && !fullScreen && (hiddenUntil.map { $0 <= date } ?? true)
     }
 
-    private enum CodingKeys: String, CodingKey { case name, color, roams, size, quietFocus, hiddenUntil }
+    private enum CodingKeys: String, CodingKey { case name, roams, size, quietFocus, hiddenUntil }
 
     public init(from decoder: any Decoder) throws {
         let values = try decoder.container(keyedBy: CodingKeys.self)
         let saved: String = values.value(.name, or: Self.standardName)
         // "Mochi" was the default of a test build only; that pet is Nimbus now.
         name = saved == "Mochi" && !values.contains(.roams) ? Self.standardName : saved
-        color = values.value(.color, or: PetColor.cream)
         roams = values.value(.roams, or: true)
         size = values.value(.size, or: PetSize.medium)
         quietFocus = values.value(.quietFocus, or: true)
@@ -69,7 +51,6 @@ public struct PetSettings: Codable, Equatable, Sendable {
     public func encode(to encoder: any Encoder) throws {
         var values = encoder.container(keyedBy: CodingKeys.self)
         try values.encode(name, forKey: .name)
-        try values.encode(color, forKey: .color)
         try values.encode(roams, forKey: .roams)
         try values.encode(size, forKey: .size)
         try values.encode(quietFocus, forKey: .quietFocus)
@@ -105,17 +86,6 @@ public struct PetDay: Equatable, Sendable {
         self.isFocusing = isFocusing
         self.feeling = feeling
         self.countsContributions = countsContributions
-    }
-
-    /// The pet falls asleep at 23:00 and wakes at 7:00. A widget draws again then, for the next week.
-    public static func changeDates(from now: Date, calendar: Calendar = .current) -> [Date] {
-        let today = Day(now, calendar: calendar)
-        return (0...7).flatMap { offset -> [Date] in
-            let start = today.adding(offset).startOfDay(calendar: calendar)
-            // Clock hours, so that a day with a clock change still wakes at 7:00.
-            return [7, 23].compactMap { calendar.date(bySettingHour: $0, minute: 0, second: 0, of: start) }
-        }
-        .filter { $0 > now }.prefix(14).map(\.self)
     }
 
     private var allHabitsDone: Bool { habitsTotal > 0 && habitsDone >= habitsTotal }
