@@ -54,3 +54,12 @@ public final class SaverRun {
         }
     }
 }
+
+/// What a view of the screen saver still needs when macOS starts it. The same view can be started again after a stop.
+public enum SaverStart: Hashable, Sendable {
+    case screen, timer, join
+
+    public static func needs(hasScreen: Bool, hasTimer: Bool, isJoined: Bool) -> [SaverStart] {
+        [hasScreen ? nil : .screen, hasTimer ? nil : .timer, isJoined ? nil : .join].compactMap(\.self)
+    }
+}

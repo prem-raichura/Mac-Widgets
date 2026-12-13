@@ -191,7 +191,7 @@ struct LockScreenPage: View {
                     }
                 }
             }
-            if settings.hasPicture, saver != .installed || isSaverChosen == false {
+            if settings.hasPicture, saver != .installed || isSaverChosen != true {
                 Label("For the picture, do the two steps under Screen saver below.", systemImage: "arrow.down.circle").font(.callout)
             }
         }

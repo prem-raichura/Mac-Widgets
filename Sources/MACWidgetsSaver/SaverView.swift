@@ -26,6 +26,7 @@ final class SaverView: ScreenSaverView {
 
     private var screen: NSView?
     private var timer: Timer?
+    private var isJoined = false
 
     override init?(frame: NSRect, isPreview: Bool) {
         super.init(frame: frame, isPreview: isPreview)
@@ -53,21 +54,36 @@ final class SaverView: ScreenSaverView {
     }
 
     private func begin() {
-        guard screen == nil else { return }
-        Self.model.refresh()
-        let view = NSHostingView(rootView: Screen(model: Self.model, motion: Self.motion))
-        view.safeAreaRegions = []
-        view.frame = bounds
-        view.autoresizingMask = [.width, .height]
-        addSubview(view)
-        screen = view
-        timer = .scheduledTimer(withTimeInterval: 1, repeats: true) { _ in MainActor.assumeIsolated { Self.model.refresh() } }
         // System Settings must go on after its preview. macOS 26 does not always say that it is one.
-        if !isPreview, bounds.width > 480 { Self.run.join(self) { [weak self] in self?.timer?.invalidate() } }
+        let isRun = !isPreview && bounds.width > 480
+        for step in SaverStart.needs(hasScreen: screen != nil, hasTimer: timer != nil, isJoined: isJoined || !isRun) {
+            switch step {
+            case .screen:
+                Self.model.refresh()
+                let view = NSHostingView(rootView: Screen(model: Self.model, motion: Self.motion))
+                view.safeAreaRegions = []
+                view.frame = bounds
+                view.autoresizingMask = [.width, .height]
+                addSubview(view)
+                screen = view
+            case .timer:
+                Self.model.refresh()
+                timer = .scheduledTimer(withTimeInterval: 1, repeats: true) { _ in MainActor.assumeIsolated { Self.model.refresh() } }
+            case .join:
+                isJoined = true
+                // The picture stays while macOS fades it out. The process ends a second later.
+                Self.run.join(self) { [weak self] in
+                    self?.timer?.invalidate()
+                    self?.timer = nil
+                    self?.isJoined = false
+                }
+            }
+        }
     }
 
     private func finish() {
         Self.run.leave(self)
+        isJoined = false
         timer?.invalidate()
         timer = nil
         screen?.removeFromSuperview()
