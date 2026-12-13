@@ -39,11 +39,8 @@ struct GoalProvider: TimelineProvider {
         // After its end, the song is over, also when nobody tells the widget.
         if let end = song?.span?.upperBound.addingTimeInterval(3), end > .now { dates = (dates + [end]).sorted() }
         let weather = weather
-        if let weather {
-            // The kept forecast for the next hours, and the moment from which it counts as old.
-            let hour = Calendar.current.dateInterval(of: .hour, for: .now)?.end ?? .now
-            dates += (0..<6).map { hour.addingTimeInterval(Double($0) * 3600) } + [weather.fetchedAt.addingTimeInterval(3 * 3600 + 60)]
-        }
+        // The kept forecast for the next hours, and the moment from which it counts as old.
+        if let weather { dates += weather.refreshDates(from: .now) }
         if kind == .focus, let data, let end = data.focusTimer.endsAt {
             // At the end of the focus the rest begins, also when the app is closed.
             dates += [end, end.addingTimeInterval(Double(data.focusSettings.restMinutes) * 60)]

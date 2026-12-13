@@ -75,7 +75,7 @@ final class WeatherService {
     func refresh(force: Bool = false) async {
         guard let place = model.data.weather.place else { return }
         let unit = model.data.weather.unit
-        if !force, let weather, weather.place == place.name, weather.unit == unit,
+        if !force, let weather, weather.isFor(place), weather.unit == unit,
            now().timeIntervalSince(weather.fetchedAt) < 50 * 60 { return }
         var address = URLComponents(string: "https://api.open-meteo.com/v1/forecast")!
         address.queryItems = [
@@ -89,7 +89,9 @@ final class WeatherService {
         do {
             let (data, response) = try await transport(request(address))
             guard response.statusCode == 200 else { throw WeatherProblem.service(Self.reason(data) ?? "HTTP \(response.statusCode)") }
-            let new = try Weather(forecast: data, place: place.name, unit: unit, fetchedAt: now())
+            // The city or the unit may have changed, or the city was removed, while the answer was on its way.
+            guard model.data.weather.place == place, model.data.weather.unit == unit else { return }
+            let new = try Weather(forecast: data, place: place, unit: unit, fetchedAt: now())
             try store.saveWeather(new)
             weather = new
             problem = nil

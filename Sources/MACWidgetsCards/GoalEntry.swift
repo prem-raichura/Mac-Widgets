@@ -85,7 +85,7 @@ public extension Weather {
     static var sample: Weather {
         let now = Date.now, hour = 3600.0, start = Calendar.current.startOfDay(for: now)
         let codes = [1, 2, 2, 3, 61, 2, 1, 0]
-        return Weather(place: "Pune", timezone: TimeZone.current.identifier, unit: .celsius, fetchedAt: now, temperature: 24, code: 2, isDay: true,
+        return Weather(place: "Pune", placeID: 0, timezone: TimeZone.current.identifier, unit: .celsius, fetchedAt: now, temperature: 24, code: 2, isDay: true,
                        hours: (1...8).map { Hour(time: now.addingTimeInterval(Double($0) * hour), temperature: 24 + Double($0 % 3), code: codes[$0 - 1], isDay: true) },
                        days: (0..<4).map { Forecast(date: start.addingTimeInterval(Double($0) * 86400), high: 29 - Double($0), low: 17 + Double($0 % 2),
                                                     code: [2, 61, 3, 1][$0], sunrise: nil, sunset: nil) })

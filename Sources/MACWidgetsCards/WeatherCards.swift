@@ -20,7 +20,8 @@ struct WeatherCard: View {
     var body: some View {
         if let data = entry.data {
             if let place = data.weather.place {
-                if let weather = entry.weather {
+                // Weather that was kept for another city does not count.
+                if let weather = entry.weather, weather.isFor(place) {
                     content(weather).widgetURL(DeepLink.vibe(.weather).url)
                 } else {
                     Notice(title: place.name, action: "The weather is on its way.", link: .vibe(.weather))

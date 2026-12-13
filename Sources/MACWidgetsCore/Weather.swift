@@ -124,6 +124,8 @@ public struct Weather: Codable, Equatable, Sendable {
     }
 
     public let place: String
+    /// The search's number of the city. Two cities can have the same name.
+    public let placeID: Int
     public let timezone: String
     public let unit: TemperatureUnit
     public let fetchedAt: Date
@@ -133,9 +135,10 @@ public struct Weather: Codable, Equatable, Sendable {
     public let hours: [Hour]
     public let days: [Forecast]
 
-    public init(place: String, timezone: String, unit: TemperatureUnit, fetchedAt: Date, temperature: Double, code: Int, isDay: Bool,
+    public init(place: String, placeID: Int = 0, timezone: String, unit: TemperatureUnit, fetchedAt: Date, temperature: Double, code: Int, isDay: Bool,
                 hours: [Hour], days: [Forecast]) {
         self.place = place
+        self.placeID = placeID
         self.timezone = timezone
         self.unit = unit
         self.fetchedAt = fetchedAt
@@ -162,13 +165,14 @@ public struct Weather: Codable, Equatable, Sendable {
     }
 
     /// Reads an answer asked for with `timeformat=unixtime`. Arrays of different lengths are cut to the shortest.
-    public init(forecast data: Data, place: String, unit: TemperatureUnit, fetchedAt: Date) throws {
+    public init(forecast data: Data, place: WeatherPlace, unit: TemperatureUnit, fetchedAt: Date) throws {
         let answer = try JSONDecoder().decode(Answer.self, from: data)
         if answer.error == true { throw WeatherProblem.service(answer.reason ?? "") }
         guard let current = answer.current, let temperature = current.temperature_2m, let code = current.weather_code else {
             throw WeatherProblem.unreadable
         }
-        self.place = place
+        self.place = place.name
+        placeID = place.id
         self.unit = unit
         self.fetchedAt = fetchedAt
         timezone = answer.timezone ?? TimeZone.current.identifier
@@ -205,6 +209,16 @@ public struct Weather: Codable, Equatable, Sendable {
     public func days(from date: Date) -> [Forecast] { days.filter { $0.date.addingTimeInterval(86400) > date } }
 
     public func isStale(at date: Date) -> Bool { date.timeIntervalSince(fetchedAt) > 3 * 3600 }
+
+    public func isFor(_ place: WeatherPlace) -> Bool { placeID == place.id }
+
+    /// When a widget should draw again without the app: at every full hour of the next day, and when this turns old.
+    public func refreshDates(from now: Date) -> [Date] {
+        let nextHour = (now.timeIntervalSince1970 / 3600).rounded(.down) * 3600 + 3600
+        let hourly = (0..<24).map { Date(timeIntervalSince1970: nextHour + Double($0) * 3600) }
+        let stale = fetchedAt.addingTimeInterval(3 * 3600 + 60)
+        return Array(Set(hourly + (stale > now && stale <= now.addingTimeInterval(24 * 3600) ? [stale] : []))).sorted()
+    }
 }
 
 public enum Geocoding {

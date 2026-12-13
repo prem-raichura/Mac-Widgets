@@ -9,6 +9,7 @@ struct WidgetStudio: View {
     let model: AppModel
     let gitHub: GitHubAccount
     let songs: SongWatcher
+    @Environment(WeatherService.self) private var weatherService: WeatherService?
     @Environment(\.dismiss) private var dismiss
     @Environment(\.accessibilityReduceMotion) private var reduce
     @State private var settings: StudioSettings
@@ -107,7 +108,8 @@ struct WidgetStudio: View {
         data.studio = settings
         let date = (tomorrow ? model.today.adding(1) : model.today).startOfDay()
         let entry = GoalEntry(date: date, data: data, photo: image, github: sample ? .sample : gitHub.activity,
-                              song: sample ? .sample : songs.song, cover: sample ? nil : model.cover(songs.song))
+                              song: sample ? .sample : songs.song, cover: sample ? nil : model.cover(songs.song),
+                              weather: sample ? .sample : weatherService?.weather ?? Store().loadWeather())
         let family = kind.sizes.contains(size) ? size : kind.sizes[0]
         return VStack(spacing: 8) {
             HStack {

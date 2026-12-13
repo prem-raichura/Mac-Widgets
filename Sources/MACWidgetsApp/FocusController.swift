@@ -60,16 +60,19 @@ final class FocusController {
     func settle() {
         var events: [FocusTimer.Event] = []
         let date = now()
-        model.update(quietly: true) { events = $0.settleFocus(at: date) }
-        events.forEach { notify($0, model.data.focusSettings) }
-        schedule()
+        // Only what was saved happened. Otherwise the same end would be told again and again.
+        let saved = model.update(quietly: true) { events = $0.settleFocus(at: date) }
+        if saved { events.forEach { notify($0, model.data.focusSettings) } }
+        schedule(isRetry: !saved)
     }
 
-    private func schedule() {
+    private func schedule(isRetry: Bool = false) {
         waiting?.cancel()
         guard let end = model.data.focusTimer.endsAt else { return }
+        // An end that could not be saved is tried again in a minute, not at once.
+        let wake = isRetry ? max(end, now().addingTimeInterval(60)) : end
         waiting = Task { [weak self] in
-            do { try await self?.sleep(end) } catch { return }
+            do { try await self?.sleep(wake) } catch { return }
             guard !Task.isCancelled else { return }
             self?.settle()
         }
