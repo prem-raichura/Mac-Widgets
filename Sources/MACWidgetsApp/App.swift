@@ -208,6 +208,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
             case .song(let action):
                 songs.perform(action)
                 giveFocusBack()
+            case .mood(let level):
+                model.setMood(level)
+                giveFocusBack()
             case .markHabitDone(let id):
                 model.markHabitDone(id)
                 giveFocusBack()

@@ -132,6 +132,12 @@ final class AppModel {
         update { $0.markHabitDone(id, on: today) }
     }
 
+    /// Today's mood, from a widget or the Moods page. Nil removes it.
+    func setMood(_ level: MoodLevel?, on day: Day? = nil) {
+        refreshToday()
+        update { $0.setMood(level, on: day ?? today, today: today) }
+    }
+
     func toggle(_ id: Habit.ID, on day: Day) {
         refreshToday()
         update { $0.toggleHabit(id, on: day, through: today) }

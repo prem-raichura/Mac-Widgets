@@ -8,6 +8,8 @@ public enum DeepLink: Equatable, Sendable {
     case markHabitDone(UUID)
     case song(SongAction)
     case focus(FocusAction)
+    /// Today's mood.
+    case mood(MoodLevel)
     /// Opens Widget Studio on one widget.
     case studio(StudioKind)
 
@@ -21,6 +23,7 @@ public enum DeepLink: Equatable, Sendable {
         case .markHabitDone(let id): URL(string: "\(Self.scheme)://habit/\(id.uuidString)/done")!
         case .song(let action): URL(string: "\(Self.scheme)://song/\(action.rawValue)")!
         case .focus(let action): URL(string: "\(Self.scheme)://focus/\(action.rawValue)")!
+        case .mood(let level): URL(string: "\(Self.scheme)://mood/\(level.rawValue)")!
         case .studio(let kind): URL(string: "\(Self.scheme)://studio/\(kind.rawValue)")!
         }
     }
@@ -43,6 +46,9 @@ public enum DeepLink: Equatable, Sendable {
         case "song" where path.count == 1:
             guard let action = SongAction(rawValue: path[0]) else { return nil }
             self = .song(action)
+        case "mood" where path.count == 1:
+            guard let level = Int(path[0]).flatMap(MoodLevel.init) else { return nil }
+            self = .mood(level)
         case "focus" where path.count == 1:
             guard let action = FocusAction(rawValue: path[0]) else { return nil }
             self = .focus(action)
