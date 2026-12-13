@@ -104,21 +104,16 @@ struct LiveCard: View {
             .overlay { RoundedRectangle(cornerRadius: 24).strokeBorder(.primary.opacity(0.09)) }
             .scaleEffect(scale, anchor: .topLeading)
             .frame(width: width * scale, height: height * scale, alignment: .topLeading)
-        if kind == .song {
-            // Its own buttons work here as on the desktop, so the card cannot be one large button.
-            card.contentShape(.rect(cornerRadius: 24 * scale))
-                .onTapGesture { action?() }
-                .environment(\.openURL, OpenURLAction { url in
-                    guard case .song(let command) = DeepLink(url: url) else { return .systemAction }
-                    songs?.perform(command)
-                    return .handled
-                })
-                .shadow(color: .black.opacity(action == nil ? 0 : 0.1), radius: 6, y: 3)
-                .accessibilityAction(named: "Open") { action?() }
-        } else if let action {
-            Button(action: action) { card.contentShape(.rect(cornerRadius: 24 * scale)) }.buttonStyle(CardButtonStyle())
+        // The song card has buttons of its own. They work here as on the desktop.
+        let live = card.environment(\.openURL, OpenURLAction { url in
+            guard let songs, case .song(let command) = DeepLink(url: url) else { return .systemAction }
+            songs.perform(command)
+            return .handled
+        })
+        if let action {
+            Button(action: action) { live.contentShape(.rect(cornerRadius: 24 * scale)) }.buttonStyle(CardButtonStyle())
         } else {
-            card
+            live
         }
     }
 }
