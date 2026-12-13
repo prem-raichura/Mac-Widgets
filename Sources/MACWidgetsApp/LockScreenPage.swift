@@ -101,7 +101,7 @@ struct LockScreenPage: View {
                         : "Drag a widget where you want it. Click one for its size.").foregroundStyle(.quiet)
                 }
                 Spacer(minLength: 0)
-                if !settings.isTidy { Button("Tidy up") { change { $0.tidyUp() } }.help("Line up all widgets in the middle") }
+                if settings.canTidyUp { Button("Tidy up") { change { $0.tidyUp() } }.help("Line up all widgets in the middle") }
             }
             .frame(minHeight: 28)
             if let note { Label(note, systemImage: "exclamationmark.circle").font(.callout) }

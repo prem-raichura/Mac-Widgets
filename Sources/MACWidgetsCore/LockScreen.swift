@@ -115,18 +115,20 @@ public struct LockScreenSettings: Codable, Equatable, Sendable {
     /// False when there is no room for it.
     public mutating func add(_ kind: StudioKind) -> Bool {
         guard !widgets.contains(kind) else { return false }
-        let nobodyMovedAnything = isTidy
+        let nobodyMovedAnything = arranged() == items
         for size in Self.usualSizes(of: kind) {
             if nobodyMovedAnything {
                 var next = self
                 next.items.append(Item(kind: kind, size: size, column: 0, row: 0))
-                guard let arranged = next.arranged() else { continue }
-                items = arranged
-            } else {
-                guard let spot = spotNearTheMiddle(for: size) else { continue }
-                items.append(Item(kind: kind, size: size, column: spot.column, row: spot.row))
+                if let arranged = next.arranged() {
+                    items = arranged
+                    return true
+                }
             }
-            return true
+            if let spot = spotNearTheMiddle(for: size) {
+                items.append(Item(kind: kind, size: size, column: spot.column, row: spot.row))
+                return true
+            }
         }
         return false
     }
@@ -169,11 +171,7 @@ public struct LockScreenSettings: Codable, Equatable, Sendable {
         return true
     }
 
-    public var isTidy: Bool {
-        var tidy = self
-        tidy.tidyUp()
-        return tidy == self
-    }
+    public var canTidyUp: Bool { arranged().map { $0 != items } ?? false }
 
     public mutating func tidyUp() { items = arranged() ?? items }
 

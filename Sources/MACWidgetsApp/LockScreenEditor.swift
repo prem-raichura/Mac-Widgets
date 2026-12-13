@@ -12,6 +12,8 @@ struct LockScreenEditor: View {
 
     /// What is being dragged, and how far.
     @State private var drag: (kind: StudioKind, distance: CGSize)?
+    /// Goes back to false by itself, also when macOS ends a drag without a drop.
+    @GestureState private var isDragging = false
     @FocusState private var focus: StudioKind?
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
@@ -33,6 +35,11 @@ struct LockScreenEditor: View {
             }
             .frame(width: proxy.size.width, height: proxy.size.height, alignment: .topLeading)
         }
+        .onChange(of: isDragging) { if !isDragging { drag = nil } }
+        // Removed with the keyboard in the middle of a drag.
+        .onChange(of: settings.widgets) { if let drag, !settings.widgets.contains(drag.kind) { self.drag = nil } }
+        // The keys belong to the widget that is marked. A button outside keeps the keyboard.
+        .onChange(of: selection) { if focus != nil { focus = selection } }
         .aspectRatio(display.width / display.height, contentMode: .fit)
         .clipShape(.rect(cornerRadius: 16))
         .overlay { RoundedRectangle(cornerRadius: 16).strokeBorder(.white.opacity(0.16)).allowsHitTesting(false) }
@@ -71,11 +78,12 @@ struct LockScreenEditor: View {
             .onChange(of: focus) { if focus == item.kind { selection = item.kind } }
             .onKeyPress(keys: [.leftArrow, .rightArrow, .upArrow, .downArrow, .escape, .deleteForward, Self.deleteKey]) { press($0.key, on: item) }
             .gesture(DragGesture(minimumDistance: 3, coordinateSpace: .global)
+                .updating($isDragging) { _, state, _ in state = true }
                 .onChanged {
                     select(item.kind)
                     drag = (item.kind, $0.translation)
                 }
-                .onEnded { _ in drop(item, on: grid) })
+                .onEnded { drop(item, after: $0.translation, on: grid) })
             .simultaneousGesture(TapGesture().onEnded { select(item.kind) })
             .accessibilityElement(children: .ignore)
             .accessibilityLabel(item.kind.name)
@@ -98,7 +106,7 @@ struct LockScreenEditor: View {
             RoundedRectangle(cornerRadius: 10).fill(.white.opacity(0.08)).frame(width: frame.width, height: frame.height)
                 .position(x: frame.midX, y: frame.midY)
         }
-        if let item = settings.items.first(where: { $0.kind == kind }), let wish = wish(for: item, on: grid),
+        if let item = settings.items.first(where: { $0.kind == kind }), let wish = drag.map({ wish(for: item, after: $0.distance, on: grid) }),
            let spot = settings.nearestSpot(for: item.size, column: wish.column, row: wish.row, except: kind) {
             let frame = grid.frame(item.size, column: spot.column, row: spot.row)
             RoundedRectangle(cornerRadius: 24 * grid.scale)
@@ -108,16 +116,15 @@ struct LockScreenEditor: View {
         }
     }
 
-    private func wish(for item: LockScreenSettings.Item, on grid: LockScreenGrid) -> (column: Double, row: Double)? {
-        guard let drag, drag.kind == item.kind else { return nil }
-        return (Double(item.column) + drag.distance.width / grid.cell.width, Double(item.row) + drag.distance.height / grid.cell.height)
+    private func wish(for item: LockScreenSettings.Item, after distance: CGSize, on grid: LockScreenGrid) -> (column: Double, row: Double) {
+        (Double(item.column) + distance.width / grid.cell.width, Double(item.row) + distance.height / grid.cell.height)
     }
 
-    private func drop(_ item: LockScreenSettings.Item, on grid: LockScreenGrid) {
-        let wish = wish(for: item, on: grid)
+    private func drop(_ item: LockScreenSettings.Item, after distance: CGSize, on grid: LockScreenGrid) {
+        let wish = wish(for: item, after: distance, on: grid)
         withAnimation(reduceMotion ? nil : .snappy(duration: 0.25)) {
             drag = nil
-            if let wish { change { $0.move(item.kind, toColumn: wish.column, row: wish.row) } }
+            change { $0.move(item.kind, toColumn: wish.column, row: wish.row) }
         }
     }
 
