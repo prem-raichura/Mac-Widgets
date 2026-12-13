@@ -4,6 +4,8 @@ All notable changes to MAC Widgets. Versions follow [Semantic Versioning](https:
 
 ## Unreleased
 
+## 2.7.0 (2026-12-13)
+
 ### Added
 
 - Lock Screen in Vibe: your widgets on the lock screen of your Mac. Choose from all 18, drag them where you want them and change their size. Nothing covers the clock or your picture.
