@@ -1,0 +1,131 @@
+import Foundation
+
+/// SplitMix64: the same seed gives the same choices, so tests can follow the brain.
+public struct SeededRandom: RandomNumberGenerator, Sendable {
+    private var state: UInt64
+    public init(seed: UInt64) { state = seed }
+    public mutating func next() -> UInt64 {
+        state &+= 0x9E37_79B9_7F4A_7C15
+        var z = state
+        z = (z ^ (z >> 30)) &* 0xBF58_476D_1CE4_E5B9
+        z = (z ^ (z >> 27)) &* 0x94D0_49BB_1331_11EB
+        return z ^ (z >> 31)
+    }
+}
+
+public enum PetAction: String, CaseIterable, Sendable {
+    // What Nimbus does on its own.
+    case walk, run, float, jump, sit, lookAround, wave, yawn, nap, followPointer, peek, spin, bask, puff
+    // Reactions and states.
+    case read, glance, clap, stretch, party, cheer, hop, dance, comfort, sleep, dizzy, petted, surprised, held, thrown
+    case shiver, fan, catchSnow, sneeze, butterfly, rainbow
+
+    /// It goes somewhere while doing it.
+    public var moves: Bool { [.walk, .run, .float, .jump, .followPointer, .peek, .thrown].contains(self) }
+    public var isRare: Bool { [.sneeze, .butterfly, .rainbow].contains(self) }
+}
+
+public struct PetPlan: Equatable, Sendable {
+    public var action: PetAction
+    public var seconds: Double
+    /// -1 to the left, 1 to the right.
+    public var direction: Int
+    public var speed: Double
+
+    public init(action: PetAction, seconds: Double, direction: Int, speed: Double) {
+        self.action = action; self.seconds = seconds; self.direction = direction; self.speed = speed
+    }
+}
+
+/// Nimbus's own mind: what it does next is chosen at random from what fits the moment, never twice in a row and never in a fixed order.
+public struct PetBrain: Sendable {
+    private var random: SeededRandom
+    private var recent: [PetAction] = []
+    private var sinceRare: Double = 0
+    private var waiting: PetPlan?
+
+    public init(seed: UInt64) { random = SeededRandom(seed: seed) }
+
+    public mutating func next(_ s: PetSignals, quietFocus: Bool, reduceMotion: Bool, busy: Bool) -> PetPlan {
+        if s.focus == .focus && quietFocus { return remember(plan(.read)) }
+        if let held = waiting { waiting = nil; return remember(held) }
+        if s.isNight { return remember(plan(.sleep)) }
+        var weights: [PetAction: Double] = [.walk: 5, .run: 1.5, .float: 2, .jump: 1.5, .sit: 3, .lookAround: 2.5, .wave: 1, .yawn: 1,
+                                            .nap: 1, .followPointer: 1.5, .peek: 1, .spin: 0.7, .puff: 0.8]
+        if s.weather == .clear && (8..<19).contains(s.hour) { weights[.bask] = 1 }
+        if s.hour >= 21 { weights[.yawn, default: 0] *= 3 }
+        if s.songPlaying { weights[.dance] = 9 }
+        if s.weather == .snow { weights[.catchSnow] = 2 }
+        if let t = s.temperature, t < 0 { weights[.shiver] = 1.5 }
+        if let t = s.temperature, t > 30 { weights[.fan] = 1.5 }
+        if (s.battery ?? 1) < 0.2 && !s.charging { weights[.nap, default: 0] *= 3; weights[.yawn, default: 0] *= 2 }
+        if busy { for action in [PetAction.run, .jump, .spin, .followPointer] { weights[action]? *= 0.25 } }
+        if reduceMotion { for action in [PetAction.jump, .spin, .run, .float, .puff] { weights[action] = nil } }
+        if sinceRare >= 20 * 60, Double.random(in: 0..<1, using: &random) < 0.02 {
+            let rare: [PetAction] = [.sneeze, .butterfly, .rainbow].filter { $0 != recent.last }
+            return remember(plan(rare.randomElement(using: &random) ?? .sneeze))
+        }
+        if let last = recent.last { weights[last] = nil }
+        for action in recent.dropLast() { weights[action]? *= 0.35 }
+        let total = weights.values.reduce(0, +)
+        var pick = Double.random(in: 0..<total, using: &random)
+        for (action, weight) in weights.sorted(by: { $0.key.rawValue < $1.key.rawValue }) {
+            pick -= weight
+            if pick < 0 { return remember(plan(action)) }
+        }
+        return remember(plan(.sit))
+    }
+
+    public mutating func react(to event: PetEvent, quietFocus: Bool, focusing: Bool) -> PetPlan? {
+        let action: PetAction? = switch event {
+        case .focusStarted: .read
+        case .focusEnding: .glance
+        case .roundDone: .clap
+        case .restStarted, .morning: .stretch
+        case .habitDone, .goodMood, .charging: .hop
+        case .allHabitsDone, .goalReached: .party
+        case .commitsPushed: .cheer
+        case .songStarted: .dance
+        case .sadMood: .comfort
+        case .wentAway: .nap
+        case .welcomeBack: .wave
+        case .bedtime: .sleep
+        case .evening, .lowBattery: .yawn
+        case .songStopped: nil
+        }
+        guard let action else { return nil }
+        // While a round runs quietly, only focus news gets through; the most important of the rest waits for its end.
+        if focusing && quietFocus && ![.read, .glance, .clap].contains(action) {
+            if waiting.map({ Self.rank($0.action) < Self.rank(action) }) ?? true { waiting = plan(action) }
+            return nil
+        }
+        return remember(plan(action))
+    }
+
+    private static func rank(_ action: PetAction) -> Int {
+        switch action { case .party: 4; case .cheer: 3; case .comfort: 3; case .hop: 2; default: 1 }
+    }
+
+    private mutating func plan(_ action: PetAction) -> PetPlan {
+        let range: ClosedRange<Double> = switch action {
+        case .walk: 3...9
+        case .sit: 4...14
+        case .nap: 10...30
+        case .float: 3...8
+        case .dance: 4...10
+        case .read: 20...45
+        case .sleep: 60...120
+        case .comfort: 5...8
+        case .party: 2.5...3.5
+        default: 1.5...4
+        }
+        return PetPlan(action: action, seconds: Double.random(in: range, using: &random), direction: Bool.random(using: &random) ? 1 : -1,
+                       speed: Double.random(in: 0.7...1.4, using: &random))
+    }
+
+    private mutating func remember(_ plan: PetPlan) -> PetPlan {
+        recent = Array((recent + [plan.action]).suffix(4))
+        sinceRare = plan.action.isRare ? 0 : sinceRare + plan.seconds
+        return plan
+    }
+}
