@@ -50,7 +50,7 @@ struct WeatherCard: View {
             HStack(alignment: .top) {
                 Text(weather.place).cardFont(13, emphasis: true).lineLimit(1)
                 Spacer(minLength: 4)
-                Image(systemName: condition.symbol(isDay: current.isDay)).symbolRenderingMode(.multicolor).font(.system(size: 20))
+                Image(systemName: condition.symbol(isDay: current.isDay)).symbolRenderingMode(.hierarchical).font(.system(size: 20))
                     .accessibilityHidden(true)
             }
             Spacer(minLength: 2)
@@ -58,8 +58,8 @@ struct WeatherCard: View {
             Text(condition.name).cardFont(13).lineLimit(1).minimumScaleFactor(0.8)
             if let today { Caption("H \(degrees(today.high))  L \(degrees(today.low))") }
             // The licence of the data asks for this wherever it is shown.
-            Text(weather.isStale(at: entry.date) ? "Updated \(weather.time(weather.fetchedAt, .dateTime.hour().minute())) · Open-Meteo" : "Open-Meteo")
-                .cardFont(9).foregroundStyle(.quiet).lineLimit(1).padding(.top, 3)
+            Text(weather.isStale(at: entry.date) ? "As of \(weather.time(weather.fetchedAt, .dateTime.hour().minute())) · Open-Meteo" : "Open-Meteo")
+                .cardFont(9).foregroundStyle(.quiet).lineLimit(1).minimumScaleFactor(0.75).padding(.top, 3)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .accessibilityElement(children: .combine)
@@ -87,7 +87,7 @@ struct WeatherCard: View {
     private func column(_ top: String, _ symbol: String, _ bottom: String) -> some View {
         VStack(spacing: 4) {
             Text(top).cardFont(11).foregroundStyle(.quiet)
-            Image(systemName: symbol).symbolRenderingMode(.multicolor).font(.system(size: 15)).frame(height: 17).accessibilityHidden(true)
+            Image(systemName: symbol).symbolRenderingMode(.hierarchical).font(.system(size: 15)).frame(height: 17).accessibilityHidden(true)
             Text(bottom).cardFont(12, emphasis: true).lineLimit(1).minimumScaleFactor(0.7)
         }
         .frame(maxWidth: .infinity)
@@ -114,8 +114,9 @@ struct MoonCard: View {
     }
 
     private func next(_ moon: Moon) -> String {
-        let isFull = moon.phase == .full, target = isFull ? moon.nextNew : moon.nextFull
-        let days = Day(entry.date).days(to: Day(target)), name = isFull ? "New moon" : "Full moon"
+        // From the full moon on, the next new moon is the one that comes first.
+        let towardsNew = !moon.isWaxing || moon.phase == .full, target = towardsNew ? moon.nextNew : moon.nextFull
+        let days = Day(entry.date).days(to: Day(target)), name = towardsNew ? "New moon" : "Full moon"
         return switch days {
         case ...0: "\(name) today"
         case 1: "\(name) tomorrow"
@@ -134,7 +135,7 @@ public struct MoonDisc: View {
         Canvas { context, size in
             let radius = min(size.width, size.height) / 2, center = CGPoint(x: size.width / 2, y: size.height / 2)
             context.fill(Path(ellipseIn: CGRect(x: center.x - radius, y: center.y - radius, width: radius * 2, height: radius * 2)),
-                         with: .color(.primary.opacity(0.14)))
+                         with: .color(.primary.opacity(0.16)))
             // The edge of the moon on the lit side, then back along the line between day and night.
             let side = moon.isWaxing ? 1.0 : -1.0, squeeze = 1 - 2 * moon.illumination
             var lit = Path()
@@ -149,7 +150,9 @@ public struct MoonDisc: View {
                 lit.addLine(to: CGPoint(x: center.x + side * radius * cos(angle) * squeeze, y: center.y + radius * sin(angle)))
             }
             lit.closeSubpath()
-            context.fill(lit, with: .color(Color(red: 0.96, green: 0.94, blue: 0.86)))
+            context.fill(lit, with: .color(Color(red: 0.97, green: 0.89, blue: 0.62)))
+            context.stroke(Path(ellipseIn: CGRect(x: center.x - radius + 0.5, y: center.y - radius + 0.5, width: radius * 2 - 1, height: radius * 2 - 1)),
+                           with: .color(.primary.opacity(0.12)), lineWidth: 1)
         }
         .accessibilityLabel("\(moon.phase.name), \(Int((moon.illumination * 100).rounded())) percent lit")
     }
