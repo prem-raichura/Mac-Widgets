@@ -12,7 +12,7 @@ struct LockScreenPage: View {
     /// Why snow stands still, or nil.
     let rest: String?
 
-    private static let isAvailable = LockScreenLayer() != nil
+    private static let isAvailable = LockScreenLayer(.aboveTheClock) != nil
     @State private var selection: StudioKind?
     /// Why the last change was not possible.
     @State private var note: String?
@@ -38,6 +38,7 @@ struct LockScreenPage: View {
                     options
                 }
             }
+            pictures
         }
         .frame(maxWidth: 818)
     }
@@ -165,6 +166,40 @@ struct LockScreenPage: View {
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .vibePanel(vibe)
+    }
+
+    private var pictures: some View {
+        VStack(alignment: .leading, spacing: 13) {
+            SectionHeading(title: "Picture")
+            FlowLayout(spacing: 12) { ForEach(LockScreenSettings.Picture.allCases) { tile($0) } }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .vibePanel(vibe)
+    }
+
+    private func tile(_ picture: LockScreenSettings.Picture) -> some View {
+        let isChosen = settings.picture == picture
+        return Button { change { $0.choose(picture) } } label: {
+            VStack(spacing: 5) {
+                Group {
+                    if picture == .own {
+                        Wallpaper()
+                    } else {
+                        LockScreenPicture(picture, day: model.today, hasFlakes: true).frame(width: 1000, height: 625).scaleEffect(0.1)
+                    }
+                }
+                .frame(width: 100, height: 62.5).clipShape(.rect(cornerRadius: 10))
+                .overlay {
+                    RoundedRectangle(cornerRadius: 10)
+                        .strokeBorder(isChosen ? AnyShapeStyle(.planner) : AnyShapeStyle(.primary.opacity(0.16)), lineWidth: isChosen ? 2.5 : 1)
+                }
+                Text(picture.name).font(.system(size: 12, weight: isChosen ? .semibold : .regular)).lineLimit(1)
+            }
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(picture.name)
+        .accessibilityAddTraits(isChosen ? .isSelected : [])
     }
 
     private func chip(_ kind: StudioKind) -> some View {

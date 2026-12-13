@@ -29,7 +29,17 @@ struct LockScreenEditor: View {
         GeometryReader { proxy in
             let grid = LockScreenGrid(size: proxy.size), zoom = proxy.size.width / display.width
             ZStack(alignment: .topLeading) {
-                Wallpaper().allowsHitTesting(false).accessibilityHidden(true)
+                Group {
+                    if settings.picture == .own {
+                        Wallpaper()
+                    } else {
+                        // Drawn in the size of the display, so that the hills and trees are the same.
+                        LockScreenPicture(settings.picture, day: model.today, hasFlakes: settings.hasSnow && isResting)
+                            .frame(width: display.width, height: display.height).scaleEffect(zoom, anchor: .topLeading)
+                            .frame(width: proxy.size.width, height: proxy.size.height, alignment: .topLeading)
+                    }
+                }
+                .allowsHitTesting(false).accessibilityHidden(true)
                 if settings.hasSnow {
                     SceneView(theme: .snow, intensity: model.data.studio.vibe.intensity, isPaused: isResting)
                 }
@@ -148,7 +158,7 @@ struct LockScreenEditor: View {
 
 /// The person's own wallpaper, which stays on the lock screen. Only Apple's are shown here, because macOS would ask
 /// for permission before the app may open a picture in somebody's folders.
-private struct Wallpaper: View {
+struct Wallpaper: View {
     @State private var picture: CGImage?
 
     var body: some View {
