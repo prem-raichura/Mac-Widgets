@@ -9,6 +9,9 @@ public struct AppData: Codable, Equatable, Sendable {
     /// Off until somebody wants it, because titles say a lot about a person.
     public var showsSongs = false
     public var lockScreen = LockScreenSettings()
+    public var weather = WeatherSettings()
+    public var focusSettings = FocusSettings()
+    public var focusTimer = FocusTimer()
     public var checksForUpdates = true
     /// Off means that only the app itself tells about a new version.
     public var notifiesAboutUpdates = true
@@ -34,6 +37,9 @@ public struct AppData: Codable, Equatable, Sendable {
         runsInBackground = (try? values.decode(Bool.self, forKey: .runsInBackground)) ?? false
         showsSongs = (try? values.decode(Bool.self, forKey: .showsSongs)) ?? false
         lockScreen = (try? values.decode(LockScreenSettings.self, forKey: .lockScreen)) ?? LockScreenSettings()
+        weather = (try? values.decode(WeatherSettings.self, forKey: .weather)) ?? WeatherSettings()
+        focusSettings = (try? values.decode(FocusSettings.self, forKey: .focusSettings)) ?? FocusSettings()
+        focusTimer = (try? values.decode(FocusTimer.self, forKey: .focusTimer)) ?? FocusTimer()
         checksForUpdates = (try? values.decode(Bool.self, forKey: .checksForUpdates)) ?? true
         notifiesAboutUpdates = (try? values.decode(Bool.self, forKey: .notifiesAboutUpdates)) ?? true
         announcedVersion = try? values.decode(String.self, forKey: .announcedVersion)

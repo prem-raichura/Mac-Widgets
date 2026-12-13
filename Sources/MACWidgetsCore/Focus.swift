@@ -1,0 +1,118 @@
+import Foundation
+
+public struct FocusSettings: Codable, Equatable, Sendable {
+    public static let focusRange = 5...120
+    public static let restRange = 1...60
+
+    public var focusMinutes = 25 { didSet { focusMinutes = Self.clamp(focusMinutes, Self.focusRange) } }
+    public var restMinutes = 5 { didSet { restMinutes = Self.clamp(restMinutes, Self.restRange) } }
+    /// A number goal that grows by 1 with each finished round.
+    public var goal: UUID?
+    public var notifies = true
+
+    public init() {}
+
+    public init(from decoder: any Decoder) throws {
+        let values = try decoder.container(keyedBy: CodingKeys.self)
+        let standard = FocusSettings()
+        focusMinutes = Self.clamp(values.value(.focusMinutes, or: standard.focusMinutes), Self.focusRange)
+        restMinutes = Self.clamp(values.value(.restMinutes, or: standard.restMinutes), Self.restRange)
+        goal = values.value(.goal, or: nil as UUID?)
+        notifies = values.value(.notifies, or: standard.notifies)
+    }
+
+    private static func clamp(_ value: Int, _ range: ClosedRange<Int>) -> Int { min(max(value, range.lowerBound), range.upperBound) }
+}
+
+/// Focus, then a rest, then nothing until the next start. Only dates are kept, so it goes on while the app is closed.
+public struct FocusTimer: Codable, Equatable, Sendable {
+    public enum Phase: String, Codable, Sendable { case idle, focus, rest }
+    public enum Event: Equatable, Sendable { case focusDone, restDone }
+
+    public private(set) var phase = Phase.idle
+    /// While it runs.
+    public private(set) var endsAt: Date?
+    /// While it is paused.
+    public private(set) var remaining: TimeInterval?
+    private var rounds = 0
+    private var roundsDay: Day?
+
+    public init() {}
+
+    public var isPaused: Bool { remaining != nil }
+
+    public func rounds(on day: Day) -> Int { roundsDay == day ? rounds : 0 }
+
+    public mutating func start(at date: Date, settings: FocusSettings) {
+        phase = .focus
+        endsAt = date.addingTimeInterval(Double(settings.focusMinutes) * 60)
+        remaining = nil
+    }
+
+    public mutating func pause(at date: Date) {
+        guard let end = endsAt else { return }
+        remaining = max(0, end.timeIntervalSince(date))
+        endsAt = nil
+    }
+
+    public mutating func resume(at date: Date) {
+        guard let left = remaining else { return }
+        endsAt = date.addingTimeInterval(left)
+        remaining = nil
+    }
+
+    /// From focus to the rest, without counting the round. From the rest to the end.
+    public mutating func skip(at date: Date, settings: FocusSettings) {
+        guard phase == .focus else { return stop() }
+        phase = .rest
+        endsAt = date.addingTimeInterval(Double(settings.restMinutes) * 60)
+        remaining = nil
+    }
+
+    public mutating func stop() {
+        phase = .idle
+        endsAt = nil
+        remaining = nil
+    }
+
+    /// Moves past every end that has come, in order.
+    public mutating func settle(at date: Date, settings: FocusSettings) -> [Event] {
+        var events: [Event] = []
+        while let end = endsAt, end <= date {
+            switch phase {
+            case .focus:
+                // Counted and moved on in one step, so a round is never counted twice.
+                let day = Day(end)
+                rounds = roundsDay == day ? rounds + 1 : 1
+                roundsDay = day
+                events.append(.focusDone)
+                phase = .rest
+                endsAt = end.addingTimeInterval(Double(settings.restMinutes) * 60)
+            case .rest:
+                events.append(.restDone)
+                stop()
+            case .idle:
+                endsAt = nil
+            }
+        }
+        return events
+    }
+
+    /// What a widget shows at its own time, before the app has looked.
+    public func settled(at date: Date, settings: FocusSettings) -> FocusTimer {
+        var copy = self
+        _ = copy.settle(at: date, settings: settings)
+        return copy
+    }
+}
+
+extension AppData {
+    /// Counts every finished round once, for the chosen number goal too.
+    public mutating func settleFocus(at date: Date) -> [FocusTimer.Event] {
+        let events = focusTimer.settle(at: date, settings: focusSettings)
+        if events.contains(.focusDone), let id = focusSettings.goal, let index = numberGoals.firstIndex(where: { $0.id == id }) {
+            numberGoals[index].current += 1
+        }
+        return events
+    }
+}
