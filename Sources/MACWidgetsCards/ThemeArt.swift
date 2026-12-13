@@ -95,8 +95,7 @@ private struct SnowArt: View {
                 context.fill(Path(ellipseIn: CGRect(x: spot.x, y: spot.y, width: side, height: side)), with: .color(.white.opacity(opacity)))
             }
             guard isLarge else { return }
-            // On an upright display, it would be behind the clock.
-            let moon = CGPoint(x: size.width * 0.82, y: size.height * (size.width < size.height ? 0.34 : 0.2)), radius = 17 * scale
+            let moon = CGPoint(x: size.width * 0.82, y: size.height * 0.2), radius = 17 * scale
             glow(at: moon, radius: radius * 5, color: Color(red: 0.75, green: 0.82, blue: 1).opacity(0.22), in: &context)
             context.fill(Path(ellipseIn: CGRect(x: moon.x - radius, y: moon.y - radius, width: radius * 2, height: radius * 2)),
                          with: .color(Color(red: 0.93, green: 0.95, blue: 1)))

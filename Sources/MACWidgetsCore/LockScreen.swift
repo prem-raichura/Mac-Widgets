@@ -19,7 +19,7 @@ public extension StudioKind {
     }
 }
 
-/// What the screen saver shows and where. At first nothing personal, because everybody near a locked Mac can
+/// What the app shows on the lock screen and where. At first nothing, because everybody near a locked Mac can
 /// read it. Widgets stand on a grid that is stretched over any display, and never cover each other.
 public struct LockScreenSettings: Codable, Equatable, Sendable {
     public static let columns = 12
@@ -55,10 +55,11 @@ public struct LockScreenSettings: Codable, Equatable, Sendable {
     /// Here macOS draws its clock, and the picture and the name of the person.
     public static let taken = [Area(columns: 4..<8, rows: 0..<2), Area(columns: 5..<7, rows: 6..<8)]
 
+    public var isOn = true
     public private(set) var items: [Item] = []
-    /// `none` is plain black.
-    public var theme = VibeTheme.snow
-    public var scene = SnowScene.night
+    public var hasSnow = false
+    /// Everything else can only be read while the Mac is locked.
+    public var hasMusicButtons = true
 
     public var widgets: [StudioKind] { items.map(\.kind) }
 
@@ -69,8 +70,9 @@ public struct LockScreenSettings: Codable, Equatable, Sendable {
     public init(from decoder: any Decoder) throws {
         let values = try decoder.container(keyedBy: CodingKeys.self)
         let standard = LockScreenSettings()
-        theme = values.value(.theme, or: standard.theme)
-        scene = values.value(.scene, or: standard.scene)
+        isOn = values.value(.isOn, or: standard.isOn)
+        hasSnow = values.value(.hasSnow, or: standard.hasSnow)
+        hasMusicButtons = values.value(.hasMusicButtons, or: standard.hasMusicButtons)
         // Placed one by one, so that not even a broken file can put two widgets in the same place.
         for entry in values.value(.items, or: [Entry]()) {
             guard let kind = entry.kind.flatMap(StudioKind.init), !widgets.contains(kind) else { continue }

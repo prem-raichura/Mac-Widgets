@@ -23,7 +23,7 @@ struct VibeView: View {
                 case .now: VibeNow(model: model, gitHub: gitHub, songs: songs, width: width - 2 * 52 - scrollBar)
                 case .github: GitHubPage(model: model, gitHub: gitHub)
                 case .songs: SongsPage(model: model, gitHub: gitHub, songs: songs)
-                case .lock: LockScreenPage(model: model, gitHub: gitHub, songs: songs)
+                case .lock: LockScreenPage(model: model, gitHub: gitHub, songs: songs, rest: rest)
                 case .themes: ThemesPage(model: model, rest: rest)
                 }
             }
@@ -88,6 +88,9 @@ struct LiveCard: View {
     var songs: SongWatcher?
     /// Compared with the size on the desktop.
     var scale = 1.0
+    /// On the lock screen.
+    var isOnPicture = false
+    var hasMusicButtons = true
     var action: (() -> Void)?
     @State private var photo: CGImage?
     @State private var cover: CGImage?
@@ -98,7 +101,8 @@ struct LiveCard: View {
         let card = TimelineView(.periodic(from: .now, by: 300)) { time in
             WidgetCard(kind: kind, entry: GoalEntry(date: time.date, data: model.data, photo: photo, github: gitHub.activity,
                                                    song: songs?.song, cover: cover),
-                       family: family, preview: true, isInteractive: kind == .song)
+                       family: family, preview: true, isInteractive: kind == .song && hasMusicButtons,
+                       isOnPicture: isOnPicture)
         }
             .task(id: model.data.studio.look(kind).photo) { photo = model.photo(model.data.studio.look(kind).photo) }
             .task(id: songs?.song?.cover) { cover = model.cover(songs?.song) }

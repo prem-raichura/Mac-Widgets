@@ -66,6 +66,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
     let gitHub = GitHubAccount()
     private let motion = MotionWatcher()
     private let desktop = DesktopScene()
+    private lazy var lockScreen = LockScreen(model: model, gitHub: gitHub, songs: songs)
     private var editor: NSWindow?
 
     private var receivedLink = false
@@ -75,12 +76,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
         gitHub.start()
         motion.start()
         followDesktop()
+        followLock()
         followDock()
         UNUserNotificationCenter.current().delegate = self
         updates.start()
         songs.start()
-        // After an update of the app, the saver in the person's folder is the old one.
-        try? SaverInstaller().update()
         // Started by the Mac at login, the app stays quietly in the menu bar.
         let atLogin = NSAppleEventManager.shared().currentAppleEvent?.isLoginLaunch ?? false
         if !receivedLink && !atLogin { openEditor() }
@@ -93,6 +93,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
             desktop.update(vibe, rules: motion.rules.allowing(battery: vibe.movesOnBattery), today: model.today)
         } onChange: { [weak self] in
             Task { @MainActor in self?.followDesktop() }
+        }
+    }
+
+    private func followLock() {
+        withObservationTracking {
+            lockScreen.update(LockScreen.plan(model.data.lockScreen, model.data.studio.vibe, motion.rules))
+        } onChange: { [weak self] in
+            Task { @MainActor in self?.followLock() }
         }
     }
 

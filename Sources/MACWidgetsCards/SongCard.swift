@@ -25,7 +25,7 @@ struct SongCard: View {
     let entry: GoalEntry
     let family: WidgetFamily
     let isInApp: Bool
-    /// A click on the lock screen only wakes the Mac.
+    /// On the lock screen, the person can do without them.
     let hasButtons: Bool
 
     var body: some View {

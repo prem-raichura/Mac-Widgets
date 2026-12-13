@@ -1,23 +1,18 @@
 import AppKit
 import MACWidgetsCards
 import MACWidgetsCore
-import MACWidgetsScenes
 import SwiftUI
 
-/// Chooses what the screen saver shows, and helps to switch it on.
+/// Chooses what the lock screen shows, and where.
 struct LockScreenPage: View {
     let model: AppModel
     let gitHub: GitHubAccount
     let songs: SongWatcher
 
-    @State private var state = SaverInstaller.State.missing
-    /// Nil when macOS does not say it.
-    @State private var isChosen: Bool?
-    /// Minutes until macOS starts a saver. Zero is never, nil is macOS's own standard.
-    @State private var idleMinutes: Int?
-    @State private var problem: String?
-    @State private var cover: CGImage?
-    @State private var photos: [UUID: CGImage] = [:]
+    /// Why snow stands still, or nil.
+    let rest: String?
+
+    private static let isAvailable = LockScreenLayer() != nil
     @State private var selection: StudioKind?
     /// Why the last change was not possible.
     @State private var note: String?
@@ -29,34 +24,22 @@ struct LockScreenPage: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 18) {
             VStack(alignment: .leading, spacing: 12) {
-                LockScreenEditor(content: content, display: NSScreen.main?.frame.size ?? CGSize(width: 1470, height: 956),
+                LockScreenEditor(model: model, gitHub: gitHub, songs: songs, isResting: rest != nil, display: NSScreen.main?.frame.size ?? CGSize(width: 1470, height: 956),
                                  selection: $selection, change: change)
                 controls
             }
             ViewThatFits(in: .horizontal) {
                 HStack(alignment: .top, spacing: 18) {
                     widgets.frame(width: 440)
-                    steps.frame(width: 360)
+                    options.frame(width: 360)
                 }
                 VStack(alignment: .leading, spacing: 18) {
                     widgets
-                    steps
+                    options
                 }
             }
-            picture
         }
         .frame(maxWidth: 818)
-        .onAppear(perform: refresh)
-        .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in refresh() }
-        .task(id: songs.song?.cover) { cover = model.cover(songs.song) }
-        .task(id: model.data.studio.photos) {
-            let found = model.data.studio.photos.compactMap { id in model.photo(id).map { (id, $0) } }
-            photos = Dictionary(found) { first, _ in first }
-        }
-    }
-
-    private var content: LockScreenContent {
-        LockScreenContent(data: model.data, github: gitHub.activity, song: model.data.showsSongs ? songs.song : nil, cover: cover, photos: photos)
     }
 
     private func change(_ change: (inout LockScreenSettings) -> Void) {
@@ -129,75 +112,47 @@ struct LockScreenPage: View {
         if fits { selection = kind } else { note = "Your lock screen is full. Make a widget smaller or remove one." }
     }
 
-    // MARK: Switch it on
+    // MARK: Options
 
-    private var steps: some View {
+    private var options: some View {
         VStack(alignment: .leading, spacing: 13) {
-            SectionHeading(title: "Put it on your lock screen")
-            step(1, state == .installed ? "Installed" : "Install the screen saver", isDone: state == .installed) {
-                if state == .installed {
-                    Button("Remove") { attempt { try SaverInstaller().remove() } }
-                } else {
-                    Button("Install") { attempt { try SaverInstaller().install() } }.buttonStyle(.borderedProminent)
+            SectionHeading(title: "On your lock screen")
+            if !Self.isAvailable {
+                Label("This version of macOS does not let the app show anything on the lock screen.", systemImage: "exclamationmark.circle")
+                    .font(.callout)
+            }
+            option("Show my widgets", isOn: \.isOn)
+            Divider()
+            option("Falling snow", isOn: \.hasSnow)
+            if settings.hasSnow {
+                // The same setting as in Themes, which hides it while the app has no theme.
+                Toggle(isOn: Binding(get: { vibe.movesOnBattery }, set: { on in model.update { $0.studio.vibe.movesOnBattery = on } })) {
+                    Text("Move on battery too").frame(maxWidth: .infinity, alignment: .leading)
                 }
+                if let rest { Text("The snow is resting \(rest).").font(.callout).foregroundStyle(.quiet) }
             }
-            if let problem { Text(problem).font(.callout) }
-            Divider()
-            step(2, isChosen == true ? "Chosen as your screen saver" : "Click Screen Saver… at the top of the page, then MAC Widgets",
-                 isDone: isChosen == true) {
-                Button("Open…") { open("com.apple.Wallpaper-Settings.extension") }
-            }
-            Divider()
-            step(3, start, isDone: (idleMinutes ?? 0) > 0) {
-                Button("Open…") { open("com.apple.Lock-Screen-Settings.extension") }
-            }
-            if state == .installed {
+            if settings.widgets.contains(.song) {
                 Divider()
-                Button("Start the screen saver now", systemImage: "play.fill") {
-                    NSWorkspace.shared.open(URL(filePath: "/System/Library/CoreServices/ScreenSaverEngine.app"))
-                }
-                .buttonStyle(AddLinkStyle())
-                if isChosen == false {
-                    Text("Your Mac still uses another screen saver. Do step 2 first.").font(.callout).foregroundStyle(.quiet)
-                }
+                option("Music buttons", note: "Anybody near your Mac can use them.", isOn: \.hasMusicButtons)
             }
+            Divider()
+            LoginToggle()
+            Text("The app has to be running. Control-Command-Q locks your Mac.").font(.callout).foregroundStyle(.quiet)
+                .fixedSize(horizontal: false, vertical: true)
         }
+        .toggleStyle(.switch)
         .frame(maxWidth: .infinity, alignment: .leading)
         .vibePanel(vibe)
     }
 
-    private var start: String {
-        switch idleMinutes {
-        case nil: "Choose when it starts"
-        case 0: "Your Mac never starts a screen saver. Choose a time"
-        case let minutes?: minutes == 1 ? "Starts after 1 minute" : "Starts after \(minutes) minutes"
+    private func option(_ title: String, note: String? = nil, isOn: WritableKeyPath<LockScreenSettings, Bool>) -> some View {
+        Toggle(isOn: Binding(get: { settings[keyPath: isOn] }, set: { on in change { $0[keyPath: isOn] = on } })) {
+            VStack(alignment: .leading, spacing: 2) {
+                Text(title)
+                if let note { Text(note).font(.callout).foregroundStyle(.quiet) }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
         }
-    }
-
-    private func step(_ number: Int, _ text: String, isDone: Bool = false, @ViewBuilder action: () -> some View) -> some View {
-        HStack(spacing: 12) {
-            Image(systemName: isDone ? "checkmark.circle.fill" : "\(number).circle").font(.system(size: 18))
-                .foregroundStyle(isDone ? AnyShapeStyle(.planner) : AnyShapeStyle(.quiet)).accessibilityHidden(true)
-            Text(text).frame(maxWidth: .infinity, alignment: .leading).fixedSize(horizontal: false, vertical: true)
-            action()
-        }
-    }
-
-    private func open(_ page: String) { NSWorkspace.shared.open(URL(string: "x-apple.systempreferences:\(page)")!) }
-
-    private func attempt(_ action: () throws -> Void) {
-        problem = nil
-        do { try action() } catch { problem = error.localizedDescription }
-        refresh()
-    }
-
-    private func refresh() {
-        state = SaverInstaller().state
-        isChosen = SaverInstaller.isChosen()
-        CFPreferencesSynchronize("com.apple.screensaver" as CFString, kCFPreferencesCurrentUser, kCFPreferencesCurrentHost)
-        let seconds = CFPreferencesCopyValue("idleTime" as CFString, "com.apple.screensaver" as CFString,
-                                             kCFPreferencesCurrentUser, kCFPreferencesCurrentHost) as? Int
-        idleMinutes = seconds.map { $0 / 60 }
     }
 
     // MARK: What it shows
@@ -207,32 +162,6 @@ struct LockScreenPage: View {
             SectionHeading(title: "Widgets")
             Text("Everybody near your Mac can read them while it is locked.").font(.callout).foregroundStyle(.quiet)
             FlowLayout(spacing: 8) { ForEach(StudioKind.allCases) { chip($0) } }
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .vibePanel(vibe)
-    }
-
-    private var picture: some View {
-        VStack(alignment: .leading, spacing: 13) {
-            SectionHeading(title: "Picture")
-            FlowLayout(spacing: 12) {
-                ForEach(SnowScene.allCases) { scene in
-                    tile(scene.name, isChosen: settings.theme == .snow && settings.scene == scene) {
-                        ThemeArt(.snow, scene: scene, day: model.today).frame(width: 1040, height: 650).scaleEffect(0.1)
-                    } action: {
-                        change { $0.theme = .snow; $0.scene = scene }
-                    }
-                }
-                tile("Black", isChosen: settings.theme == .none) { Color.black } action: { change { $0.theme = .none } }
-            }
-            if settings.theme != .none {
-                Divider()
-                // The same setting as in Themes, which hides it while the app has no theme.
-                Toggle(isOn: Binding(get: { vibe.movesOnBattery }, set: { on in model.update { $0.studio.vibe.movesOnBattery = on } })) {
-                    Text("Move on battery too").frame(maxWidth: .infinity, alignment: .leading)
-                }
-                .toggleStyle(.switch)
-            }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .vibePanel(vibe)
@@ -252,22 +181,5 @@ struct LockScreenPage: View {
         }
         .buttonStyle(.plain)
         .accessibilityAddTraits(isOn ? .isSelected : [])
-    }
-
-    private func tile(_ name: String, isChosen: Bool, @ViewBuilder picture: () -> some View, action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            VStack(spacing: 5) {
-                picture().frame(width: 104, height: 65).clipShape(.rect(cornerRadius: 10))
-                    .overlay {
-                        RoundedRectangle(cornerRadius: 10)
-                            .strokeBorder(isChosen ? AnyShapeStyle(.planner) : AnyShapeStyle(.primary.opacity(0.16)), lineWidth: isChosen ? 2.5 : 1)
-                    }
-                Text(name).font(.system(size: 12, weight: isChosen ? .semibold : .regular)).lineLimit(1)
-            }
-            .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
-        .accessibilityLabel(name)
-        .accessibilityAddTraits(isChosen ? .isSelected : [])
     }
 }

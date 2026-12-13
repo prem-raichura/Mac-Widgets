@@ -5,7 +5,10 @@ import SwiftUI
 
 /// The lock screen in small. Widgets are dragged to their place, or moved with the arrow keys.
 struct LockScreenEditor: View {
-    let content: LockScreenContent
+    let model: AppModel
+    let gitHub: GitHubAccount
+    let songs: SongWatcher
+    let isResting: Bool
     let display: CGSize
     @Binding var selection: StudioKind?
     let change: ((inout LockScreenSettings) -> Void) -> Void
@@ -20,14 +23,16 @@ struct LockScreenEditor: View {
     /// What the key really sends. `KeyEquivalent.delete` is another character.
     private static let deleteKey = KeyEquivalent("\u{7F}")
 
-    private var settings: LockScreenSettings { content.data?.lockScreen ?? LockScreenSettings() }
+    private var settings: LockScreenSettings { model.data.lockScreen }
 
     var body: some View {
         GeometryReader { proxy in
             let grid = LockScreenGrid(size: proxy.size), zoom = proxy.size.width / display.width
             ZStack(alignment: .topLeading) {
-                picture.scaleEffect(zoom, anchor: .topLeading)
-                    .frame(width: proxy.size.width, height: proxy.size.height, alignment: .topLeading).allowsHitTesting(false)
+                Wallpaper().allowsHitTesting(false).accessibilityHidden(true)
+                if settings.hasSnow {
+                    SceneView(theme: .snow, intensity: model.data.studio.vibe.intensity, isPaused: isResting)
+                }
                 Color.clear.contentShape(Rectangle()).onTapGesture { select(nil) }
                 MacOSParts(zoom: zoom).allowsHitTesting(false).accessibilityHidden(true)
                 if let drag { target(of: drag.kind, on: grid) }
@@ -47,14 +52,6 @@ struct LockScreenEditor: View {
         .accessibilityLabel("Your lock screen")
     }
 
-    /// Drawn in the size of the display, so that it shows exactly what will be there.
-    private var picture: some View {
-        var still = MotionRules()
-        still.isHidden = true
-        return LockScreenView(content: content, rules: still, showsWidgets: false).frame(width: display.width, height: display.height)
-            .accessibilityHidden(true)
-    }
-
     private func select(_ kind: StudioKind?) {
         selection = kind
         focus = kind
@@ -65,7 +62,9 @@ struct LockScreenEditor: View {
     private func card(_ item: LockScreenSettings.Item, on grid: LockScreenGrid) -> some View {
         let frame = grid.frame(of: item), isChosen = selection == item.kind
         let distance = drag?.kind == item.kind ? drag?.distance ?? .zero : .zero
-        return TimelineView(.everyMinute) { LockScreenCard(item, content: content, date: $0.date, scale: grid.scale) }
+        return LiveCard(kind: item.kind, family: item.size.family, model: model, gitHub: gitHub, songs: songs, scale: grid.scale,
+                        isOnPicture: true, hasMusicButtons: settings.hasMusicButtons)
+            .environment(\.colorScheme, .dark)
             .allowsHitTesting(false)
             .overlay {
                 if isChosen { RoundedRectangle(cornerRadius: 24 * grid.scale + 3).strokeBorder(.planner, lineWidth: 2).padding(-3) }
@@ -147,13 +146,33 @@ struct LockScreenEditor: View {
     }
 }
 
-extension CardSize {
-    var name: String {
-        switch self {
-        case .small: "Small"
-        case .medium: "Medium"
-        case .large: "Large"
+/// The person's own wallpaper, which stays on the lock screen. Only Apple's are shown here, because macOS would ask
+/// for permission before the app may open a picture in somebody's folders.
+private struct Wallpaper: View {
+    @State private var picture: CGImage?
+
+    var body: some View {
+        Color.clear.overlay {
+            if let picture {
+                Image(decorative: picture, scale: 1).resizable().scaledToFill()
+            } else {
+                LinearGradient(colors: [Color(red: 0.16, green: 0.2, blue: 0.34), Color(red: 0.42, green: 0.34, blue: 0.46)],
+                               startPoint: .top, endPoint: .bottom)
+            }
         }
+        .clipped()
+        .task { picture = await Self.load() }
+    }
+
+    private static func load() async -> CGImage? {
+        guard let screen = NSScreen.main, let url = NSWorkspace.shared.desktopImageURL(for: screen),
+              ["/System/", "/Library/"].contains(where: url.path.hasPrefix) else { return nil }
+        return await Task.detached {
+            CGImageSourceCreateWithURL(url as CFURL, nil).flatMap { source in
+                CGImageSourceCreateThumbnailAtIndex(source, 0, [kCGImageSourceCreateThumbnailFromImageAlways: true,
+                                                                kCGImageSourceThumbnailMaxPixelSize: 1800] as CFDictionary)
+            }
+        }.value
     }
 }
 
