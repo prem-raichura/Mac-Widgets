@@ -1,0 +1,417 @@
+import AppKit
+import MACWidgetsCore
+import SceneKit
+import simd
+
+/// Nimbus in 3D: one smooth, fluffy body with a face, small round hands and feet, and the props its actions need.
+/// `apply` moves every part from a rig; nothing here decides what Nimbus does.
+@MainActor public final class NimbusNode: SCNNode {
+    public let shape: PetShape
+    /// The body colour shown now, on its way to the look's colour.
+    public private(set) var shownBase: SIMD3<Float>
+    private var shownShade: SIMD3<Float>, shownGlow: SIMD3<Float>
+    private var irisLook: PetLook
+
+    private let body = SCNNode(), face = SCNNode(), fur: SCNMaterial
+    private var eyes: [SCNNode] = [], irises: [SCNNode] = [], closedEyes: [SCNNode] = []
+    private var hands: [SCNNode] = [], feet: [SCNNode] = []
+    private let smile = SCNNode(), openMouth = SCNNode(), roundMouth = SCNNode(), brows = SCNNode(), blush = SCNNode()
+    private let glasses = SCNNode(), book = SCNNode(), umbrella = SCNNode(), heart = SCNNode(), confetti = SCNNode(), sparkles = SCNNode()
+    private var extras: [PetLook.Extra: SCNNode] = [:]
+    private let baseHands: [SIMD3<Float>], baseFeet: [SIMD3<Float>]
+
+    public init(shape: PetShape, look: PetLook) {
+        self.shape = shape
+        shownBase = look.base; shownShade = look.shade; shownGlow = look.glow; irisLook = look
+        fur = Self.furMaterial()
+        baseHands = shape.hands; baseFeet = shape.feet
+        super.init()
+        addChildNode(body)
+        let mesh = Self.geometry(for: shape)
+        mesh.materials = [fur]
+        body.addChildNode(SCNNode(geometry: mesh))
+        buildFace()
+        buildLimbs()
+        buildProps()
+        setColours()
+    }
+
+    @available(*, unavailable) required init?(coder: NSCoder) { fatalError("Not used") }
+
+    // MARK: Moving
+
+    /// Shows a rig. `dt` is the time since the last call; `time` runs on, for flicker and spin.
+    public func apply(_ rig: PetRig, blink: Double, look: PetLook, dt: Double, time: Double) {
+        // The look blends over about 0.8 s.
+        let k = Float(1 - exp(-dt / 0.25))
+        shownBase += (look.base - shownBase) * k; shownShade += (look.shade - shownShade) * k; shownGlow += (look.glow - shownGlow) * k
+        if look != irisLook { irisLook = look; for iris in irises { iris.geometry?.firstMaterial?.diffuse.contents = Self.irisImage(look) } }
+        setColours(glowBoost: Float(rig.glow))
+        for kind in [PetLook.Extra.lightning, .rainbow, .stars, .snow] {
+            guard let node = extras[kind] else { continue }
+            let goal: CGFloat = look.extra == kind ? 1 : 0
+            node.opacity += (goal - node.opacity) * CGFloat(k)
+            if kind == .lightning { node.childNodes.forEach { $0.opacity = 0.55 + 0.45 * CGFloat(abs(sin(time * 17 + Double($0.position.x) * 9))) } }
+            if kind == .snow { node.eulerAngles.y = CGFloat(time * 0.2) }
+        }
+
+        let squash = CGFloat(rig.squash)
+        body.scale = SCNVector3(1 + squash * 0.5, 1 - squash, 1 + squash * 0.3)
+        eulerAngles = SCNVector3(0, CGFloat(rig.turn), CGFloat(rig.tilt))
+        body.position.y = CGFloat(rig.bob * 1.8)
+
+        let open = CGFloat(max(0, min(1, rig.eyeOpen * blink)))
+        for eye in eyes { eye.scale = SCNVector3(1, max(0.06, open), 1) }
+        for closed in closedEyes { closed.opacity = 1 - min(1, open * 3) }
+        for iris in irises { iris.position = SCNVector3(CGFloat(rig.lookX) * 0.035, CGFloat(rig.lookY) * 0.03, 0.045) }
+        brows.position.y = 0.37 + CGFloat(rig.brows) * 0.04
+        brows.childNodes.enumerated().forEach { index, brow in brow.eulerAngles.z = (index == 0 ? -1 : 1) * CGFloat(rig.brows) * 0.25 }
+        blush.opacity = CGFloat(min(1, rig.blush * 1.2))
+        openMouth.scale = SCNVector3(1, max(0.01, CGFloat(rig.mouthOpen)), 1)
+        openMouth.opacity = rig.mouthOpen > 0.05 ? 1 : 0
+        let round = max(0.01, CGFloat(rig.mouthRound))
+        roundMouth.scale = SCNVector3(round, round, round)
+        roundMouth.opacity = rig.mouthRound > 0.05 ? 1 : 0
+        smile.opacity = CGFloat(max(0, 1 - (rig.mouthOpen + rig.mouthRound) * 2))
+
+        // Round hands rise, come together in front, and the feet step.
+        for (i, hand) in hands.enumerated() {
+            let side: Float = i == 0 ? -1 : 1, raise = Float(i == 0 ? rig.handLeft : rig.handRight), hold = Float(rig.hold), base = baseHands[i]
+            hand.simdPosition = [base.x * (1 - hold * 0.62) + side * raise * 0.08, base.y + raise * 0.62 + hold * 0.18, base.z + hold * 0.42]
+        }
+        for (i, foot) in feet.enumerated() {
+            let lift = Float(i == 0 ? rig.footLeft : rig.footRight), base = baseFeet[i]
+            foot.simdPosition = [base.x, base.y + lift * 0.14, base.z + lift * 0.05]
+        }
+
+        glasses.opacity = CGFloat(rig.glasses)
+        book.opacity = CGFloat(rig.book)
+        umbrella.opacity = CGFloat(rig.umbrella)
+        heart.opacity = CGFloat(rig.heart)
+        heart.position.y = 1.35 + CGFloat(sin(time * 2)) * 0.05
+        confetti.opacity = CGFloat(rig.confetti)
+        confetti.eulerAngles.y = CGFloat(time * 0.8)
+        sparkles.opacity = CGFloat(max(rig.sparkles, rig.dizzy))
+        sparkles.eulerAngles.y = CGFloat(time * (rig.dizzy > 0.5 ? 4 : 1))
+        sparkles.position.y = rig.dizzy > 0.5 ? CGFloat(shape.faceY) + 0.75 : 0.3
+    }
+
+    // MARK: Building
+
+    private static var geometries: [PetShape: SCNGeometry] = [:]
+
+    /// The smooth body is cut into triangles once per shape and kept.
+    public static func geometry(for shape: PetShape) -> SCNGeometry {
+        if let made = geometries[shape] { return made.copy() as! SCNGeometry }
+        let mesh = CloudMesh.make(puffs: shape.puffs)
+        let geometry = SCNGeometry(sources: [SCNGeometrySource(vertices: mesh.vertices.map { SCNVector3($0) }),
+                                             SCNGeometrySource(normals: mesh.normals.map { SCNVector3($0) })],
+                                   elements: [SCNGeometryElement(indices: Array(0..<UInt32(mesh.vertices.count)), primitiveType: .triangles)])
+        geometries[shape] = geometry
+        return geometry.copy() as! SCNGeometry
+    }
+
+    private func setColours(glowBoost: Float = 0) {
+        fur.diffuse.contents = Self.colour(shownBase)
+        fur.setValue(SCNVector3(shownShade), forKey: "deepColor")
+        fur.setValue(SCNVector3(shownGlow * (1 + glowBoost * 0.6)), forKey: "glowColor")
+    }
+
+    private func buildFace() {
+        let fs = CGFloat(shape.faceScale)
+        let z = CGFloat(CloudMesh.frontZ(puffs: shape.puffs, x: 0, y: shape.faceY + 0.04 * shape.faceScale))
+        face.position = SCNVector3(0, CGFloat(shape.faceY), z - 0.035 * fs)
+        face.scale = SCNVector3(fs, fs, fs)
+        body.addChildNode(face)
+        let ink = Self.gloss(0.16, 0.1, 0.12), eyeR: CGFloat = 0.14
+        for side in [-1.0, 1.0] as [CGFloat] {
+            let ex = side * 0.25, ey: CGFloat = 0.1
+            let eye = SCNNode(); eye.position = SCNVector3(ex, ey, 0); face.addChildNode(eye); eyes.append(eye)
+            Self.add(eye, SCNSphere(radius: eyeR), Self.gloss(0.98, 0.97, 0.98), SCNVector3(0, 0, -0.04), scale: SCNVector3(1, 1.08, 0.55))
+            let plane = SCNPlane(width: eyeR * 1.55, height: eyeR * 1.6)
+            let im = SCNMaterial(); im.lightingModel = .constant; im.diffuse.contents = Self.irisImage(irisLook); im.transparencyMode = .aOne; im.isDoubleSided = true
+            plane.materials = [im]
+            let iris = SCNNode(geometry: plane); iris.position = SCNVector3(0, 0, 0.045); eye.addChildNode(iris); irises.append(iris)
+            Self.add(eye, SCNSphere(radius: eyeR * 0.24), Self.constant(1, 1, 1), SCNVector3(eyeR * 0.32, eyeR * 0.42, 0.06))
+            Self.add(eye, SCNSphere(radius: eyeR * 0.1), Self.constant(1, 1, 1, 0.85), SCNVector3(-eyeR * 0.3, -eyeR * 0.35, 0.06))
+            Self.add(eye, Self.arc(eyeR * 2.05, 0.045, 0.024, up: true), ink, SCNVector3(0, eyeR * 0.72, 0.04))
+            let closed = Self.add(face, Self.arc(0.16, 0.045, 0.028, up: false), ink, SCNVector3(ex, ey, 0.02)); closed.opacity = 0; closedEyes.append(closed)
+            Self.add(brows, Self.arc(0.14, 0.03, 0.016, up: true), ink, SCNVector3(ex * 0.95, 0, 0))
+            let pink = Self.constant(1, 0.5, 0.55, 0.35); pink.blendMode = .alpha; pink.writesToDepthBuffer = false
+            Self.add(blush, SCNSphere(radius: 0.1), pink, SCNVector3(side * 0.43, -0.07, -0.04), scale: SCNVector3(1.3, 0.55, 0.3))
+        }
+        brows.position = SCNVector3(0, 0.37, 0); face.addChildNode(brows); face.addChildNode(blush)
+        smile.geometry = Self.arc(0.15, 0.04, 0.018, up: false); smile.geometry?.firstMaterial = ink; smile.position = SCNVector3(0, -0.06, 0.03); face.addChildNode(smile)
+        openMouth.geometry = Self.mouth(0.15, 0.1); openMouth.geometry?.firstMaterial = Self.gloss(0.85, 0.32, 0.36); openMouth.position = SCNVector3(0, -0.04, 0.03)
+        face.addChildNode(openMouth)
+        roundMouth.geometry = SCNSphere(radius: 0.035); roundMouth.geometry?.firstMaterial = Self.gloss(0.5, 0.15, 0.2); roundMouth.position = SCNVector3(0, -0.09, 0.02)
+        face.addChildNode(roundMouth)
+        // Round glasses for reading.
+        let frame = Self.matte(0.12, 0.12, 0.15)
+        for side in [-1.0, 1.0] as [CGFloat] {
+            Self.add(glasses, SCNTorus(ringRadius: 0.15, pipeRadius: 0.016), frame, SCNVector3(side * 0.25, 0.1, 0.07), euler: SCNVector3(Double.pi / 2, 0, 0))
+        }
+        Self.add(glasses, SCNCapsule(capRadius: 0.012, height: 0.17), frame, SCNVector3(0, 0.12, 0.07), euler: SCNVector3(0, 0, Double.pi / 2))
+        glasses.opacity = 0; face.addChildNode(glasses)
+    }
+
+    private func buildLimbs() {
+        let toe = Self.constant(0.3, 0.3, 0.45, 0.5)
+        for i in 0..<2 {
+            let hand = SCNNode(); hand.simdPosition = baseHands[i]
+            Self.add(hand, SCNSphere(radius: CGFloat(shape.handRadius)), fur, SCNVector3(0, 0, 0), scale: SCNVector3(0.95, 1, 0.9))
+            body.addChildNode(hand); hands.append(hand)
+            let foot = SCNNode(); foot.simdPosition = baseFeet[i]
+            let pad = Self.add(foot, SCNSphere(radius: 0.18), fur, SCNVector3(0, 0, 0), scale: SCNVector3(1.1, 0.8, 1.15))
+            for k in [-1.0, 0.0, 1.0] as [CGFloat] {
+                Self.add(pad, SCNCapsule(capRadius: 0.006, height: 0.07), toe, SCNVector3(k * 0.06, -0.03, 0.18), euler: SCNVector3(0.4, 0, 0))
+            }
+            body.addChildNode(foot); feet.append(foot)
+        }
+        if shape == .snowball {
+            // Ear muffs: a band over the top and two soft pink pads.
+            Self.add(body, SCNTorus(ringRadius: 0.84, pipeRadius: 0.035), Self.matte(0.25, 0.31, 0.66), SCNVector3(0, 0.48, 0.05),
+                     scale: SCNVector3(1, 1.05, 1), euler: SCNVector3(Double.pi / 2, 0, 0))
+            for side in [-1.0, 1.0] as [CGFloat] {
+                Self.add(body, SCNSphere(radius: 0.17), Self.matte(0.95, 0.61, 0.69), SCNVector3(side * 0.8, 0.55, 0.05), scale: SCNVector3(0.6, 1, 1))
+            }
+        }
+    }
+
+    private func buildProps() {
+        Self.add(book, SCNBox(width: 0.5, height: 0.34, length: 0.04, chamferRadius: 0.01), Self.matte(0.25, 0.36, 0.85), SCNVector3(0, -0.2, 0.95),
+                 euler: SCNVector3(-0.55, 0, 0))
+        book.opacity = 0; body.addChildNode(book)
+        Self.add(umbrella, SCNCone(topRadius: 0.02, bottomRadius: 0.75, height: 0.32), Self.matte(0.36, 0.48, 0.95), SCNVector3(0.2, 1.55, 0))
+        Self.add(umbrella, SCNCapsule(capRadius: 0.02, height: 0.9), Self.matte(0.3, 0.3, 0.35), SCNVector3(0.2, 1.1, 0.05))
+        umbrella.opacity = 0; addChildNode(umbrella)
+        let heartShape = SCNShape(path: Self.heartPath(), extrusionDepth: 0.06); heartShape.chamferRadius = 0.02
+        Self.add(heart, heartShape, Self.gloss(0.95, 0.35, 0.45), SCNVector3(0, 0, 0))
+        heart.position = SCNVector3(0.85, 1.35, 0.3); heart.opacity = 0; addChildNode(heart)
+        var random = SeededRandom(seed: 9)
+        let colours: [(CGFloat, CGFloat, CGFloat)] = [(1, 0.45, 0.55), (1, 0.75, 0.3), (0.45, 0.8, 1), (0.6, 0.5, 1), (0.4, 0.9, 0.6)]
+        for i in 0..<20 {
+            let c = colours[i % colours.count], a = Double(i) / 20 * 2 * .pi
+            Self.add(confetti, SCNBox(width: 0.05, height: 0.1, length: 0.01, chamferRadius: 0.005), Self.matte(c.0, c.1, c.2),
+                     SCNVector3(cos(a) * 1.3, 0.2 + Double.random(in: 0...1.1, using: &random), sin(a) * 0.6 + 0.3),
+                     euler: SCNVector3(Double(i), Double(i) * 0.7, Double(i) * 1.3))
+        }
+        confetti.opacity = 0; addChildNode(confetti)
+        for i in 0..<5 {
+            let a = Double(i) / 5 * 2 * .pi
+            Self.add(sparkles, SCNSphere(radius: 0.035), Self.constant(1, 0.92, 0.55), SCNVector3(cos(a) * 0.6, sin(a * 2) * 0.1, sin(a) * 0.5 + 0.2))
+        }
+        sparkles.opacity = 0; body.addChildNode(sparkles)
+
+        // What each look brings along.
+        let lightning = SCNNode(), bolt = Self.constant(0.95, 0.85, 1)
+        var q = SeededRandom(seed: 5)
+        for (cx, cy) in [(-0.45, 0.5), (0.5, 0.6), (-0.9, 0.1), (0.95, 0.0), (-0.2, 0.75), (0.25, 0.3)] as [(Double, Double)] {
+            var p = SIMD2(cx, cy)
+            for _ in 0..<4 {
+                let n = SIMD2(p.x + Double.random(in: -0.09...0.09, using: &q), p.y - 0.06 - Double.random(in: 0...0.05, using: &q))
+                Self.add(lightning, SCNCapsule(capRadius: 0.013, height: simd_length(n - p)), bolt, SCNVector3((p.x + n.x) / 2, (p.y + n.y) / 2, 0.62),
+                         euler: SCNVector3(0, 0, atan2(n.x - p.x, p.y - n.y)))
+                p = n
+            }
+        }
+        body.addChildNode(lightning); extras[.lightning] = lightning
+        let rainbow = SCNNode()
+        for (i, c) in [(1, 0.5, 0.55), (1, 0.75, 0.45), (1, 0.95, 0.5), (0.55, 0.9, 0.6), (0.5, 0.75, 1.0), (0.7, 0.55, 1.0)].enumerated() {
+            let m = Self.constant(c.0, c.1, c.2, 0.55); m.blendMode = .alpha
+            Self.add(rainbow, SCNTorus(ringRadius: 0.95 - CGFloat(i) * 0.06, pipeRadius: 0.03), m, SCNVector3(0.85, 0.35, -0.45), euler: SCNVector3(Double.pi / 2, 0, 0))
+        }
+        let drop = Self.gloss(0.85, 0.92, 1, alpha: 0.4)
+        for (x, y) in [(-0.95, 0.05), (-1.1, -0.45), (1.0, -0.25), (0.85, -0.55)] as [(Double, Double)] {
+            Self.add(rainbow, SCNSphere(radius: 0.06), drop, SCNVector3(x, y, 0.75), scale: SCNVector3(1, 1.25, 1))
+        }
+        addChildNode(rainbow); extras[.rainbow] = rainbow
+        let stars = SCNNode()
+        var s = SeededRandom(seed: 3)
+        for _ in 0..<24 {
+            Self.add(stars, SCNSphere(radius: Double.random(in: 0.012...0.024, using: &s)), Self.constant(1, 0.95, 0.75),
+                     SCNVector3(Double.random(in: -1.1...1.1, using: &s), Double.random(in: -0.4...0.9, using: &s), 0.62))
+        }
+        body.addChildNode(stars); extras[.stars] = stars
+        let snow = SCNNode()
+        var f = SeededRandom(seed: 7)
+        for _ in 0..<22 {
+            Self.add(snow, SCNSphere(radius: Double.random(in: 0.02...0.045, using: &f)), Self.constant(1, 1, 1, 0.95),
+                     SCNVector3(Double.random(in: -1.5...1.5, using: &f), Double.random(in: -0.5...1.4, using: &f), Double.random(in: 0.3...0.9, using: &f)))
+        }
+        addChildNode(snow); extras[.snow] = snow
+        for (kind, node) in extras { node.opacity = kind == irisLook.extra ? 1 : 0 }
+    }
+
+    // MARK: Materials and shapes
+
+    private static let noise = """
+    float hash3(float3 p) { p = fract(p * 0.3183099 + 0.1); p *= 17.0; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }
+    float vnoise(float3 x) { float3 i = floor(x); float3 f = fract(x); f = f * f * (3.0 - 2.0 * f);
+      return mix(mix(mix(hash3(i + float3(0,0,0)), hash3(i + float3(1,0,0)), f.x), mix(hash3(i + float3(0,1,0)), hash3(i + float3(1,1,0)), f.x), f.y),
+                 mix(mix(hash3(i + float3(0,0,1)), hash3(i + float3(1,0,1)), f.x), mix(hash3(i + float3(0,1,1)), hash3(i + float3(1,1,1)), f.x), f.y), f.z); }
+    float fbm(float3 p) { return vnoise(p) * 0.5 + vnoise(p * 2.1) * 0.25 + vnoise(p * 4.3) * 0.125 + vnoise(p * 8.7) * 0.0625; }
+    """
+
+    /// Cotton fibres and a soft glow at the edges. The colours are arguments, so one compiled shader serves every look.
+    /// Helper functions come first, each section marker on its own line, the arguments after the helpers.
+    static func furMaterial() -> SCNMaterial {
+        let m = SCNMaterial()
+        m.lightingModel = .physicallyBased; m.roughness.contents = 1; m.metalness.contents = 0
+        let fragmentNoise = noise.replacingOccurrences(of: "hash3", with: "fhash3").replacingOccurrences(of: "vnoise", with: "fvnoise")
+            .replacingOccurrences(of: "fbm", with: "ffbm")
+        m.shaderModifiers = [
+            .surface: noise + "\n#pragma body\n" + """
+            float3 p = _surface.position * 70.0;
+            float3 n = float3(vnoise(p) - 0.5, vnoise(p + 7.1) - 0.5, vnoise(p + 13.7) - 0.5);
+            float3 q = _surface.position * 9.0;
+            float3 m = float3(vnoise(q) - 0.5, vnoise(q + 3.3) - 0.5, vnoise(q + 9.1) - 0.5);
+            _surface.normal = normalize(_surface.normal + n * 0.32 + m * 0.12);
+            """,
+            .fragment: fragmentNoise + "\n#pragma arguments\nfloat3 glowColor;\nfloat3 deepColor;\n#pragma body\n" + """
+            float rim = 1.0 - saturate(dot(normalize(_surface.normal), normalize(_surface.view)));
+            float f = ffbm(_surface.position * 40.0);
+            float3 c = _output.color.rgb;
+            c = mix(c * deepColor, c, saturate(_surface.normal.y * 0.5 + 0.7));
+            c = max(c, deepColor * 0.55);
+            float3 iri = 0.5 + 0.5 * cos(6.2831 * (_surface.normal.x * 0.6 + _surface.normal.y * 0.4 + float3(0.0, 0.33, 0.67)));
+            c += pow(rim, 1.4) * glowColor * (1.25 + f * 0.6);
+            c += pow(rim, 3.0) * iri * 0.18;
+            c += glowColor * 0.12;
+            c *= 0.92 + f * 0.16;
+            c = 1.0 - exp(-c * 1.55);
+            _output.color.rgb = c;
+            """]
+        m.setValue(SCNVector3(0.8, 0.8, 1), forKey: "glowColor")
+        m.setValue(SCNVector3(0.8, 0.8, 0.95), forKey: "deepColor")
+        return m
+    }
+
+    static func colour(_ c: SIMD3<Float>) -> NSColor { NSColor(srgbRed: CGFloat(c.x), green: CGFloat(c.y), blue: CGFloat(c.z), alpha: 1) }
+    static func constant(_ r: CGFloat, _ g: CGFloat, _ b: CGFloat, _ a: CGFloat = 1) -> SCNMaterial {
+        let m = SCNMaterial(); m.lightingModel = .constant; m.diffuse.contents = NSColor(srgbRed: r, green: g, blue: b, alpha: a)
+        if a < 1 { m.transparencyMode = .aOne }
+        return m
+    }
+    static func gloss(_ r: CGFloat, _ g: CGFloat, _ b: CGFloat, alpha: CGFloat = 1) -> SCNMaterial {
+        let m = SCNMaterial(); m.lightingModel = .physicallyBased; m.diffuse.contents = NSColor(srgbRed: r, green: g, blue: b, alpha: alpha)
+        m.roughness.contents = 0.08; m.clearCoat.contents = 1; m.metalness.contents = 0
+        if alpha < 1 { m.transparencyMode = .dualLayer; m.blendMode = .alpha }
+        return m
+    }
+    static func matte(_ r: CGFloat, _ g: CGFloat, _ b: CGFloat) -> SCNMaterial {
+        let m = SCNMaterial(); m.lightingModel = .physicallyBased; m.diffuse.contents = NSColor(srgbRed: r, green: g, blue: b, alpha: 1); m.roughness.contents = 0.85
+        return m
+    }
+
+    @discardableResult static func add(_ parent: SCNNode, _ g: SCNGeometry, _ m: SCNMaterial, _ at: SCNVector3, scale: SCNVector3 = SCNVector3(1, 1, 1),
+                                       euler: SCNVector3 = SCNVector3(0, 0, 0)) -> SCNNode {
+        g.materials = [m]
+        let n = SCNNode(geometry: g); n.position = at; n.scale = scale; n.eulerAngles = euler
+        parent.addChildNode(n)
+        return n
+    }
+
+    /// The iris: a coloured ring, lighter at the bottom, and a dark pupil.
+    static func irisImage(_ look: PetLook) -> CGImage {
+        let size = 128, rect = CGRect(x: 0, y: 0, width: size, height: size), space = CGColorSpace(name: CGColorSpace.sRGB)!
+        let ctx = CGContext(data: nil, width: size, height: size, bitsPerComponent: 8, bytesPerRow: 0, space: space,
+                            bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)!
+        let dark = CGColor(srgbRed: 0.08, green: 0.05, blue: 0.08, alpha: 1)
+        ctx.setFillColor(dark); ctx.fillEllipse(in: rect)
+        let (inner, outer) = look.iris
+        let colours = [CGColor(srgbRed: CGFloat(outer.x), green: CGFloat(outer.y), blue: CGFloat(outer.z), alpha: 1),
+                       CGColor(srgbRed: CGFloat(inner.x), green: CGFloat(inner.y), blue: CGFloat(inner.z), alpha: 1)] as CFArray
+        let gradient = CGGradient(colorsSpace: space, colors: colours, locations: [0, 1])!
+        ctx.saveGState(); ctx.addEllipse(in: rect.insetBy(dx: 5, dy: 5)); ctx.clip()
+        ctx.drawLinearGradient(gradient, start: CGPoint(x: 64, y: 128), end: CGPoint(x: 64, y: 0), options: [])
+        ctx.restoreGState()
+        ctx.setFillColor(dark); ctx.fillEllipse(in: rect.insetBy(dx: 31, dy: 31))
+        return ctx.makeImage()!
+    }
+
+    static func arc(_ w: CGFloat, _ h: CGFloat, _ t: CGFloat, up: Bool) -> SCNGeometry {
+        let s: CGFloat = up ? 1 : -1, p = NSBezierPath()
+        p.move(to: CGPoint(x: -w / 2, y: 0))
+        p.curve(to: CGPoint(x: w / 2, y: 0), controlPoint1: CGPoint(x: -w / 4, y: s * h * 1.3), controlPoint2: CGPoint(x: w / 4, y: s * h * 1.3))
+        p.line(to: CGPoint(x: w / 2 - t * 0.3, y: -s * t * 0.5))
+        p.curve(to: CGPoint(x: -w / 2 + t * 0.3, y: -s * t * 0.5), controlPoint1: CGPoint(x: w / 4, y: s * (h * 1.3 - t * 1.5)),
+                controlPoint2: CGPoint(x: -w / 4, y: s * (h * 1.3 - t * 1.5)))
+        p.close(); p.flatness = 0.001
+        let g = SCNShape(path: p, extrusionDepth: 0.01); g.chamferRadius = 0.003
+        return g
+    }
+
+    static func mouth(_ w: CGFloat, _ h: CGFloat) -> SCNGeometry {
+        let p = NSBezierPath()
+        p.move(to: CGPoint(x: -w / 2, y: 0))
+        p.curve(to: CGPoint(x: w / 2, y: 0), controlPoint1: CGPoint(x: -w / 2.4, y: -h * 1.35), controlPoint2: CGPoint(x: w / 2.4, y: -h * 1.35))
+        p.close(); p.flatness = 0.001
+        let g = SCNShape(path: p, extrusionDepth: 0.01); g.chamferRadius = 0.004
+        return g
+    }
+
+    static func heartPath() -> NSBezierPath {
+        let p = NSBezierPath()
+        p.move(to: CGPoint(x: 0, y: -0.14))
+        p.curve(to: CGPoint(x: -0.13, y: 0.06), controlPoint1: CGPoint(x: -0.05, y: -0.08), controlPoint2: CGPoint(x: -0.13, y: -0.04))
+        p.curve(to: CGPoint(x: 0, y: 0.06), controlPoint1: CGPoint(x: -0.13, y: 0.15), controlPoint2: CGPoint(x: -0.02, y: 0.15))
+        p.curve(to: CGPoint(x: 0.13, y: 0.06), controlPoint1: CGPoint(x: 0.02, y: 0.15), controlPoint2: CGPoint(x: 0.13, y: 0.15))
+        p.curve(to: CGPoint(x: 0, y: -0.14), controlPoint1: CGPoint(x: 0.13, y: -0.04), controlPoint2: CGPoint(x: 0.05, y: -0.08))
+        p.close(); p.flatness = 0.001
+        return p
+    }
+}
+
+/// The scene around Nimbus: light from the front left, a glow from behind, a soft fill, and a camera.
+@MainActor public final class NimbusStage {
+    public let scene = SCNScene()
+    public let camera = SCNNode()
+    public private(set) var nimbus: NimbusNode
+    private var renderer: SCNRenderer?
+
+    public init(shape: PetShape, look: PetLook) {
+        nimbus = NimbusNode(shape: shape, look: look)
+        scene.background.contents = NSColor.clear
+        scene.rootNode.addChildNode(nimbus)
+        func light(_ type: SCNLight.LightType, _ intensity: CGFloat, _ at: SCNVector3, _ c: NSColor) {
+            let l = SCNLight(); l.type = type; l.intensity = intensity; l.color = c
+            let n = SCNNode(); n.light = l; n.position = at; n.look(at: SCNVector3(0, 0, 0)); scene.rootNode.addChildNode(n)
+        }
+        light(.directional, 520, SCNVector3(-2, 3, 5), NSColor(srgbRed: 1, green: 0.98, blue: 0.96, alpha: 1))
+        light(.directional, 950, SCNVector3(3, 3, -4), NSColor(srgbRed: 0.9, green: 0.85, blue: 1, alpha: 1))
+        light(.directional, 220, SCNVector3(-3, -1, 2), NSColor(srgbRed: 0.85, green: 0.88, blue: 1, alpha: 1))
+        light(.ambient, 260, SCNVector3(0, 0, 0), NSColor(srgbRed: 0.95, green: 0.95, blue: 1, alpha: 1))
+        let c = SCNCamera()
+        c.fieldOfView = 26; c.wantsHDR = true; c.wantsExposureAdaptation = false
+        c.bloomIntensity = 0.3; c.bloomThreshold = 0.92; c.bloomBlurRadius = 12; c.exposureOffset = 0.15
+        camera.camera = c
+        camera.position = SCNVector3(0, 0.4, 7.2); camera.look(at: SCNVector3(0, 0.1, 0))
+        scene.rootNode.addChildNode(camera)
+    }
+
+    /// Swaps the body for another shape, keeping its place in the scene.
+    public func reshape(_ shape: PetShape, look: PetLook) {
+        guard shape != nimbus.shape else { return }
+        let next = NimbusNode(shape: shape, look: look)
+        next.transform = nimbus.transform
+        nimbus.removeFromParentNode()
+        scene.rootNode.addChildNode(next)
+        nimbus = next
+    }
+
+    /// A still picture, once the shaders are ready (they compile in the background on first use).
+    public func snapshot(size: CGFloat) async -> CGImage? {
+        let r = renderer ?? SCNRenderer(device: MTLCreateSystemDefaultDevice(), options: nil)
+        r.scene = scene; r.pointOfView = camera; renderer = r
+        let frame = CGSize(width: size, height: size)
+        var image = r.snapshot(atTime: 0, with: frame, antialiasingMode: .multisampling4X)
+        for _ in 0..<12 {
+            try? await Task.sleep(for: .milliseconds(150))
+            let again = r.snapshot(atTime: 0, with: frame, antialiasingMode: .multisampling4X)
+            if again.tiffRepresentation == image.tiffRepresentation { break }
+            image = again
+        }
+        return image.cgImage(forProposedRect: nil, context: nil, hints: nil)
+    }
+}
