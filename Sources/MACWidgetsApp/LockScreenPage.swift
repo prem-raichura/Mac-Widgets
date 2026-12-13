@@ -33,6 +33,7 @@ struct LockScreenPage: View {
                                  selection: $selection, change: change)
                 controls
             }
+            pictures
             ViewThatFits(in: .horizontal) {
                 HStack(alignment: .top, spacing: 18) {
                     widgets.frame(width: 440)
@@ -43,7 +44,6 @@ struct LockScreenPage: View {
                     options
                 }
             }
-            pictures
         }
         .frame(maxWidth: 818)
         .onAppear { usedScene = MacWallpaper().current }
@@ -178,7 +178,7 @@ struct LockScreenPage: View {
     private var pictures: some View {
         VStack(alignment: .leading, spacing: 13) {
             SectionHeading(title: "Picture")
-            Text("Your lock screen shows the wallpaper of your Mac. Click a picture to see it above.").font(.callout).foregroundStyle(.quiet)
+            Text("Your lock screen shows the wallpaper of your Mac. Choose a picture, then click Use as wallpaper.").font(.callout).foregroundStyle(.quiet)
             FlowLayout(spacing: 12) {
                 tile("Your wallpaper", nil) { Wallpaper().id(usedScene) }
                 ForEach(SnowScene.allCases.filter { $0 != usedScene }) { scene in
@@ -187,12 +187,10 @@ struct LockScreenPage: View {
                     }
                 }
             }
-            if let scene {
-                HStack(spacing: 12) {
-                    Button("Use as wallpaper") { use(scene) }.buttonStyle(.borderedProminent)
-                    Text("Also changes your desktop. To go back, choose your old wallpaper in System Settings > Wallpaper.")
-                        .font(.callout).foregroundStyle(.quiet).fixedSize(horizontal: false, vertical: true)
-                }
+            HStack(spacing: 12) {
+                Button("Use as wallpaper") { if let scene { use(scene) } }.buttonStyle(.borderedProminent).disabled(scene == nil)
+                Text("Also changes your desktop. To go back, choose your old wallpaper in System Settings > Wallpaper.")
+                    .font(.callout).foregroundStyle(.quiet).fixedSize(horizontal: false, vertical: true)
             }
             if let wallpaperProblem { Label(wallpaperProblem, systemImage: "exclamationmark.circle").font(.callout) }
         }
