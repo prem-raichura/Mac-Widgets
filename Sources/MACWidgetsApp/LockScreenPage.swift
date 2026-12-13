@@ -49,6 +49,7 @@ struct LockScreenPage: View {
         }
         .frame(maxWidth: 818)
         .onAppear(perform: refresh)
+        .onChange(of: keeper?.changes) { refresh() }
         // Somebody may come back from System Settings with another wallpaper.
         .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in refresh() }
     }

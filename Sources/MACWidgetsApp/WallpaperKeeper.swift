@@ -8,6 +8,10 @@ import Observation
 final class WallpaperKeeper {
     /// Why the wallpaper could not be changed, or nil.
     private(set) var problem: String?
+    /// Goes up with every new wallpaper, so that the page can show it.
+    private(set) var changes = 0
+    /// The last try on this desktop. Drawing the picture takes time, so other changes of the app do not repeat it.
+    @ObservationIgnored private var lastTry: [String]?
     @ObservationIgnored private let model: AppModel
     @ObservationIgnored private let wallpaper: MacWallpaper
     @ObservationIgnored private let displays: @MainActor () -> [MacWallpaper.Display]
@@ -30,7 +34,7 @@ final class WallpaperKeeper {
         for (center, name) in [(workspace, NSWorkspace.activeSpaceDidChangeNotification), (workspace, NSWorkspace.didWakeNotification),
                                (NotificationCenter.default, NSApplication.didChangeScreenParametersNotification)] {
             Task { [weak self] in
-                for await _ in center.notifications(named: name).map({ _ in }) { self?.check() }
+                for await _ in center.notifications(named: name).map({ _ in }) { self?.newDesktop() }
             }
         }
     }
@@ -38,24 +42,35 @@ final class WallpaperKeeper {
     /// Again after every change of the picture.
     private func follow() {
         withObservationTracking {
-            _ = (model.data.lockScreen.hasPicture, model.data.lockScreen.scene)
+            _ = (model.data.lockScreen.isOn, model.data.lockScreen.hasPicture, model.data.lockScreen.scene)
             check()
         } onChange: { [weak self] in
             Task { @MainActor in self?.follow() }
         }
     }
 
+    /// Another desktop, or a display that woke up or changed: worth a new try.
+    func newDesktop() {
+        lastTry = nil
+        check()
+    }
+
     func check() {
         let settings = model.data.lockScreen
-        guard settings.hasPicture else {
+        guard settings.isOn, settings.hasPicture else {
             problem = nil
+            lastTry = nil
             return
         }
         let displays = displays()
         guard wallpaper.current(on: displays, shown: shown) != settings.scene else { return }
+        let situation = [settings.scene.rawValue] + displays.map { "\($0.size)@\($0.scale)" }
+        guard situation != lastTry else { return }
+        lastTry = situation
         do {
             try wallpaper.use(settings.scene, today: model.today, on: displays, set: set)
             problem = nil
+            changes += 1
         } catch {
             problem = error.localizedDescription
         }
