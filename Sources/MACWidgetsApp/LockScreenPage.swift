@@ -122,7 +122,7 @@ struct LockScreenPage: View {
                 Label("This version of macOS does not let the app show anything on the lock screen.", systemImage: "exclamationmark.circle")
                     .font(.callout)
             }
-            option("Show my widgets", isOn: \.isOn)
+            option("Show all this while my Mac is locked", isOn: \.isOn)
             Divider()
             option("Falling snow", isOn: \.hasSnow)
             if settings.hasSnow {
@@ -137,7 +137,7 @@ struct LockScreenPage: View {
                 option("Music buttons", note: "Anybody near your Mac can use them.", isOn: \.hasMusicButtons)
             }
             Divider()
-            LoginToggle()
+            LoginToggle(fillsWidth: true)
             Text("The app has to be running. Control-Command-Q locks your Mac.").font(.callout).foregroundStyle(.quiet)
                 .fixedSize(horizontal: false, vertical: true)
         }

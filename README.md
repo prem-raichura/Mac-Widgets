@@ -132,7 +132,7 @@ Check that **Vibe > Songs** is on and that the app is running. The widget shows 
 <details>
 <summary><b>My widgets are not on the lock screen</b></summary>
 
-Check that the app is running and that **Vibe > Lock Screen > Show my widgets** is on. To have the app always running, switch on **Open at login** there. Apple offers no lock screen widgets on the Mac, so a new version of macOS can break this until the app is updated.
+Check that the app is running and that **Vibe > Lock Screen > Show all this while my Mac is locked** is on. To have the app always running, switch on **Open at login** there. Apple offers no lock screen widgets on the Mac, so a new version of macOS can break this until the app is updated.
 </details>
 
 <details>
