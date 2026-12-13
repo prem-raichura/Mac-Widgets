@@ -24,6 +24,7 @@ public extension SongAction {
 struct SongCard: View {
     let entry: GoalEntry
     let family: WidgetFamily
+    let isInApp: Bool
 
     var body: some View {
         if let data = entry.data {
@@ -48,7 +49,7 @@ struct SongCard: View {
                 }
                 Spacer(minLength: 4)
                 names(song, lines: 2, size: 14)
-                SongBar(song: song, isPlaying: isPlaying).padding(.top, 8)
+                SongBar(song: song, isPlaying: isPlaying, isInApp: isInApp).padding(.top, 8)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             .accessibilityElement(children: .ignore)
@@ -61,7 +62,7 @@ struct SongCard: View {
                     if let player = song.player { Caption(player) }
                     Spacer(minLength: 2)
                     names(song, lines: 2, size: 16)
-                    SongBar(song: song, isPlaying: isPlaying).padding(.vertical, 9)
+                    SongBar(song: song, isPlaying: isPlaying, isInApp: isInApp).padding(.vertical, 9)
                     buttons(isPlaying, size: 17)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -72,7 +73,7 @@ struct SongCard: View {
                 SongCover(picture: entry.cover, side: 176)
                 Spacer(minLength: 8)
                 VStack(spacing: 3) { names(song, lines: 1, size: 18) }.multilineTextAlignment(.center)
-                SongBar(song: song, isPlaying: isPlaying).padding(.vertical, 12)
+                SongBar(song: song, isPlaying: isPlaying, isInApp: isInApp).padding(.vertical, 12)
                 buttons(isPlaying, size: 22)
                 if let player = song.player { Caption(player).padding(.top, 8) }
             }
@@ -128,18 +129,18 @@ public struct SongCover: View {
     }
 }
 
-/// Moves by itself while the song plays, so that the widget needs no new picture for it.
-public struct SongBar: View {
-    private let song: Song
-    private let isPlaying: Bool
+/// Moves by itself while the song plays. In a widget, macOS does that without a new picture. In the app, the same view
+/// would lay out the whole card many times a second, even in a hidden window, so there it moves once a second.
+private struct SongBar: View {
+    let song: Song
+    let isPlaying: Bool
+    let isInApp: Bool
 
-    public init(song: Song, isPlaying: Bool) {
-        self.song = song
-        self.isPlaying = isPlaying
-    }
-
-    public var body: some View {
-        if isPlaying, let span = song.span {
+    var body: some View {
+        if isPlaying, isInApp, let duration = song.duration {
+            TimelineView(.periodic(from: .now, by: 1)) { Meter(song.position(at: $0.date) / duration) }
+                .accessibilityHidden(true)
+        } else if isPlaying, let span = song.span {
             ProgressView(timerInterval: span, countsDown: false, label: { EmptyView() }, currentValueLabel: { EmptyView() })
                 .progressViewStyle(.linear).tint(PlannerStyle.planner).controlSize(.mini).frame(height: 4)
                 .accessibilityHidden(true)
