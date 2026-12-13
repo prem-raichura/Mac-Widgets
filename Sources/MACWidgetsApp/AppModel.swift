@@ -105,14 +105,15 @@ final class AppModel {
         pendingStudio = kind
     }
 
+    /// `quietly` is for changes that nobody made by hand. They must not interrupt anyone when they fail.
     @discardableResult
-    func update(_ change: (inout AppData) -> Void) -> Bool {
+    func update(quietly: Bool = false, _ change: (inout AppData) -> Void) -> Bool {
         var next = data
         change(&next)
         next.cleanPins()
         guard next != data else { return true }
         if let savingProblem {
-            alert("The change was not saved", savingProblem)
+            if !quietly { alert("The change was not saved", savingProblem) }
             return false
         }
         do {
@@ -121,7 +122,7 @@ final class AppModel {
             reloadWidgets()
             return true
         } catch {
-            alert("The change was not saved", error.localizedDescription)
+            if !quietly { alert("The change was not saved", error.localizedDescription) }
             return false
         }
     }

@@ -62,7 +62,7 @@ struct MenuView: View {
                     }
                 }
                 LoginToggle(fillsWidth: true)
-                UpdateSwitches(model: model)
+                UpdateSwitches(updates: updates)
             }
             .toggleStyle(.switch).controlSize(.small)
             HStack {

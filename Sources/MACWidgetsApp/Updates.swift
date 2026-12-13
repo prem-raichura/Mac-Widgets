@@ -34,6 +34,8 @@ final class Updates {
 
     private(set) var available: AppVersion?
     private var hidden: AppVersion?
+    /// Also kept here, in case it cannot be saved.
+    @ObservationIgnored private var announced: AppVersion?
 
     let current: AppVersion
     @ObservationIgnored let model: AppModel
@@ -61,6 +63,17 @@ final class Updates {
 
     /// Built here and never taken from an answer, so that it cannot lead anywhere else.
     var page: URL? { available.flatMap { URL(string: "https://github.com/prem-raichura/Mac-Widgets/releases/tag/v\($0)") } }
+
+    /// Takes effect at once: off removes the line, and on looks for a new version now.
+    @discardableResult
+    func setChecking(_ on: Bool) -> Task<Void, Never>? {
+        guard model.update({ $0.checksForUpdates = on }) else { return nil }
+        guard on else {
+            available = nil
+            return nil
+        }
+        return Task { await check() }
+    }
 
     func turnOffNotifications() { model.update { $0.notifiesAboutUpdates = false } }
 
@@ -99,8 +112,9 @@ final class Updates {
             return .current
         }
         available = newest
-        if model.data.announcedVersion != newest.description {
-            model.update { $0.announcedVersion = newest.description }
+        if announced != newest, model.data.announcedVersion != newest.description {
+            announced = newest
+            model.update(quietly: true) { $0.announcedVersion = newest.description }
             if model.data.notifiesAboutUpdates { announce(newest) }
         }
         return .available(newest)
@@ -133,13 +147,14 @@ enum UpdateNotice {
 
 /// Both ways of hearing about a new version. The notification can be off while the app still shows its line.
 struct UpdateSwitches: View {
-    let model: AppModel
+    let updates: Updates
+    private var model: AppModel { updates.model }
     @Environment(\.openURL) private var openURL
     @State private var isBlocked = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
-            Toggle(isOn: Binding(get: { model.data.checksForUpdates }, set: { on in model.update { $0.checksForUpdates = on } })) {
+            Toggle(isOn: Binding(get: { model.data.checksForUpdates }, set: { updates.setChecking($0) })) {
                 SwitchLabel("Tell me about updates", symbol: "arrow.down.circle")
             }
             if model.data.checksForUpdates {
