@@ -24,8 +24,9 @@ https://developer.apple.com/download/all/ and run this again."
 
 VERSION="$(cat "$ROOT/VERSION")"
 [[ "$VERSION" =~ ^([0-9]+)\.([0-9]+)\.([0-9]+)$ ]] || fail "VERSION must look like 2.1.0."
-# Such as 20100 for 2.1.0. macOS only looks at the widgets again when this number changes.
-BUILD=$((BASH_REMATCH[1] * 10000 + BASH_REMATCH[2] * 100 + BASH_REMATCH[3]))
+# Such as 20100 for 2.1.0, followed by the time. macOS only looks for new widgets when this number changes,
+# so two builds must never share one.
+BUILD="$((BASH_REMATCH[1] * 10000 + BASH_REMATCH[2] * 100 + BASH_REMATCH[3])).$(date +%s)"
 
 INSTALL=1
 SWIFT_OPTIONS=""
