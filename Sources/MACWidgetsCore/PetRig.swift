@@ -1,0 +1,180 @@
+import Foundation
+
+/// One pose of Nimbus. Values are 0...1 unless noted; the drawing turns them into movement.
+public struct PetRig: Equatable, Sendable {
+    /// Positive squashes, negative stretches (-1...1).
+    public var squash = 0.0
+    /// Lean in radians.
+    public var tilt = 0.0
+    /// A turn around the upright axis, in radians.
+    public var turn = 0.0
+    /// How far each round hand is raised.
+    public var handLeft = 0.0, handRight = 0.0
+    /// Hands together in front: holding a book, clapping, hugging.
+    public var hold = 0.0
+    /// How far each round foot is lifted.
+    public var footLeft = 0.0, footRight = 0.0
+    public var eyeOpen = 1.0
+    /// Where the eyes look (-1...1).
+    public var lookX = 0.0, lookY = 0.0
+    public var mouthOpen = 0.0, mouthRound = 0.0
+    /// -1 worried, 1 raised.
+    public var brows = 0.0
+    public var blush = 0.4
+    public var glasses = 0.0, book = 0.0, umbrella = 0.0, heart = 0.0, confetti = 0.0, sparkles = 0.0
+    public var glow = 0.0
+    /// Up and down, as a share of Nimbus's height.
+    public var bob = 0.0
+    public var dizzy = 0.0
+
+    public init() {}
+
+    nonisolated(unsafe) static let fields: [WritableKeyPath<PetRig, Double>] = [\.squash, \.tilt, \.turn, \.handLeft, \.handRight, \.hold, \.footLeft, \.footRight,
+        \.eyeOpen, \.lookX, \.lookY, \.mouthOpen, \.mouthRound, \.brows, \.blush, \.glasses, \.book, \.umbrella, \.heart, \.confetti,
+        \.sparkles, \.glow, \.bob, \.dizzy]
+
+    /// The pose an action asks for at a moment. `phase` is seconds into the action.
+    public static func target(for action: PetAction, phase t: Double, signals: PetSignals) -> PetRig {
+        var r = PetRig()
+        r.bob = sin(t * 2.1) * 0.012                // Breathing.
+        switch action {
+        case .walk, .followPointer, .peek, .run:
+            let pace = action == .run ? 12.0 : 8.0
+            r.footLeft = max(0, sin(t * pace)); r.footRight = max(0, -sin(t * pace))
+            r.handLeft = 0.2 + 0.15 * sin(t * pace); r.handRight = 0.2 - 0.15 * sin(t * pace)
+            r.tilt = sin(t * pace) * 0.04 + (action == .peek ? 0.3 : 0)
+            r.bob += abs(sin(t * pace)) * 0.02
+        case .float:
+            r.footLeft = 0.6; r.footRight = 0.6; r.bob += sin(t * 1.4) * 0.03; r.tilt = sin(t * 0.9) * 0.05; r.glow = 0.3
+        case .jump:
+            r.squash = -0.15; r.handLeft = 0.6; r.handRight = 0.6; r.mouthOpen = 0.5
+        case .sit:
+            r.squash = 0.08
+        case .nap, .sleep:
+            r.squash = 0.1; r.eyeOpen = 0; r.blush = 0.3; r.bob = sin(t * 1.2) * 0.015
+        case .lookAround:
+            r.lookX = sin(t * 1.3); r.lookY = sin(t * 0.7) * 0.4
+        case .wave:
+            r.handRight = 0.8 + 0.2 * sin(t * 10); r.mouthOpen = 0.4
+        case .yawn:
+            r.mouthRound = 1; r.eyeOpen = 0.3; r.handLeft = 0.3; r.handRight = 0.3; r.squash = -0.08
+        case .spin:
+            r.turn = t * 2 * .pi / 1.2; r.handLeft = 0.5; r.handRight = 0.5; r.mouthOpen = 0.6
+        case .bask:
+            r.eyeOpen = 0.2; r.glow = 0.5; r.handLeft = 0.2; r.handRight = 0.2; r.blush = 0.6
+        case .puff:
+            r.squash = sin(t * 12) * 0.12; r.blush = 0.8
+        case .read:
+            r.glasses = 1; r.book = 1; r.hold = 1; r.lookY = -0.6; r.eyeOpen = 0.8
+        case .glance:
+            r.glasses = 1; r.book = 1; r.hold = 1; r.lookY = 0.6
+        case .clap:
+            r.hold = 0.5 + 0.5 * sin(t * 14); r.mouthOpen = 1; r.sparkles = 0.4
+        case .stretch:
+            r.handLeft = 1; r.handRight = 1; r.squash = -0.2; r.eyeOpen = 0.4; r.mouthRound = 0.6
+        case .party:
+            r.handLeft = 1; r.handRight = 1; r.confetti = 1; r.sparkles = 1; r.mouthOpen = 1; r.glow = 0.6; r.bob += abs(sin(t * 7)) * 0.06
+        case .cheer:
+            r.handLeft = 0.7 + 0.3 * sin(t * 9); r.handRight = 0.7 - 0.3 * sin(t * 9); r.mouthOpen = 1; r.sparkles = 0.7
+        case .hop:
+            r.bob += abs(sin(t * 6)) * 0.08; r.squash = cos(t * 12) * 0.06; r.mouthOpen = 0.6
+        case .dance:
+            r.tilt = sin(t * 4) * 0.12; r.handLeft = 0.5 + 0.4 * sin(t * 4); r.handRight = 0.5 - 0.4 * sin(t * 4)
+            r.bob += abs(sin(t * 4)) * 0.03; r.mouthOpen = 0.5; r.footLeft = max(0, sin(t * 4)) * 0.4; r.footRight = max(0, -sin(t * 4)) * 0.4
+        case .comfort:
+            r.heart = 1; r.blush = 0.9; r.eyeOpen = 0.7; r.hold = 0.4; r.tilt = 0.08
+        case .dizzy:
+            r.dizzy = 1; r.tilt = sin(t * 6) * 0.15; r.eyeOpen = 0.6; r.mouthRound = 0.5
+        case .petted:
+            r.eyeOpen = 0.1; r.blush = 1; r.glow = 0.6; r.mouthOpen = 0.3
+        case .surprised:
+            r.mouthRound = 1; r.brows = 1; r.handLeft = 0.6; r.handRight = 0.6
+        case .held:
+            r.handLeft = 0.5; r.handRight = 0.5; r.mouthRound = 0.4; r.footLeft = 0.3 + 0.1 * sin(t * 5); r.footRight = 0.3 - 0.1 * sin(t * 5)
+        case .thrown:
+            r.squash = -0.1; r.handLeft = 0.8; r.handRight = 0.8; r.mouthOpen = 1
+        case .shiver:
+            r.tilt = sin(t * 40) * 0.03; r.hold = 0.6; r.blush = 0.6
+        case .fan:
+            r.handRight = 0.6 + 0.3 * sin(t * 16); r.eyeOpen = 0.6; r.mouthRound = 0.3
+        case .catchSnow:
+            r.lookY = 1; r.handLeft = 0.7; r.handRight = 0.7; r.mouthOpen = 0.4
+        case .sneeze:
+            r.squash = sin(min(t, 0.6) * 5) * 0.15; r.eyeOpen = 0.2; r.mouthRound = 1
+        case .butterfly:
+            r.lookX = sin(t * 2); r.lookY = 0.5; r.handLeft = 0.5; r.handRight = 0.5; r.sparkles = 0.3
+        case .rainbow:
+            r.sparkles = 0.6; r.glow = 0.8; r.mouthOpen = 0.8
+        }
+        if signals.weather == .rain && [.walk, .sit].contains(action) { r.umbrella = 1 }
+        return r
+    }
+}
+
+/// How a pose blends into the next.
+public enum PetSpring: Sendable {
+    /// Poses, about 0.35 s.
+    case gentle
+    /// Reactions, about 0.18 s.
+    case snappy
+    /// A landing squash: one small overshoot.
+    case bouncy
+    /// After a throw.
+    case release
+
+    /// Angular frequency and damping ratio.
+    var shape: (omega: Double, zeta: Double) {
+        switch self {
+        case .gentle: (5.8 / 0.35, 1)
+        case .snappy: (5.8 / 0.18, 1)
+        case .bouncy: (12.7, 0.63)
+        case .release: (5.8 / 0.4, 1)
+        }
+    }
+}
+
+/// Moves a rig toward its target with a spring on every value, so nothing ever jumps.
+public struct PetMotion: Sendable {
+    public var rig: PetRig
+    private var speed = PetRig()
+
+    public init(rig: PetRig) { self.rig = rig; speed = PetRig(); for field in PetRig.fields { speed[keyPath: field] = 0 } }
+
+    public mutating func step(toward target: PetRig, spring: PetSpring, dt: Double) {
+        let (w, zeta) = spring.shape
+        for field in PetRig.fields {
+            let e = rig[keyPath: field] - target[keyPath: field], v = speed[keyPath: field]
+            if zeta == 1 {
+                // The exact critically damped step: stable for any frame time.
+                let decay = exp(-w * dt), c = v + w * e
+                rig[keyPath: field] = target[keyPath: field] + (e + c * dt) * decay
+                speed[keyPath: field] = (v - w * c * dt) * decay
+            } else {
+                var x = e, u = v, left = dt
+                while left > 0 { let h = min(left, 1.0 / 240); left -= h; u += (-w * w * x - 2 * zeta * w * u) * h; x += u * h }
+                rig[keyPath: field] = target[keyPath: field] + x
+                speed[keyPath: field] = u
+            }
+        }
+    }
+}
+
+/// Blinks at random, now and then twice.
+public struct Blinker: Sendable {
+    private var wait = 3.0, closing = -1.0, again = false
+    public init() {}
+
+    /// 1 open, 0 closed.
+    public mutating func step(dt: Double, random: inout SeededRandom) -> Double {
+        if closing >= 0 {
+            closing += dt
+            if closing < 0.12 { return abs(closing - 0.06) / 0.06 }
+            closing = -1
+            if again { again = false; wait = 0.15 } else { wait = Double.random(in: 2...6, using: &random); again = Double.random(in: 0..<1, using: &random) < 0.2 }
+            return 1
+        }
+        wait -= dt
+        if wait <= 0 { closing = 0 }
+        return 1
+    }
+}
