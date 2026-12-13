@@ -21,8 +21,10 @@ A free and native macOS app. No account needed, no ads, no tracking.
 
 ## Features
 
-- **21 widgets** for countdowns, habits, number goals, milestones, GitHub activity, music, weather and focus
+- **23 widgets** for countdowns, habits, number goals, milestones, GitHub activity, music, weather, focus and moods
 - **Weather, moon and focus timer**: the weather of your city, the phase of the moon, and focus rounds with rests that count toward a goal
+- **Vibe Pet**: a small pet that cheers when your habits, commits and focus go well, and is never sad
+- **Year in Pixels**: one coloured square for each day's mood, set with one click from the widget
 - **Now Playing** for every player: Apple Music, Spotify, YouTube Music, videos and podcasts, in an app or in the browser
 - **Widget Studio** to change fonts, colours and photo backgrounds with a live preview
 - **Lock screen** with your widgets where you want them, music buttons and falling snow
@@ -63,7 +65,7 @@ git clone https://github.com/prem-raichura/Mac-Widgets.git && cd Mac-Widgets && 
 2. Right-click the desktop, choose **Edit Widgets** and search for **MAC Widgets**.
 3. Drag the widgets you like onto the desktop.
 
-For the GitHub widgets, open **Vibe > GitHub** and click **Connect GitHub**. For songs, switch on **Vibe > Songs**. For the weather, search for your city in **Vibe > Weather**.
+For the GitHub widgets, open **Vibe > GitHub** and click **Connect GitHub**. For songs, switch on **Vibe > Songs**. For the weather, search for your city in **Vibe > Weather**. To name your pet, open **Vibe > Pet**.
 
 For the lock screen, open **Vibe > Lock Screen**, choose your widgets and drag them to their places. They appear whenever your Mac is locked and the app is running.
 
@@ -90,6 +92,8 @@ For the lock screen, open **Vibe > Lock Screen**, choose your widgets and drag t
 | **Weather** | S, M | Your city's weather now, in the next hours and the next days |
 | **Moon** | S | The phase of the moon and the next full or new moon |
 | **Focus** | S, M | A focus timer with rests, with buttons on the desktop |
+| **Vibe Pet** | S, M | Your pet and how your day is going |
+| **Year in Pixels** | M, L | Your mood for each day of the month or year, with buttons for today |
 
 ## Update
 
@@ -107,6 +111,7 @@ The app looks for a new version once a day and tells you when there is one. In t
 - If you connect GitHub, the app reads how many contributions you made each day. It never asks for access to your repositories. Your sign-in is kept in the macOS Keychain.
 - If you switch on songs, the app sees what is playing. It keeps only the current title and cover, on your Mac, and deletes them when you switch it off.
 - If you choose a city for the weather, the app sends only its position to Open-Meteo, about once an hour, and nothing before. [Weather data by Open-Meteo.com](https://open-meteo.com/) under CC BY 4.0, location data based on [GeoNames](https://www.geonames.org/).
+- Your moods stay on your Mac and are never sent anywhere.
 - The lock screen shows no widgets until you choose some, because everybody near your Mac can read them.
 
 ## Troubleshooting

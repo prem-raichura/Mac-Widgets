@@ -19,7 +19,7 @@ Use these scripts instead of `swift build`. They choose the macOS 26 SDK, becaus
 | `Sources/MACWidgetsCards` | The widgets as SwiftUI views, also used for previews in the app |
 | `Sources/MACWidgetsScenes` | The moving part of the themes, for the app and the screen saver |
 | `Sources/MACWidgetsSaver` | The screen saver that macOS loads. The app contains it and copies it to `~/Library/Screen Savers` |
-| `Sources/MACWidgetsApp` | The window, the menu bar panel, the lock screen, the GitHub connection, the weather, the focus timer and the update check. `Network.swift` is the only way online. `LockScreen.swift` uses functions of macOS that Apple does not document, and shows nothing when they are missing |
+| `Sources/MACWidgetsApp` | The window, the menu bar panel, the lock screen, the GitHub connection, the weather, the focus timer, the pet, the moods and the update check. `Network.swift` is the only way online. `LockScreen.swift` uses functions of macOS that Apple does not document, and shows nothing when they are missing |
 | `Sources/MediaBridge` | A small library that tells the app what is playing. macOS allows this only to its own `perl`, so the app runs it there. `scripts/build.sh` compiles it |
 | `Sources/MACWidgetsExtension` | WidgetKit configurations and timelines |
 | `Support` | Logo, pictures, property lists and the widgets' permissions |
