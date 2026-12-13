@@ -24,7 +24,7 @@ A free and native macOS app. No account needed, no ads, no tracking.
 - **18 widgets** for countdowns, habits, number goals, milestones, GitHub activity and music
 - **Now Playing** for every player: Apple Music, Spotify, YouTube Music, videos and podcasts, in an app or in the browser
 - **Widget Studio** to change fonts, colours and photo backgrounds with a live preview
-- **Lock screen** with up to four of your widgets, a clock and falling snow
+- **Lock screen** with up to four of your widgets over falling snow
 - **Themes** with falling snow and five matching wallpapers
 - **GitHub** commits and contributions next to your own goals (optional)
 - **Menu bar panel** to check in habits and update numbers quickly

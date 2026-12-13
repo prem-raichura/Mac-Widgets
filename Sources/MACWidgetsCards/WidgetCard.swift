@@ -83,8 +83,8 @@ public struct WidgetCard: View {
 
     private var theme: VibeTheme { entry.data?.studio.vibe.theme ?? .none }
 
-    private var look: WidgetLook {
-        var value = entry.data?.studio.look(kind) ?? WidgetLook()
+    var look: WidgetLook {
+        var value = entry.data?.studio.look(kind, themed: !isOnPicture) ?? WidgetLook()
         if (!preview && (mode != .fullColor || !showsBackground)) || (value.background == .photo && entry.photo == nil)
             || (value.background == .theme && (theme == .none || isOnPicture)) || (value.background == .cover && entry.song?.tint == nil) {
             value.background = .plain

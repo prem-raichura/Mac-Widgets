@@ -6,7 +6,7 @@ All notable changes to MAC Widgets. Versions follow [Semantic Versioning](https:
 
 ### Added
 
-- Lock Screen in Vibe: a screen saver with a clock, falling snow and up to four of your widgets. The app installs it, keeps it up to date and removes it again.
+- Lock Screen in Vibe: a screen saver with up to four of your widgets over falling snow. The app installs it, keeps it up to date and removes it again.
 
 ### Fixed
 

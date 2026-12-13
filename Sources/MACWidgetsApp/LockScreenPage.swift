@@ -55,7 +55,7 @@ struct LockScreenPage: View {
         var still = MotionRules()
         still.isHidden = true
         return LockScreenView(content: LockScreenContent(data: model.data, github: gitHub.activity, song: songs.song, cover: cover,
-                                                         photos: photos), rules: still)
+                                                         photos: photos), rules: still, showsClock: true)
             .frame(width: screen.width, height: screen.height)
             .scaleEffect(scale, anchor: .topLeading)
             .frame(width: width, height: screen.height * scale, alignment: .topLeading)
@@ -153,25 +153,20 @@ struct LockScreenPage: View {
                 tile("Black", isChosen: settings.theme == .none) { Color.black } action: { change { $0.theme = .none } }
             }
             Divider()
-            Toggle(isOn: Binding(get: { settings.showsClock }, set: { on in change { $0.showsClock = on } })) {
-                Text("Clock and date").frame(maxWidth: .infinity, alignment: .leading)
-            }
-            .toggleStyle(.switch)
             if settings.theme != .none {
-                Divider()
                 // The same setting as in Themes, which hides it while the app has no theme.
                 Toggle(isOn: Binding(get: { vibe.movesOnBattery }, set: { on in model.update { $0.studio.vibe.movesOnBattery = on } })) {
                     Text("Move on battery too").frame(maxWidth: .infinity, alignment: .leading)
                 }
                 .toggleStyle(.switch)
+                Divider()
             }
-            Divider()
             HStack(alignment: .firstTextBaseline) {
                 SectionHeading(title: "Widgets")
                 Spacer()
                 Text("\(settings.widgets.count) of \(LockScreenSettings.limit)").font(.callout).foregroundStyle(.quiet).monospacedDigit()
             }
-            Text("Everybody near your Mac can read them while it is locked.").font(.callout).foregroundStyle(.quiet)
+            Text("Everybody near your Mac can read them while it is locked. The clock above them comes from macOS.").font(.callout).foregroundStyle(.quiet)
             FlowLayout(spacing: 8) { ForEach(StudioKind.allCases) { chip($0) } }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
