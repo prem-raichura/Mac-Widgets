@@ -9,6 +9,7 @@ All notable changes to MAC Widgets. Versions follow [Semantic Versioning](https:
 - Lock Screen in Vibe: your widgets on the lock screen of your Mac. Choose from all 18, drag them where you want them and change their size. Nothing covers the clock or your picture.
 - Music buttons on the lock screen.
 - Falling snow on the lock screen, and five snow pictures that you can make the wallpaper of your Mac.
+- A screen saver with the same picture and snow. The app installs it, keeps it up to date and removes it again.
 
 ## 2.6.0 (2026-12-13)
 

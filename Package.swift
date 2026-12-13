@@ -9,8 +9,8 @@ let package = Package(
         .target(name: "MACWidgetsCore", swiftSettings: [.unsafeFlags(["-application-extension"])]),
         .target(name: "MACWidgetsCards", dependencies: ["MACWidgetsCore"],
                 swiftSettings: [.unsafeFlags(["-application-extension"])]),
-        // Movement for the app. Widgets cannot use it.
-        .target(name: "MACWidgetsScenes", dependencies: ["MACWidgetsCore"]),
+        // Movement for the app and the screen saver. Widgets cannot use it.
+        .target(name: "MACWidgetsScenes", dependencies: ["MACWidgetsCore", "MACWidgetsCards"]),
         .executableTarget(name: "MACWidgetsApp", dependencies: ["MACWidgetsCore", "MACWidgetsCards", "MACWidgetsScenes"]),
         .executableTarget(
             name: "MACWidgetsExtension",
@@ -20,6 +20,12 @@ let package = Package(
             linkerSettings: [
                 .unsafeFlags(["-application-extension", "-Xlinker", "-e", "-Xlinker", "_NSExtensionMain"])
             ]
+        ),
+        // macOS loads a screen saver into a program of its own, so it is a bundle and not a program.
+        .executableTarget(
+            name: "MACWidgetsSaver",
+            dependencies: ["MACWidgetsScenes"],
+            linkerSettings: [.linkedFramework("ScreenSaver"), .unsafeFlags(["-Xlinker", "-bundle"])]
         ),
     ]
 )

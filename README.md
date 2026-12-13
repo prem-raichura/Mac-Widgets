@@ -25,6 +25,7 @@ A free and native macOS app. No account needed, no ads, no tracking.
 - **Now Playing** for every player: Apple Music, Spotify, YouTube Music, videos and podcasts, in an app or in the browser
 - **Widget Studio** to change fonts, colours and photo backgrounds with a live preview
 - **Lock screen** with your widgets where you want them, music buttons and falling snow
+- **Screen saver** with the same snow pictures
 - **Themes** with falling snow and five matching wallpapers
 - **GitHub** commits and contributions next to your own goals (optional)
 - **Menu bar panel** to check in habits and update numbers quickly
@@ -150,6 +151,8 @@ Update the Command Line Tools in **System Settings > General > Software Update**
 </details>
 
 ## Uninstall
+
+If you use the screen saver, first click **Remove** in **Vibe > Lock Screen**.
 
 ```sh
 # Installed with Homebrew

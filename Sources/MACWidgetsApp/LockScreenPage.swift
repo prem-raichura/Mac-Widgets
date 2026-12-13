@@ -20,6 +20,10 @@ struct LockScreenPage: View {
     @State private var usedScene: SnowScene?
     @State private var wallpaper: URL?
     @State private var wallpaperProblem: String?
+    @State private var saver = SaverInstaller.State.missing
+    /// Nil when macOS does not say it.
+    @State private var isSaverChosen: Bool?
+    @State private var saverProblem: String?
     /// Why the last change was not possible.
     @State private var note: String?
     @Environment(\.undoManager) private var undoManager
@@ -45,6 +49,7 @@ struct LockScreenPage: View {
                     options
                 }
             }
+            screenSaver
         }
         .frame(maxWidth: 818)
         .onAppear(perform: refresh)
@@ -191,7 +196,7 @@ struct LockScreenPage: View {
             }
             HStack(spacing: 12) {
                 Button("Use as wallpaper") { if let scene { use(scene) } }.buttonStyle(.borderedProminent).disabled(scene == nil)
-                Text("Also changes your desktop. To go back, choose your old wallpaper in System Settings > Wallpaper.")
+                Text("Also changes your desktop and the screen saver. To go back, choose your old wallpaper in System Settings > Wallpaper.")
                     .font(.callout).foregroundStyle(.quiet).fixedSize(horizontal: false, vertical: true)
             }
             if let wallpaperProblem { Label(wallpaperProblem, systemImage: "exclamationmark.circle").font(.callout) }
@@ -207,7 +212,10 @@ struct LockScreenPage: View {
             try MacWallpaper().use(picture, today: model.today)
             scene = nil
             // The first snow picture brings its snow. Afterwards the switch decides.
-            if isFirst { change { $0.hasSnow = true } }
+            change {
+                $0.scene = picture
+                if isFirst { $0.hasSnow = true }
+            }
         } catch {
             wallpaperProblem = error.localizedDescription
         }
@@ -217,6 +225,48 @@ struct LockScreenPage: View {
     private func refresh() {
         usedScene = MacWallpaper().current
         wallpaper = Wallpaper.current
+        saver = SaverInstaller().state
+        isSaverChosen = SaverInstaller.isChosen()
+    }
+
+    // MARK: Screen saver
+
+    private var screenSaver: some View {
+        VStack(alignment: .leading, spacing: 13) {
+            SectionHeading(title: "Screen saver")
+            Text("\(settings.scene.name) with the same snow. While your Mac is locked, your widgets are in front of it.")
+                .font(.callout).foregroundStyle(.quiet)
+            step(1, saver == .installed ? "Installed" : "Install the screen saver", isDone: saver == .installed) {
+                if saver == .installed {
+                    Button("Remove") { attempt { try SaverInstaller().remove() } }
+                } else {
+                    Button("Install") { attempt { try SaverInstaller().install() } }.buttonStyle(.borderedProminent)
+                }
+            }
+            if let saverProblem { Label(saverProblem, systemImage: "exclamationmark.circle").font(.callout) }
+            Divider()
+            step(2, isSaverChosen == true ? "Chosen as your screen saver" : "Click Screen Saver… at the top of the page, then MAC Widgets",
+                 isDone: isSaverChosen == true) {
+                Button("Open…") { NSWorkspace.shared.open(URL(string: "x-apple.systempreferences:com.apple.Wallpaper-Settings.extension")!) }
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .vibePanel(vibe)
+    }
+
+    private func step(_ number: Int, _ text: String, isDone: Bool, @ViewBuilder action: () -> some View) -> some View {
+        HStack(spacing: 12) {
+            Image(systemName: isDone ? "checkmark.circle.fill" : "\(number).circle").font(.system(size: 18))
+                .foregroundStyle(isDone ? AnyShapeStyle(.planner) : AnyShapeStyle(.quiet)).accessibilityHidden(true)
+            Text(text).frame(maxWidth: .infinity, alignment: .leading).fixedSize(horizontal: false, vertical: true)
+            action()
+        }
+    }
+
+    private func attempt(_ action: () throws -> Void) {
+        saverProblem = nil
+        do { try action() } catch { saverProblem = error.localizedDescription }
+        refresh()
     }
 
     private func tile(_ name: String, _ picture: SnowScene?, @ViewBuilder art: () -> some View) -> some View {

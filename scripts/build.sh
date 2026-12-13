@@ -49,6 +49,7 @@ export SDKROOT="$SDK"
 CACHE="$HOME/Library/Caches/MACWidgets"
 APP="$CACHE/stage/MAC Widgets.app"
 APPEX="$APP/Contents/PlugIns/MACWidgetsExtension.appex"
+SAVER="$APP/Contents/PlugIns/MAC Widgets.saver"
 ICONSET="$CACHE/stage/MACWidgets.iconset"
 
 # SWIFT_OPTIONS is empty or one option, so it must not be quoted.
@@ -57,11 +58,17 @@ build=("$TOOLS/usr/bin/swift" build $SWIFT_OPTIONS --package-path "$ROOT" --scra
 BIN="$("${build[@]}" --show-bin-path)"
 
 rm -rf "$CACHE/stage"
-mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources" "$APPEX/Contents/MacOS" "$APPEX/Contents/Resources" "$ICONSET"
+mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources" "$APPEX/Contents/MacOS" "$APPEX/Contents/Resources" "$ICONSET" \
+    "$SAVER/Contents/MacOS" "$SAVER/Contents/Resources"
 cp "$ROOT/Support/App-Info.plist" "$APP/Contents/Info.plist"
 cp "$BIN/MACWidgetsApp" "$APP/Contents/MacOS/MAC Widgets"
 cp "$ROOT/Support/Widget-Info.plist" "$APPEX/Contents/Info.plist"
 cp "$BIN/MACWidgetsExtension" "$APPEX/Contents/MacOS/"
+cp "$ROOT/Support/Saver-Info.plist" "$SAVER/Contents/Info.plist"
+cp "$BIN/MACWidgetsSaver" "$SAVER/Contents/MacOS/"
+# The small picture in System Settings.
+cp "$ROOT/Support/SaverThumbnail.png" "$SAVER/Contents/Resources/thumbnail@2x.png"
+sips -z 58 90 "$ROOT/Support/SaverThumbnail.png" --out "$SAVER/Contents/Resources/thumbnail.png" >/dev/null
 cp "$ROOT/LICENSE" "$APP/Contents/Resources/"
 # Runs inside Apple's perl, which needs its own kind of processor code (arm64e). swift build cannot make that.
 # A loadable bundle and not a dylib: Homebrew rewrites dylibs, which would break the signature of the app.
@@ -69,7 +76,7 @@ mkdir -p "$APP/Contents/Frameworks"
 "$TOOLS/usr/bin/clang" -bundle -fobjc-arc -O2 -Wall -Wextra -framework Foundation \
     -arch arm64 -arch arm64e -arch x86_64 -isysroot "$SDK" -mmacosx-version-min=26.0 \
     "$ROOT/Sources/MediaBridge/MediaBridge.m" -o "$APP/Contents/Frameworks/MediaBridge.so"
-for info in "$APP/Contents/Info.plist" "$APPEX/Contents/Info.plist"; do
+for info in "$APP/Contents/Info.plist" "$APPEX/Contents/Info.plist" "$SAVER/Contents/Info.plist"; do
     plutil -replace CFBundleShortVersionString -string "$VERSION" "$info"
     plutil -replace CFBundleVersion -string "$BUILD" "$info"
 done
@@ -86,6 +93,7 @@ xattr -cr "$APP"
 
 # Inside out: what is inside first, then the app that contains it.
 codesign --force --sign - --timestamp=none --options runtime "$APP/Contents/Frameworks/MediaBridge.so"
+codesign --force --sign - --timestamp=none --options runtime "$SAVER"
 codesign --force --sign - --timestamp=none --options runtime \
     --entitlements "$ROOT/Support/Widget.entitlements" "$APPEX"
 codesign --force --sign - --timestamp=none --options runtime "$APP"

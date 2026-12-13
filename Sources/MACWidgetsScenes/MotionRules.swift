@@ -24,4 +24,11 @@ public struct MotionRules: Equatable, Sendable {
     }
 
     public var isPaused: Bool { reduceMotion || lowPower || onBattery || isLocked || isAsleep || isHidden }
+
+    /// What happens on the lock screen is there because the Mac is locked.
+    public var forLockScreen: MotionRules {
+        var rules = self
+        rules.isLocked = false
+        return rules
+    }
 }

@@ -57,6 +57,8 @@ public struct LockScreenSettings: Codable, Equatable, Sendable {
 
     public var isOn = true
     public private(set) var items: [Item] = []
+    /// Of the screen saver, and of the wallpaper if the person wants that.
+    public var scene = SnowScene.night
     public var hasSnow = false
     /// Everything else can only be read while the Mac is locked.
     public var hasMusicButtons = true
@@ -71,6 +73,7 @@ public struct LockScreenSettings: Codable, Equatable, Sendable {
         let values = try decoder.container(keyedBy: CodingKeys.self)
         let standard = LockScreenSettings()
         isOn = values.value(.isOn, or: standard.isOn)
+        scene = values.value(.scene, or: standard.scene)
         hasSnow = values.value(.hasSnow, or: standard.hasSnow)
         hasMusicButtons = values.value(.hasMusicButtons, or: standard.hasMusicButtons)
         // Placed one by one, so that not even a broken file can put two widgets in the same place.

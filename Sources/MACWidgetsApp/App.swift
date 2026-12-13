@@ -81,6 +81,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
         UNUserNotificationCenter.current().delegate = self
         updates.start()
         songs.start()
+        // After an update of the app, the saver in the person's folder is the old one.
+        try? SaverInstaller().update()
         // Started by the Mac at login, the app stays quietly in the menu bar.
         let atLogin = NSAppleEventManager.shared().currentAppleEvent?.isLoginLaunch ?? false
         if !receivedLink && !atLogin { openEditor() }

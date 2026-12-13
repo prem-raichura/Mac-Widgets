@@ -4,15 +4,6 @@ import MACWidgetsCore
 import MACWidgetsScenes
 import SwiftUI
 
-extension MotionRules {
-    /// What happens on the lock screen is there because the Mac is locked.
-    var forLockScreen: MotionRules {
-        var rules = self
-        rules.isLocked = false
-        return rules
-    }
-}
-
 extension CardSize {
     var name: String {
         switch self {
@@ -90,7 +81,7 @@ struct LockScreenLayer {
 
 /// Shows the chosen widgets while the Mac is locked. Each has a window of its own, so that nothing else is covered.
 @MainActor
-final class LockScreen {
+final class LockScreen: NSObject {
     struct Plan: Equatable {
         var items: [LockScreenSettings.Item]
         var hasMusicButtons: Bool
@@ -133,39 +124,109 @@ final class LockScreen {
     private let songs: SongWatcher
     private lazy var layer = LockScreenLayer()
     private var plan: Plan?
-    private var windows: [NSWindow] = []
+    private(set) var windows: [NSWindow] = []
+    /// The lock screen is disappearing, and the widgets with it.
+    private(set) var isFadedOut = false
+    private var hasLeft = false
     private var wandering: Task<Void, Never>?
+    private var waiting: Task<Void, Never>?
+    private let patience: Duration
 
-    init(model: AppModel, gitHub: GitHubAccount, songs: SongWatcher) {
+    init(model: AppModel, gitHub: GitHubAccount, songs: SongWatcher, center: NotificationCenter = DistributedNotificationCenter.default(),
+         patience: Duration = .milliseconds(500)) {
         self.model = model
         self.gitHub = gitHub
         self.songs = songs
+        self.patience = patience
+        super.init()
+        // In this order within 35 thousandths of a second.
+        listen(to: "com.apple.screenLockUIIsHidden", in: center, #selector(fadeOut))
+        listen(to: "com.apple.shieldWindowLowered", in: center, #selector(leave))
+        listen(to: "com.apple.screenIsUnlocked", in: center, #selector(leave))
+        listen(to: "com.apple.screenIsLocked", in: center, #selector(comeBack))
         Task { [weak self] in
             let changes = NotificationCenter.default.notifications(named: NSApplication.didChangeScreenParametersNotification)
             for await _ in changes.map({ _ in }) { self?.rebuild() }
         }
     }
 
+    /// Called directly, because the desktop is drawn again after an unlock. Waiting for that would keep the widgets there.
+    private func listen(to name: String, in center: NotificationCenter, _ action: Selector) {
+        let name = Notification.Name(name)
+        if let system = center as? DistributedNotificationCenter {
+            system.addObserver(self, selector: action, name: name, object: nil, suspensionBehavior: .deliverImmediately)
+        } else {
+            center.addObserver(self, selector: action, name: name, object: nil)
+        }
+    }
+
     func update(_ plan: Plan?) {
+        if plan == nil { hasLeft = false }
         guard plan != self.plan else { return }
         self.plan = plan
         rebuild()
     }
 
-    private func rebuild() {
+    // MARK: Unlock
+
+    /// Together with the lock screen. It also hides when nobody types a password, and then the widgets come back.
+    @objc private func fadeOut() {
+        guard !windows.isEmpty else { return }
+        isFadedOut = true
+        fade(to: 0, in: 0.15)
+        waiting?.cancel()
+        waiting = Task {
+            try? await Task.sleep(for: patience)
+            guard !Task.isCancelled else { return }
+            isFadedOut = false
+            fade(to: 1, in: 0.25)
+        }
+    }
+
+    @objc private func leave() {
+        hasLeft = true
+        closeAll()
+        CATransaction.flush()
+    }
+
+    /// Locked again before anybody noticed the unlock.
+    @objc private func comeBack() {
+        guard hasLeft else { return }
+        hasLeft = false
+        rebuild()
+    }
+
+    private func fade(to opacity: Double, in seconds: Double) {
+        NSAnimationContext.runAnimationGroup { context in
+            context.duration = seconds
+            windows.forEach { $0.contentView?.animator().alphaValue = opacity }
+        }
+        CATransaction.flush()
+    }
+
+    private func closeAll() {
         wandering?.cancel()
+        waiting?.cancel()
         windows.forEach { $0.close() }
         windows = []
-        guard let plan, let layer else { return }
+        isFadedOut = false
+    }
+
+    private func rebuild() {
+        closeAll()
+        guard let plan, !hasLeft, let layer else { return }
         for screen in NSScreen.screens {
             // In front of the clock. macOS draws the wallpaper and the clock in one window, so there is no place between them.
             if let snow = plan.snow { windows.append(makeSnow(snow, on: screen.frame)) }
             windows += plan.items.map { makeCard($0, plan, on: screen.frame) }
         }
         for window in windows {
+            window.contentView?.wantsLayer = true
+            window.contentView?.alphaValue = 0
             window.orderFrontRegardless()
             layer.take(window)
         }
+        fade(to: 1, in: 0.25)
         wandering = Task { await wander() }
     }
 

@@ -1,15 +1,16 @@
 import AppKit
 import IOKit.ps
-import MACWidgetsScenes
 import Observation
 
 /// Keeps track of everything that stops movement on this Mac, except whether one window is visible.
 @MainActor @Observable
-final class MotionWatcher {
-    private(set) var rules = MotionRules()
+public final class MotionWatcher {
+    public private(set) var rules = MotionRules()
     @ObservationIgnored private(set) var powerSource: CFRunLoopSource?
 
-    func start() {
+    public init() {}
+
+    public func start() {
         update()
         // The app can also start while the Mac is locked.
         rules.isLocked = (CGSessionCopyCurrentDictionary() as? [String: Any])?["CGSSessionScreenIsLocked"] as? Bool ?? false
