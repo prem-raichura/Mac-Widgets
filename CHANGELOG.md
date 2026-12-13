@@ -4,6 +4,8 @@ All notable changes to MAC Widgets. Versions follow [Semantic Versioning](https:
 
 ## Unreleased
 
+## 2.6.0 (2026-12-13)
+
 ### Added
 
 - Now Playing: cover, title, progress and buttons for every music and media player, in an app or in the browser. In three sizes, in Vibe and in the menu bar panel.
