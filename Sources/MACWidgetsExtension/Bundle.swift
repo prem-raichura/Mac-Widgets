@@ -22,5 +22,8 @@ struct MACWidgetsBundle: WidgetBundle {
         GitHubCommitsWidget()
         GitHubContributionsWidget()
         NowPlayingWidget()
+        WeatherWidget()
+        MoonWidget()
+        FocusWidget()
     }
 }

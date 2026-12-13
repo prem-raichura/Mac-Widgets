@@ -18,6 +18,8 @@ struct MenuView: View {
                 SongLine(songs: songs)
                 Divider()
             }
+            FocusLine(model: model)
+            Divider()
             ScrollView {
                 VStack(alignment: .leading, spacing: 18) {
                     if let goal = model.data.mainGoal {

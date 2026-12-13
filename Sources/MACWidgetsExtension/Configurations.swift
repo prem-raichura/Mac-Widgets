@@ -94,3 +94,15 @@ struct GitHubContributionsWidget: Widget {
 struct NowPlayingWidget: Widget {
     var body: some WidgetConfiguration { configuration(.song, "What is playing in any app, with buttons for it.") }
 }
+
+struct WeatherWidget: Widget {
+    var body: some WidgetConfiguration { configuration(.weather, "The weather of your city, now and in the next hours.") }
+}
+
+struct MoonWidget: Widget {
+    var body: some WidgetConfiguration { configuration(.moon, "The phase of the moon and the next full moon.") }
+}
+
+struct FocusWidget: Widget {
+    var body: some WidgetConfiguration { configuration(.focus, "A focus timer with rests, started from the desktop.") }
+}

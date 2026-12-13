@@ -1,5 +1,8 @@
 import Foundation
 
+/// What the buttons of the focus widget do. One button starts, pauses and goes on.
+public enum FocusAction: String, CaseIterable, Sendable { case toggle, skip, stop }
+
 public struct FocusSettings: Codable, Equatable, Sendable {
     public static let focusRange = 5...120
     public static let restRange = 1...60

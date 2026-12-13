@@ -7,6 +7,7 @@ public enum DeepLink: Equatable, Sendable {
     case vibe(VibePage)
     case markHabitDone(UUID)
     case song(SongAction)
+    case focus(FocusAction)
     /// Opens Widget Studio on one widget.
     case studio(StudioKind)
 
@@ -19,6 +20,7 @@ public enum DeepLink: Equatable, Sendable {
         case .vibe(let page): URL(string: "\(Self.scheme)://vibe/\(page.rawValue)")!
         case .markHabitDone(let id): URL(string: "\(Self.scheme)://habit/\(id.uuidString)/done")!
         case .song(let action): URL(string: "\(Self.scheme)://song/\(action.rawValue)")!
+        case .focus(let action): URL(string: "\(Self.scheme)://focus/\(action.rawValue)")!
         case .studio(let kind): URL(string: "\(Self.scheme)://studio/\(kind.rawValue)")!
         }
     }
@@ -41,6 +43,9 @@ public enum DeepLink: Equatable, Sendable {
         case "song" where path.count == 1:
             guard let action = SongAction(rawValue: path[0]) else { return nil }
             self = .song(action)
+        case "focus" where path.count == 1:
+            guard let action = FocusAction(rawValue: path[0]) else { return nil }
+            self = .focus(action)
         case "studio" where path.count == 1:
             guard let kind = StudioKind(rawValue: path[0]) else { return nil }
             self = .studio(kind)

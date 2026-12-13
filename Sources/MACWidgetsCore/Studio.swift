@@ -5,6 +5,7 @@ public enum StudioKind: String, Codable, CaseIterable, Identifiable, Sendable {
     case heatmap = "goal-heatmap", study = "study-days", weekly = "weekly-target"
     case commits = "github-commits", contributions = "github-contributions"
     case song = "now-playing"
+    case weather, moon, focus = "focus-timer"
     case goal1 = "countdown.1", goal2 = "countdown.2", goal3 = "countdown.3"
     case habitMap = "habit-heatmap", streak = "habit", calendar = "habit-calendar"
     case number, milestone = "days-since", today, list = "goal-list", deadlines = "weekly-deadlines", year
@@ -19,6 +20,9 @@ public enum StudioKind: String, Codable, CaseIterable, Identifiable, Sendable {
         case .commits: "GitHub Commits"
         case .contributions: "GitHub Contributions"
         case .song: "Now Playing"
+        case .weather: "Weather"
+        case .moon: "Moon"
+        case .focus: "Focus"
         case .goal1: "Goal 1"
         case .goal2: "Goal 2"
         case .goal3: "Goal 3"

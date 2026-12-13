@@ -11,7 +11,7 @@ public enum CardSize: String, Codable, CaseIterable, Sendable {
 public extension StudioKind {
     var cardSizes: [CardSize] {
         switch self {
-        case .goal1, .goal2, .goal3: [.small]
+        case .goal1, .goal2, .goal3, .moon: [.small]
         case .heatmap, .habitMap, .contributions, .song: [.small, .medium, .large]
         case .calendar, .list, .deadlines: [.medium, .large]
         default: [.small, .medium]

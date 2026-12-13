@@ -95,6 +95,13 @@ public struct Weather: Codable, Equatable, Sendable {
         public let temperature: Double
         public let code: Int
         public let isDay: Bool
+
+        public init(time: Date, temperature: Double, code: Int, isDay: Bool) {
+            self.time = time
+            self.temperature = temperature
+            self.code = code
+            self.isDay = isDay
+        }
     }
 
     public struct Forecast: Codable, Equatable, Sendable {
@@ -105,6 +112,15 @@ public struct Weather: Codable, Equatable, Sendable {
         public let code: Int
         public let sunrise: Date?
         public let sunset: Date?
+
+        public init(date: Date, high: Double, low: Double, code: Int, sunrise: Date?, sunset: Date?) {
+            self.date = date
+            self.high = high
+            self.low = low
+            self.code = code
+            self.sunrise = sunrise
+            self.sunset = sunset
+        }
     }
 
     public let place: String
@@ -116,6 +132,19 @@ public struct Weather: Codable, Equatable, Sendable {
     public let isDay: Bool
     public let hours: [Hour]
     public let days: [Forecast]
+
+    public init(place: String, timezone: String, unit: TemperatureUnit, fetchedAt: Date, temperature: Double, code: Int, isDay: Bool,
+                hours: [Hour], days: [Forecast]) {
+        self.place = place
+        self.timezone = timezone
+        self.unit = unit
+        self.fetchedAt = fetchedAt
+        self.temperature = temperature
+        self.code = code
+        self.isDay = isDay
+        self.hours = hours
+        self.days = days
+    }
 
     private struct Answer: Decodable {
         struct Current: Decodable { var temperature_2m: Double?; var weather_code: Int?; var is_day: Int? }

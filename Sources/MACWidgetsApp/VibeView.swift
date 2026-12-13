@@ -23,6 +23,8 @@ struct VibeView: View {
                 case .now: VibeNow(model: model, gitHub: gitHub, songs: songs, width: width - 2 * 52 - scrollBar)
                 case .github: GitHubPage(model: model, gitHub: gitHub)
                 case .songs: SongsPage(model: model, gitHub: gitHub, songs: songs)
+                case .weather: WeatherPage(model: model, gitHub: gitHub)
+                case .focus: FocusPage(model: model, gitHub: gitHub)
                 case .lock: LockScreenPage(model: model, gitHub: gitHub, songs: songs, rest: rest)
                 case .themes: ThemesPage(model: model, rest: rest)
                 }
@@ -94,26 +96,38 @@ struct LiveCard: View {
     var action: (() -> Void)?
     @State private var photo: CGImage?
     @State private var cover: CGImage?
+    @State private var storedWeather: Weather?
+    @Environment(WeatherService.self) private var weatherService: WeatherService?
+    @Environment(FocusController.self) private var focus: FocusController?
 
     var body: some View {
         let width = family == .systemSmall ? 164.0 : 344, height = family == .systemLarge ? 344.0 : 164
         // Draws again from time to time, because a card also says when its counts are old.
         let card = TimelineView(.periodic(from: .now, by: 300)) { time in
             WidgetCard(kind: kind, entry: GoalEntry(date: time.date, data: model.data, photo: photo, github: gitHub.activity,
-                                                   song: songs?.song, cover: cover),
-                       family: family, preview: true, isInteractive: kind == .song && hasMusicButtons,
+                                                   song: songs?.song, cover: cover, weather: weatherService?.weather ?? storedWeather),
+                       family: family, preview: true, isInteractive: (kind == .song && hasMusicButtons) || (kind == .focus && !isOnPicture),
                        isOnPicture: isOnPicture)
         }
             .task(id: model.data.studio.look(kind).photo) { photo = model.photo(model.data.studio.look(kind).photo) }
             .task(id: songs?.song?.cover) { cover = model.cover(songs?.song) }
+            // Without the service, as on the lock screen, the kept weather.
+            .task(id: kind) { if kind == .weather { storedWeather = Store().loadWeather() } }
             .overlay { RoundedRectangle(cornerRadius: 24).strokeBorder(.primary.opacity(0.09)) }
             .scaleEffect(scale, anchor: .topLeading)
             .frame(width: width * scale, height: height * scale, alignment: .topLeading)
         // The song card has buttons of its own. They work here as on the desktop.
         let live = card.environment(\.openURL, OpenURLAction { url in
-            guard let songs, case .song(let command) = DeepLink(url: url) else { return .systemAction }
-            songs.perform(command)
-            return .handled
+            switch DeepLink(url: url) {
+            case .song(let command)?:
+                songs?.perform(command)
+                return .handled
+            case .focus(let action)?:
+                focus?.perform(action)
+                return .handled
+            default:
+                return .systemAction
+            }
         })
         if let action {
             Button(action: action) { live.contentShape(.rect(cornerRadius: 24 * scale)) }.buttonStyle(CardButtonStyle())
@@ -151,6 +165,8 @@ private struct VibeNow: View {
             LiveCard(kind: .commits, family: .systemMedium, model: model, gitHub: gitHub, scale: scale) { model.show(.vibe(.github)) }
             LiveCard(kind: .contributions, family: .systemMedium, model: model, gitHub: gitHub, scale: scale) { model.show(.vibe(.github)) }
             LiveCard(kind: .song, family: .systemMedium, model: model, gitHub: gitHub, songs: songs, scale: scale) { model.show(.vibe(.songs)) }
+            LiveCard(kind: .weather, family: .systemMedium, model: model, gitHub: gitHub, scale: scale) { model.show(.vibe(.weather)) }
+            LiveCard(kind: .focus, family: .systemMedium, model: model, gitHub: gitHub, scale: scale) { model.show(.vibe(.focus)) }
             Button { model.show(.vibe(.themes)) } label: {
                 themeCard.scaleEffect(scale, anchor: .topLeading)
                     .frame(width: 344 * scale, height: 164 * scale, alignment: .topLeading)

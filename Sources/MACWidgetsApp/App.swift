@@ -11,6 +11,7 @@ struct MACWidgetsApp: App {
     var body: some Scene {
         MenuBarExtra {
             MenuView(model: delegate.model, updates: delegate.updates, songs: delegate.songs, openEditor: delegate.openEditor)
+                .environment(delegate.focus)
         } label: {
             Image(nsImage: Self.menuBarIcon)
                 .accessibilityLabel("MAC Widgets")
@@ -68,6 +69,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
     private let desktop = DesktopScene()
     private lazy var lockScreen = LockScreen(model: model, gitHub: gitHub, songs: songs)
     private lazy var wallpaper = WallpaperKeeper(model: model)
+    private(set) lazy var weather = WeatherService(model: model)
+    private(set) lazy var focus = FocusController(model: model)
     private var editor: NSWindow?
 
     private var receivedLink = false
@@ -79,6 +82,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
         followDesktop()
         followLock()
         wallpaper.start()
+        weather.start()
+        focus.start()
         followDock()
         UNUserNotificationCenter.current().delegate = self
         updates.start()
@@ -197,6 +202,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
             case .studio(let kind):
                 model.openStudio(kind)
                 openEditor()
+            case .focus(let action):
+                focus.perform(action)
+                giveFocusBack()
             case .song(let action):
                 songs.perform(action)
                 giveFocusBack()
@@ -224,7 +232,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
     func openEditor() {
         model.refreshToday()
         if editor == nil {
-            editor = EditorView.makeWindow(for: model, gitHub: gitHub, motion: motion, updates: updates, songs: songs, wallpaper: wallpaper)
+            editor = EditorView.makeWindow(for: model, gitHub: gitHub, motion: motion, updates: updates, songs: songs, wallpaper: wallpaper,
+                                           weather: weather, focus: focus)
             NotificationCenter.default.addObserver(self, selector: #selector(editorWillClose),
                                                    name: NSWindow.willCloseNotification, object: editor)
         }

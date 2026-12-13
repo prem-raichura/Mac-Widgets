@@ -31,7 +31,7 @@ struct GitHubClient: Sendable {
     /// GitHub > Settings > Developer settings > OAuth Apps, with the device flow switched on.
     static let appID = "Ov23liHj2bHSf64AodXT"
 
-    typealias Transport = @Sendable (URLRequest) async throws -> (Data, HTTPURLResponse)
+    typealias Transport = Network.Transport
 
     enum Poll: Equatable, Sendable {
         case waiting
@@ -230,25 +230,5 @@ struct GitHubClient: Sendable {
         return .limited(until: now().addingTimeInterval(60))
     }
 
-    /// Keeps nothing on disk and follows no redirects, so a token cannot end up at another address.
-    static let live: Transport = { request in
-        let (data, response) = try await session.data(for: request)
-        guard let response = response as? HTTPURLResponse else { throw URLError(.badServerResponse) }
-        return (data, response)
-    }
-
-    private static let session: URLSession = {
-        let settings = URLSessionConfiguration.ephemeral
-        settings.httpCookieStorage = nil
-        settings.urlCache = nil
-        settings.urlCredentialStorage = nil
-        settings.timeoutIntervalForRequest = 20
-        settings.timeoutIntervalForResource = 40
-        return URLSession(configuration: settings, delegate: RefuseRedirects(), delegateQueue: nil)
-    }()
-
-    private final class RefuseRedirects: NSObject, URLSessionTaskDelegate {
-        func urlSession(_ session: URLSession, task: URLSessionTask, willPerformHTTPRedirection response: HTTPURLResponse,
-                        newRequest request: URLRequest) async -> URLRequest? { nil }
-    }
+    static let live: Transport = Network.live
 }

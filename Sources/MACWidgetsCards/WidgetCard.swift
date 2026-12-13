@@ -175,6 +175,9 @@ public struct WidgetCard: View {
         case .weekly: WeeklyTargetCard(entry: entry, family: family)
         case .commits: GitHubCommitsCard(entry: entry, family: family)
         case .contributions: GitHubContributionsCard(entry: entry, family: family)
+        case .weather: WeatherCard(entry: entry, family: family)
+        case .moon: MoonCard(entry: entry)
+        case .focus: FocusCard(entry: entry, family: family, hasButtons: !isOnPicture || isInteractive)
         case .song: SongCard(entry: entry, family: family, isInApp: preview, hasButtons: !isOnPicture || isInteractive)
         }
     }
