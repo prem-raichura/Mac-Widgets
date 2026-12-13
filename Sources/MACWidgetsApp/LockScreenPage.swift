@@ -11,6 +11,8 @@ struct LockScreenPage: View {
     let songs: SongWatcher
 
     @State private var state = SaverInstaller.State.missing
+    /// Nil when macOS does not say it.
+    @State private var isChosen: Bool?
     /// Minutes until macOS starts a saver. Zero is never, nil is macOS's own standard.
     @State private var idleMinutes: Int?
     @State private var problem: String?
@@ -78,7 +80,8 @@ struct LockScreenPage: View {
             }
             if let problem { Text(problem).font(.callout) }
             Divider()
-            step(2, "Choose MAC Widgets as your screen saver") {
+            step(2, isChosen == true ? "Chosen as your screen saver" : "Click Screen Saver… at the top of the page, then MAC Widgets",
+                 isDone: isChosen == true) {
                 Button("Open…") { open("com.apple.Wallpaper-Settings.extension") }
             }
             Divider()
@@ -91,6 +94,9 @@ struct LockScreenPage: View {
                     NSWorkspace.shared.open(URL(filePath: "/System/Library/CoreServices/ScreenSaverEngine.app"))
                 }
                 .buttonStyle(AddLinkStyle())
+                if isChosen == false {
+                    Text("Your Mac still uses another screen saver. Do step 2 first.").font(.callout).foregroundStyle(.quiet)
+                }
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -124,6 +130,7 @@ struct LockScreenPage: View {
 
     private func refresh() {
         state = SaverInstaller().state
+        isChosen = SaverInstaller.isChosen()
         CFPreferencesSynchronize("com.apple.screensaver" as CFString, kCFPreferencesCurrentUser, kCFPreferencesCurrentHost)
         let seconds = CFPreferencesCopyValue("idleTime" as CFString, "com.apple.screensaver" as CFString,
                                              kCFPreferencesCurrentUser, kCFPreferencesCurrentHost) as? Int

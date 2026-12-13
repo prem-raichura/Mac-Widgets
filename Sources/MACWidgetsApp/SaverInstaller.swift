@@ -37,6 +37,15 @@ struct SaverInstaller {
         return Self.info(of: target)?["CFBundleIdentifier"] as? String == Self.identifier ? .installed : .occupied
     }
 
+    /// Where macOS keeps the chosen wallpaper and screen saver. Read only: changing it by hand could lose a wallpaper.
+    static let choices = URL.applicationSupportDirectory.appending(path: "com.apple.wallpaper/Store/Index.plist")
+
+    /// Nil when this version of macOS keeps its choice somewhere else.
+    static func isChosen(in file: URL = choices) -> Bool? {
+        guard let data = try? Data(contentsOf: file) else { return nil }
+        return [name, name.replacing(" ", with: "%20")].contains { data.range(of: Data($0.utf8)) != nil }
+    }
+
     func install() throws {
         guard state != .occupied else { throw Problem.occupied }
         guard let source, Self.info(of: source) != nil else { throw Problem.incomplete }

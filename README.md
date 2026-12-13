@@ -63,7 +63,7 @@ git clone https://github.com/prem-raichura/Mac-Widgets.git && cd Mac-Widgets && 
 
 For the GitHub widgets, open **Vibe > GitHub** and click **Connect GitHub**. For songs, switch on **Vibe > Songs**.
 
-For the lock screen, open **Vibe > Lock Screen**, choose your widgets and follow the three steps there.
+For the lock screen, open **Vibe > Lock Screen**, choose your widgets and follow the three steps there. In System Settings, the screen savers are behind the button **Screen Saver…** on the Wallpaper page.
 
 ## Widgets
 
