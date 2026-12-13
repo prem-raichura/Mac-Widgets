@@ -18,6 +18,8 @@ public struct Song: Codable, Equatable, Sendable {
     /// In seconds, at the moment it was measured.
     public var position: Double
     public var measured: Date
+    /// 1 is the normal speed.
+    public var rate = 1.0
     public var cover: UUID?
     /// A dark colour from the cover, for a background behind white text.
     public var tint: UInt32?
@@ -36,12 +38,18 @@ public struct Song: Codable, Equatable, Sendable {
         self.tint = tint
     }
 
-    private var start: Date { measured.addingTimeInterval(-position) }
+    private var speed: Double { rate.isFinite && rate > 0 ? rate : 1 }
+    private var start: Date { measured.addingTimeInterval(-position / speed) }
 
     /// From its beginning to its end, so that a widget can move the bar by itself.
     public var span: ClosedRange<Date>? {
         guard isPlaying, let duration, duration > position else { return nil }
-        return start...start.addingTimeInterval(duration)
+        return start...start.addingTimeInterval(duration / speed)
+    }
+
+    public func position(at date: Date) -> Double {
+        guard isPlaying else { return position }
+        return min(duration ?? .infinity, position + max(0, date.timeIntervalSince(measured)) * speed)
     }
 
     /// How far it was when it was measured, from 0 to 1.
@@ -60,7 +68,7 @@ public struct Song: Codable, Equatable, Sendable {
     public func differs(from other: Song?) -> Bool {
         guard let other else { return true }
         guard title == other.title, artist == other.artist, album == other.album, player == other.player,
-              isPlaying == other.isPlaying, duration == other.duration, cover == other.cover else { return true }
+              isPlaying == other.isPlaying, duration == other.duration, rate == other.rate, cover == other.cover else { return true }
         let jump = isPlaying ? start.timeIntervalSince(other.start) : position - other.position
         return abs(jump) > 4
     }

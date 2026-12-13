@@ -115,7 +115,8 @@ public struct SongCover: View {
     public var body: some View {
         ZStack {
             if let picture {
-                Image(decorative: picture, scale: 1).resizable().scaledToFill()
+                // In tinted and clear widgets, macOS would fill the picture with one colour.
+                Image(decorative: picture, scale: 1).resizable().widgetAccentedRenderingMode(.desaturated).scaledToFill()
             } else {
                 Color.primary.opacity(0.1)
                 Image(systemName: "music.note").font(.system(size: side * 0.36)).foregroundStyle(.quiet)

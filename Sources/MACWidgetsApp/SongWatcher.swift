@@ -28,7 +28,7 @@ final class MediaBridgeProcess: MediaSource, @unchecked Sendable {
 
     func start(line: @escaping @Sendable (Data) -> Void, end: @escaping @Sendable (Bool) -> Void) {
         stop()
-        guard let library = Bundle.main.privateFrameworksURL?.appending(path: "libMediaBridge.dylib"),
+        guard let library = Bundle.main.privateFrameworksURL?.appending(path: "MediaBridge.so"),
               FileManager.default.fileExists(atPath: library.path) else { return end(false) }
         // Writing to a bridge that has just ended must not end the app.
         signal(SIGPIPE, SIG_IGN)
@@ -108,7 +108,10 @@ final class SongWatcher {
         var duration: Double?
         var elapsed: Double?
         var measured: Double?
+        var rate: Double?
         var playing: Bool?
+        /// Names the picture. The picture itself comes only once.
+        var cover: String?
         var picture: String?
     }
 
@@ -127,8 +130,10 @@ final class SongWatcher {
     /// Goes up with every start and stop. Anything from an earlier run is late and does not count.
     @ObservationIgnored private var run = 0
     @ObservationIgnored private var failures = 0
-    @ObservationIgnored private var latest: Report?
-    @ObservationIgnored private var picture: String?
+    @ObservationIgnored private var picture: (name: String, data: String)?
+    /// The name of the picture that the current song shows.
+    @ObservationIgnored private var coverName = ""
+    @ObservationIgnored private var unsettledSince: ContinuousClock.Instant?
     @ObservationIgnored private var settling: Task<Void, Never>?
     @ObservationIgnored private var waiting: (action: SongAction, since: ContinuousClock.Instant)?
 
@@ -163,7 +168,7 @@ final class SongWatcher {
     func quit() {
         halt()
         guard var last = song, last.isPlaying else { return }
-        last.position = min(last.duration ?? .infinity, last.position + max(0, Date.now.timeIntervalSince(last.measured)))
+        last.position = last.position(at: .now)
         last.measured = .now
         last.isPlaying = false
         try? store.saveSong(last, cover: nil)
@@ -196,7 +201,7 @@ final class SongWatcher {
         run += 1
         settling?.cancel()
         source.stop()
-        latest = nil
+        unsettledSince = nil
         picture = nil
         waiting = nil
     }
@@ -217,8 +222,11 @@ final class SongWatcher {
     }
 
     private func clear() {
-        let hadSong = song != nil
+        // After a restart, the widget may still show the song from before.
+        let hadSong = song != nil || store.loadSong() != nil
         song = nil
+        coverName = ""
+        waiting = nil
         try? store.deleteSong()
         if hadSong { reloadWidgets() }
     }
@@ -226,35 +234,42 @@ final class SongWatcher {
     /// Players report one change in several steps, so the last one counts after a short rest.
     private func receive(_ data: Data, in current: Int) {
         guard current == run, let report = try? JSONDecoder().decode(Report.self, from: data) else { return }
-        if let new = report.picture {
-            picture = new
-        } else if report.title != latest?.title || report.artist != latest?.artist {
-            picture = nil
-        }
-        latest = report
+        if let name = report.cover, let data = report.picture { picture = (name, data) }
+        // Some players report their position all the time, so the rest has an end.
+        let since = unsettledSince ?? .now
+        unsettledSince = since
+        let pause = min(settle, max(.zero, settle * 3 - since.duration(to: .now)))
         settling?.cancel()
         settling = Task {
-            try? await Task.sleep(for: settle)
+            try? await Task.sleep(for: pause)
             if !Task.isCancelled { accept(report) }
         }
     }
 
     private func accept(_ report: Report) {
         failures = 0
+        unsettledSince = nil
         guard let title = report.title, !title.isEmpty else { return clear() }
         var new = Song(title: title, artist: report.artist, album: report.album, player: report.player.flatMap { playerName($0) },
                        isPlaying: report.playing ?? false, duration: report.duration.flatMap { $0 > 0 ? $0 : nil },
                        position: report.elapsed ?? 0, measured: report.measured.map(Date.init(timeIntervalSince1970:)) ?? .now)
+        if let rate = report.rate, rate > 0 { new.rate = rate }
         var cover: Data?
-        if let ready = picture.flatMap({ Data(base64Encoded: $0) }).flatMap(Cover.prepare) {
-            new.cover = UUID()
-            new.tint = ready.tint
-            cover = ready.picture
-        } else if title == song?.title, new.artist == song?.artist {
+        let name = report.cover ?? ""
+        // The same picture goes on, for example on an album. Between two reports it may be missing for a moment.
+        let keeps = name.isEmpty ? title == song?.title && new.artist == song?.artist : name == coverName
+        if keeps {
             new.cover = song?.cover
             new.tint = song?.tint
+        } else {
+            coverName = name
+            if let picture, picture.name == name, let ready = Data(base64Encoded: picture.data).flatMap(Cover.prepare) {
+                new.cover = UUID()
+                new.tint = ready.tint
+                cover = ready.picture
+            }
+            picture = nil
         }
-        picture = nil
         if new.differs(from: song), (try? store.saveSong(new, cover: cover)) != nil {
             song = new
             reloadWidgets()

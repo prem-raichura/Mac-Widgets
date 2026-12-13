@@ -4,6 +4,7 @@
 // this library, which writes one line of JSON for every change and reads commands, one word a line. It keeps
 // nothing, has no network code, and ends as soon as the app does.
 
+#import <CommonCrypto/CommonDigest.h>
 #import <Foundation/Foundation.h>
 #import <dlfcn.h>
 
@@ -37,11 +38,22 @@ static id field(NSDictionary *info, NSString *name, Class kind) {
 }
 
 static void setText(NSMutableDictionary *state, NSString *key, NSString *text) {
-    if (text.length > 0) state[key] = text.length > 400 ? [text substringToIndex:400] : text;
+    if (text.length == 0) return;
+    // Never in the middle of an emoji. Half a character cannot be written as JSON.
+    NSUInteger end = text.length > 400 ? [text rangeOfComposedCharacterSequenceAtIndex:400].location : text.length;
+    state[key] = [text substringToIndex:end];
 }
 
 static void setNumber(NSMutableDictionary *state, NSString *key, NSNumber *number) {
     if (number && isfinite(number.doubleValue) && number.doubleValue >= 0) state[key] = @(number.doubleValue);
+}
+
+/// The same for equal pictures only, whatever their format.
+static NSString *nameOf(NSData *picture) {
+    if (picture.length == 0 || picture.length > 8 * 1024 * 1024) return @"";
+    unsigned char digest[CC_SHA256_DIGEST_LENGTH];
+    CC_SHA256(picture.bytes, (CC_LONG)picture.length, digest);
+    return [[NSData dataWithBytes:digest length:12] base64EncodedStringWithOptions:0];
 }
 
 /// The app a person knows. A web page plays in a helper, whose parent is the browser.
@@ -68,12 +80,13 @@ static void report(void) {
                     setText(state, @"player", playerOf(client));
                     setNumber(state, @"duration", field(info, @"Duration", NSNumber.class));
                     setNumber(state, @"elapsed", field(info, @"ElapsedTime", NSNumber.class));
-                    setNumber(state, @"measured", @([field(info, @"Timestamp", NSDate.class) timeIntervalSince1970]));
+                    NSDate *measured = field(info, @"Timestamp", NSDate.class);
+                    if (measured) setNumber(state, @"measured", @(measured.timeIntervalSince1970));
+                    setNumber(state, @"rate", field(info, @"PlaybackRate", NSNumber.class));
                     state[@"playing"] = playing ? @YES : @NO;
                 }
                 NSData *cover = field(info, @"ArtworkData", NSData.class);
-                NSString *mark = cover.length > 0 && cover.length < 8 * 1024 * 1024
-                    ? [NSString stringWithFormat:@"%lu-%lu", (unsigned long)cover.length, (unsigned long)cover.hash] : @"";
+                NSString *mark = nameOf(cover);
                 if (state[@"title"]) state[@"cover"] = mark;
                 if ([state isEqualToDictionary:lastState]) return;
                 lastState = [state copy];
