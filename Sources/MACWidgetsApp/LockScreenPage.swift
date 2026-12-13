@@ -18,6 +18,7 @@ struct LockScreenPage: View {
     @State private var scene: SnowScene?
     /// The picture of ours that is the wallpaper of this Mac.
     @State private var usedScene: SnowScene?
+    @State private var wallpaper: URL?
     @State private var wallpaperProblem: String?
     /// Why the last change was not possible.
     @State private var note: String?
@@ -29,7 +30,7 @@ struct LockScreenPage: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 18) {
             VStack(alignment: .leading, spacing: 12) {
-                LockScreenEditor(model: model, gitHub: gitHub, songs: songs, isResting: rest != nil, scene: scene, display: NSScreen.main?.frame.size ?? CGSize(width: 1470, height: 956),
+                LockScreenEditor(model: model, gitHub: gitHub, songs: songs, isResting: rest != nil, scene: scene, wallpaper: wallpaper, display: NSScreen.main?.frame.size ?? CGSize(width: 1470, height: 956),
                                  selection: $selection, change: change)
                 controls
             }
@@ -46,8 +47,9 @@ struct LockScreenPage: View {
             }
         }
         .frame(maxWidth: 818)
-        .onAppear { usedScene = MacWallpaper().current }
-        .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in usedScene = MacWallpaper().current }
+        .onAppear(perform: refresh)
+        // Somebody may come back from System Settings with another wallpaper.
+        .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in refresh() }
     }
 
     private func change(_ change: (inout LockScreenSettings) -> Void) {
@@ -180,9 +182,9 @@ struct LockScreenPage: View {
             SectionHeading(title: "Picture")
             Text("Your lock screen shows the wallpaper of your Mac. Choose a picture, then click Use as wallpaper.").font(.callout).foregroundStyle(.quiet)
             FlowLayout(spacing: 12) {
-                tile("Your wallpaper", nil) { Wallpaper().id(usedScene) }
-                ForEach(SnowScene.allCases.filter { $0 != usedScene }) { scene in
-                    tile(scene.name, scene) {
+                tile("Your wallpaper", nil) { Wallpaper(file: wallpaper) }
+                ForEach(SnowScene.allCases) { scene in
+                    tile(scene == usedScene ? "\(scene.name), in use" : scene.name, scene) {
                         ThemeArt(.snow, scene: scene, day: model.today).frame(width: 1000, height: 625).scaleEffect(0.1)
                     }
                 }
@@ -200,14 +202,21 @@ struct LockScreenPage: View {
 
     private func use(_ picture: SnowScene) {
         wallpaperProblem = nil
+        let isFirst = usedScene == nil
         do {
             try MacWallpaper().use(picture, today: model.today)
-            usedScene = picture
             scene = nil
-            change { $0.hasSnow = true }
+            // The first snow picture brings its snow. Afterwards the switch decides.
+            if isFirst { change { $0.hasSnow = true } }
         } catch {
-            wallpaperProblem = "The wallpaper was not changed. \(error.localizedDescription)"
+            wallpaperProblem = error.localizedDescription
         }
+        refresh()
+    }
+
+    private func refresh() {
+        usedScene = MacWallpaper().current
+        wallpaper = Wallpaper.current
     }
 
     private func tile(_ name: String, _ picture: SnowScene?, @ViewBuilder art: () -> some View) -> some View {

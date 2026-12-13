@@ -96,6 +96,8 @@ final class LockScreen {
         var hasMusicButtons: Bool
         /// How much falls, or nil.
         var snow: Double?
+        /// Part of the plan, so that everything is built again when the display wakes up.
+        var isAsleep = false
 
         /// Anybody can stand in front of a locked Mac, so nothing else reacts.
         func takesClicks(_ kind: StudioKind) -> Bool { kind == .song && hasMusicButtons }
@@ -107,7 +109,7 @@ final class LockScreen {
               !settings.items.isEmpty || settings.hasSnow else { return nil }
         let rests = rules.forLockScreen.allowing(battery: vibe.movesOnBattery).isPaused
         return Plan(items: settings.items, hasMusicButtons: settings.hasMusicButtons,
-                    snow: settings.hasSnow && !rests ? vibe.intensity : nil)
+                    snow: settings.hasSnow && !rests ? vibe.intensity : nil, isAsleep: rules.isAsleep)
     }
 
     /// AppKit counts from the bottom of the main display.

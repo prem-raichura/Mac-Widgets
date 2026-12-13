@@ -11,6 +11,7 @@ struct LockScreenEditor: View {
     let isResting: Bool
     /// A picture to try, or nil for the wallpaper of the Mac.
     let scene: SnowScene?
+    let wallpaper: URL?
     let display: CGSize
     @Binding var selection: StudioKind?
     let change: ((inout LockScreenSettings) -> Void) -> Void
@@ -38,7 +39,7 @@ struct LockScreenEditor: View {
                             .frame(width: display.width, height: display.height).scaleEffect(zoom, anchor: .topLeading)
                             .frame(width: proxy.size.width, height: proxy.size.height, alignment: .topLeading)
                     } else {
-                        Wallpaper()
+                        Wallpaper(file: wallpaper)
                     }
                 }
                 .allowsHitTesting(false).accessibilityHidden(true)
@@ -161,6 +162,7 @@ struct LockScreenEditor: View {
 /// The wallpaper of the Mac, which is also on its lock screen. Only Apple's and the app's are shown here, because
 /// macOS would ask for permission before the app may open a picture in somebody's folders.
 struct Wallpaper: View {
+    let file: URL?
     @State private var picture: CGImage?
 
     var body: some View {
@@ -173,11 +175,13 @@ struct Wallpaper: View {
             }
         }
         .clipped()
-        .task { picture = await Self.load() }
+        .task(id: file) { picture = await Self.load(file) }
     }
 
-    private static func load() async -> CGImage? {
-        guard let screen = NSScreen.main, let url = NSWorkspace.shared.desktopImageURL(for: screen),
+    static var current: URL? { NSScreen.main.flatMap(NSWorkspace.shared.desktopImageURL) }
+
+    private static func load(_ file: URL?) async -> CGImage? {
+        guard let url = file,
               MacWallpaper().scene(of: url) != nil || ["/System/", "/Library/"].contains(where: url.path.hasPrefix) else { return nil }
         return await Task.detached {
             CGImageSourceCreateWithURL(url as CFURL, nil).flatMap { source in
