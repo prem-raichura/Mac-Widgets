@@ -22,13 +22,9 @@ public final class SaverModel {
         data = new
     }
 
-    /// While the Mac is locked, the app lets the snow fall in front of everything.
-    public static func snowFalls(_ settings: LockScreenSettings, _ rules: MotionRules) -> Bool {
-        settings.hasSnow && !(settings.isOn && rules.isLocked)
-    }
 }
 
-/// The same picture as on the lock screen. The app shows the widgets in front of it while the Mac is locked.
+/// The picture of the lock screen. While the Mac is locked, the app shows the widgets in front of it and lets its own snow rest.
 public struct SaverPicture: View {
     private let data: AppData
     private let rules: MotionRules
@@ -40,7 +36,7 @@ public struct SaverPicture: View {
 
     public var body: some View {
         let vibe = data.studio.vibe, rests = rules.forLockScreen.allowing(battery: vibe.movesOnBattery).isPaused
-        let falls = SaverModel.snowFalls(data.lockScreen, rules)
+        let falls = data.lockScreen.hasSnow
         TimelineView(.everyMinute) { time in
             ZStack {
                 ThemeArt(.snow, scene: data.lockScreen.scene, day: Day(time.date), showsFlakes: falls && rests)

@@ -63,7 +63,7 @@ final class SaverView: ScreenSaverView {
         screen = view
         timer = .scheduledTimer(withTimeInterval: 1, repeats: true) { _ in MainActor.assumeIsolated { Self.model.refresh() } }
         // System Settings must go on after its preview. macOS 26 does not always say that it is one.
-        if !isPreview, bounds.width > 480 { Self.run.join(self) { [weak self] in self?.finish() } }
+        if !isPreview, bounds.width > 480 { Self.run.join(self) { [weak self] in self?.timer?.invalidate() } }
     }
 
     private func finish() {

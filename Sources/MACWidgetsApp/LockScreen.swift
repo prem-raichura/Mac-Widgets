@@ -131,19 +131,34 @@ final class LockScreen: NSObject {
     private var wandering: Task<Void, Never>?
     private var waiting: Task<Void, Never>?
     private let patience: Duration
+    /// macOS shows the wallpaper behind its clock. Only a running screen saver covers it there.
+    private(set) var saverRuns = false
+    private var isLocked = false
+    /// Counts the locks. A start that was meant for an earlier one is dropped.
+    private var lockNumber = 0
+    private let saverDelay: Duration
+    private let canStartSaver: @MainActor () -> Bool
+    private let startSaver: @MainActor () -> Void
 
     init(model: AppModel, gitHub: GitHubAccount, songs: SongWatcher, center: NotificationCenter = DistributedNotificationCenter.default(),
-         patience: Duration = .milliseconds(500)) {
+         patience: Duration = .milliseconds(500), saverDelay: Duration = .milliseconds(400),
+         canStartSaver: @escaping @MainActor () -> Bool = LockScreen.saverIsReady,
+         startSaver: @escaping @MainActor () -> Void = LockScreen.startSaver) {
         self.model = model
         self.gitHub = gitHub
         self.songs = songs
         self.patience = patience
+        self.saverDelay = saverDelay
+        self.canStartSaver = canStartSaver
+        self.startSaver = startSaver
         super.init()
         // In this order within 35 thousandths of a second.
         listen(to: "com.apple.screenLockUIIsHidden", in: center, #selector(fadeOut))
         listen(to: "com.apple.shieldWindowLowered", in: center, #selector(leave))
         listen(to: "com.apple.screenIsUnlocked", in: center, #selector(leave))
-        listen(to: "com.apple.screenIsLocked", in: center, #selector(comeBack))
+        listen(to: "com.apple.screenIsLocked", in: center, #selector(locked))
+        listen(to: "com.apple.screensaver.didstart", in: center, #selector(saverStarted))
+        listen(to: "com.apple.screensaver.didstop", in: center, #selector(saverStopped))
         Task { [weak self] in
             let changes = NotificationCenter.default.notifications(named: NSApplication.didChangeScreenParametersNotification)
             for await _ in changes.map({ _ in }) { self?.rebuild() }
@@ -185,15 +200,47 @@ final class LockScreen: NSObject {
 
     @objc private func leave() {
         hasLeft = true
+        isLocked = false
         closeAll()
         CATransaction.flush()
     }
 
-    /// Locked again before anybody noticed the unlock.
-    @objc private func comeBack() {
-        guard hasLeft else { return }
-        hasLeft = false
-        rebuild()
+    @objc private func locked() {
+        isLocked = true
+        lockNumber += 1
+        let number = lockNumber
+        // Locked again before anybody noticed the unlock.
+        if hasLeft {
+            hasLeft = false
+            rebuild()
+        }
+        let settings = model.data.lockScreen
+        guard settings.isOn, settings.hasPicture, canStartSaver() else { return }
+        Task {
+            // macOS first builds its lock screen. From a corner of the screen, the screen saver comes on its own.
+            try? await Task.sleep(for: saverDelay)
+            if isLocked, number == lockNumber, !saverRuns { startSaver() }
+        }
+    }
+
+    /// It brings its own snow.
+    @objc private func saverStarted() {
+        saverRuns = true
+        let snow = windows.filter { $0.contentView is SceneLayerView }
+        snow.forEach { $0.close() }
+        windows.removeAll { snow.contains($0) }
+    }
+
+    @objc private func saverStopped() { saverRuns = false }
+
+    static func saverIsReady() -> Bool {
+        SaverInstaller().state == .installed && SaverInstaller.isChosen() == true && CGDisplayIsAsleep(CGMainDisplayID()) == 0
+    }
+
+    static func startSaver() {
+        let configuration = NSWorkspace.OpenConfiguration()
+        configuration.activates = false
+        NSWorkspace.shared.openApplication(at: URL(filePath: "/System/Library/CoreServices/ScreenSaverEngine.app"), configuration: configuration)
     }
 
     private func fade(to opacity: Double, in seconds: Double) {
@@ -217,7 +264,7 @@ final class LockScreen: NSObject {
         guard let plan, !hasLeft, let layer else { return }
         for screen in NSScreen.screens {
             // In front of the clock. macOS draws the wallpaper and the clock in one window, so there is no place between them.
-            if let snow = plan.snow { windows.append(makeSnow(snow, on: screen.frame)) }
+            if let snow = plan.snow, !saverRuns { windows.append(makeSnow(snow, on: screen.frame)) }
             windows += plan.items.map { makeCard($0, plan, on: screen.frame) }
         }
         for window in windows {

@@ -14,12 +14,7 @@ struct LockScreenPage: View {
 
     private static let isAvailable = LockScreenLayer() != nil
     @State private var selection: StudioKind?
-    /// The picture to try in the preview.
-    @State private var scene: SnowScene?
-    /// The picture of ours that is the wallpaper of this Mac.
-    @State private var usedScene: SnowScene?
     @State private var wallpaper: URL?
-    @State private var wallpaperProblem: String?
     @State private var saver = SaverInstaller.State.missing
     /// Nil when macOS does not say it.
     @State private var isSaverChosen: Bool?
@@ -34,7 +29,7 @@ struct LockScreenPage: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 18) {
             VStack(alignment: .leading, spacing: 12) {
-                LockScreenEditor(model: model, gitHub: gitHub, songs: songs, isResting: rest != nil, scene: scene, wallpaper: wallpaper, display: NSScreen.main?.frame.size ?? CGSize(width: 1470, height: 956),
+                LockScreenEditor(model: model, gitHub: gitHub, songs: songs, isResting: rest != nil, scene: settings.hasPicture ? settings.scene : nil, wallpaper: wallpaper, display: NSScreen.main?.frame.size ?? CGSize(width: 1470, height: 956),
                                  selection: $selection, change: change)
                 controls
             }
@@ -185,45 +180,26 @@ struct LockScreenPage: View {
     private var pictures: some View {
         VStack(alignment: .leading, spacing: 13) {
             SectionHeading(title: "Picture")
-            Text("Your lock screen shows the wallpaper of your Mac. Choose a picture, then click Use as wallpaper.").font(.callout).foregroundStyle(.quiet)
+            Text("Behind the clock each time your Mac locks, and as your screen saver.").font(.callout).foregroundStyle(.quiet)
             FlowLayout(spacing: 12) {
-                tile("Your wallpaper", nil) { Wallpaper(file: wallpaper) }
+                tile("Your wallpaper", isChosen: !settings.hasPicture) { change { $0.hasPicture = false } } art: { Wallpaper(file: wallpaper) }
                 ForEach(SnowScene.allCases) { scene in
-                    tile(scene == usedScene ? "\(scene.name), in use" : scene.name, scene) {
+                    tile(scene.name, isChosen: settings.hasPicture && settings.scene == scene) {
+                        change { $0.scene = scene; $0.hasPicture = true }
+                    } art: {
                         ThemeArt(.snow, scene: scene, day: model.today).frame(width: 1000, height: 625).scaleEffect(0.1)
                     }
                 }
             }
-            HStack(spacing: 12) {
-                Button("Use as wallpaper") { if let scene { use(scene) } }.buttonStyle(.borderedProminent).disabled(scene == nil)
-                Text("Also changes your desktop and the screen saver. To go back, choose your old wallpaper in System Settings > Wallpaper.")
-                    .font(.callout).foregroundStyle(.quiet).fixedSize(horizontal: false, vertical: true)
+            if settings.hasPicture, saver != .installed || isSaverChosen == false {
+                Label("For the picture, do the two steps under Screen saver below.", systemImage: "arrow.down.circle").font(.callout)
             }
-            if let wallpaperProblem { Label(wallpaperProblem, systemImage: "exclamationmark.circle").font(.callout) }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .vibePanel(vibe)
     }
 
-    private func use(_ picture: SnowScene) {
-        wallpaperProblem = nil
-        let isFirst = usedScene == nil
-        do {
-            try MacWallpaper().use(picture, today: model.today)
-            scene = nil
-            // The first snow picture brings its snow. Afterwards the switch decides.
-            change {
-                $0.scene = picture
-                if isFirst { $0.hasSnow = true }
-            }
-        } catch {
-            wallpaperProblem = error.localizedDescription
-        }
-        refresh()
-    }
-
     private func refresh() {
-        usedScene = MacWallpaper().current
         wallpaper = Wallpaper.current
         saver = SaverInstaller().state
         isSaverChosen = SaverInstaller.isChosen()
@@ -234,7 +210,7 @@ struct LockScreenPage: View {
     private var screenSaver: some View {
         VStack(alignment: .leading, spacing: 13) {
             SectionHeading(title: "Screen saver")
-            Text("\(settings.scene.name) with the same snow. While your Mac is locked, your widgets are in front of it.")
+            Text("Needed for a picture behind the clock. It also starts by itself, like any screen saver, with your widgets in front while the Mac is locked.")
                 .font(.callout).foregroundStyle(.quiet)
             step(1, saver == .installed ? "Installed" : "Install the screen saver", isDone: saver == .installed) {
                 if saver == .installed {
@@ -269,9 +245,8 @@ struct LockScreenPage: View {
         refresh()
     }
 
-    private func tile(_ name: String, _ picture: SnowScene?, @ViewBuilder art: () -> some View) -> some View {
-        let isChosen = scene == picture
-        return Button { scene = picture } label: {
+    private func tile(_ name: String, isChosen: Bool, action: @escaping () -> Void, @ViewBuilder art: () -> some View) -> some View {
+        Button(action: action) {
             VStack(spacing: 5) {
                 art().frame(width: 100, height: 62.5).clipShape(.rect(cornerRadius: 10))
                     .overlay {
