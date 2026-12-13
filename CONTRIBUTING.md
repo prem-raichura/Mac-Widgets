@@ -17,7 +17,8 @@ Use these scripts instead of `swift build`. They choose the macOS 26 SDK, becaus
 |---|---|
 | `Sources/MACWidgetsCore` | Dates, goals, habits, settings, saving, and the drawing that the app and the widgets share |
 | `Sources/MACWidgetsCards` | The widgets as SwiftUI views, also used for previews in the app |
-| `Sources/MACWidgetsScenes` | The moving part of the themes, for the app only |
+| `Sources/MACWidgetsScenes` | The moving part of the themes and the lock screen, for the app and the screen saver |
+| `Sources/MACWidgetsSaver` | The screen saver that macOS loads. The app contains it and copies it to `~/Library/Screen Savers` |
 | `Sources/MACWidgetsApp` | The window, the menu bar panel, the GitHub connection and the update check |
 | `Sources/MediaBridge` | A small library that tells the app what is playing. macOS allows this only to its own `perl`, so the app runs it there. `scripts/build.sh` compiles it |
 | `Sources/MACWidgetsExtension` | WidgetKit configurations and timelines |

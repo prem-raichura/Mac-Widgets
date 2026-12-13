@@ -4,6 +4,14 @@ All notable changes to MAC Widgets. Versions follow [Semantic Versioning](https:
 
 ## Unreleased
 
+### Added
+
+- Lock Screen in Vibe: a screen saver with a clock, falling snow and up to four of your widgets. The app installs it, keeps it up to date and removes it again.
+
+### Fixed
+
+- On an upright display, the moon of the Starry night picture is no longer behind a clock.
+
 ## 2.6.0 (2026-12-13)
 
 ### Added

@@ -4,7 +4,7 @@
 
 # MAC Widgets
 
-**Goals, habits and GitHub activity on your Mac desktop.**
+**Goals, habits, music and GitHub activity on your Mac desktop.**
 
 [![Version](https://img.shields.io/github/v/tag/prem-raichura/Mac-Widgets?label=version&sort=semver)](https://github.com/prem-raichura/Mac-Widgets/releases)
 ![macOS 26 or later](https://img.shields.io/badge/macOS-26%2B-lightgrey)
@@ -24,6 +24,7 @@ A free and native macOS app. No account needed, no ads, no tracking.
 - **18 widgets** for countdowns, habits, number goals, milestones, GitHub activity and music
 - **Now Playing** for every player: Apple Music, Spotify, YouTube Music, videos and podcasts, in an app or in the browser
 - **Widget Studio** to change fonts, colours and photo backgrounds with a live preview
+- **Lock screen** with up to four of your widgets, a clock and falling snow
 - **Themes** with falling snow and five matching wallpapers
 - **GitHub** commits and contributions next to your own goals (optional)
 - **Menu bar panel** to check in habits and update numbers quickly
@@ -34,6 +35,8 @@ A free and native macOS app. No account needed, no ads, no tracking.
 | **Vibe** with the snow theme | **Widget Studio** styles |
 | <picture><source media="(prefers-color-scheme: dark)" srcset="Support/GitHubDark.png"><img src="Support/GitHubLight.png" alt="GitHub Commits with a bar for each day, and GitHub Contributions as a heatmap"></picture> | <img src="Support/Wallpapers.png" alt="Five wallpapers: Dusk, Starry night, Dawn, Northern lights and Forest"> |
 | **GitHub** widgets | **Wallpapers** |
+| <img src="Support/LockScreen.png" alt="The lock screen: a clock, northern lights and four widgets"> | <img src="Support/NowPlaying.png" alt="Now Playing in three sizes, with covers, titles and buttons"> |
+| **Lock screen** | **Now Playing** |
 
 ## Install
 
@@ -59,6 +62,8 @@ git clone https://github.com/prem-raichura/Mac-Widgets.git && cd Mac-Widgets && 
 3. Drag the widgets you like onto the desktop.
 
 For the GitHub widgets, open **Vibe > GitHub** and click **Connect GitHub**. For songs, switch on **Vibe > Songs**.
+
+For the lock screen, open **Vibe > Lock Screen**, choose your widgets and follow the three steps there.
 
 ## Widgets
 
@@ -96,6 +101,7 @@ The app looks for a new version once a day and tells you when there is one. In t
 - Once a day, the app asks GitHub for the newest version number and sends nothing about you. You can switch this off in the menu bar panel.
 - If you connect GitHub, the app reads how many contributions you made each day. It never asks for access to your repositories. Your sign-in is kept in the macOS Keychain.
 - If you switch on songs, the app sees what is playing. It keeps only the current title and cover, on your Mac, and deletes them when you switch it off.
+- The lock screen shows no widgets until you choose some, because everybody near your Mac can read them.
 
 ## Troubleshooting
 
@@ -124,6 +130,12 @@ Check that **Vibe > Songs** is on and that the app is running. The widget shows 
 </details>
 
 <details>
+<summary><b>My widgets are not on the lock screen</b></summary>
+
+They are part of a screen saver, so they appear when it starts, not in the first moment after locking. Check the three steps in **Vibe > Lock Screen**. With two displays, macOS sometimes leaves the second one black.
+</details>
+
+<details>
 <summary><b>The snow does not move</b></summary>
 
 It rests on battery to save power. Switch on **Vibe > Themes > Move on battery too**.
@@ -136,6 +148,8 @@ Update the Command Line Tools in **System Settings > General > Software Update**
 </details>
 
 ## Uninstall
+
+If you use the lock screen, first click **Remove** in **Vibe > Lock Screen**.
 
 ```sh
 # Installed with Homebrew
