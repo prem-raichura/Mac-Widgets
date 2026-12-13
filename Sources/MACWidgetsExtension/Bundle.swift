@@ -25,5 +25,7 @@ struct MACWidgetsBundle: WidgetBundle {
         WeatherWidget()
         MoonWidget()
         FocusWidget()
+        PetWidget()
+        MoodsWidget()
     }
 }

@@ -79,6 +79,16 @@ public struct PetDay: Equatable, Sendable {
         self.countsContributions = countsContributions
     }
 
+    /// The pet falls asleep at 23:00 and wakes at 7:00. A widget draws again then, for the next week.
+    public static func changeDates(from now: Date, calendar: Calendar = .current) -> [Date] {
+        let today = Day(now, calendar: calendar)
+        return (0...7).flatMap { offset -> [Date] in
+            let start = today.adding(offset).startOfDay(calendar: calendar)
+            return [7, 23].compactMap { calendar.date(byAdding: .hour, value: $0, to: start) }
+        }
+        .filter { $0 > now }.prefix(14).map(\.self)
+    }
+
     private var allHabitsDone: Bool { habitsTotal > 0 && habitsDone >= habitsTotal }
     private var commitGoalReached: Bool { commitGoal.map { commits >= $0 } ?? false }
 

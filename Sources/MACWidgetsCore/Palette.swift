@@ -108,3 +108,11 @@ extension Day {
         return startOfDay().formatted(abs(today.days(to: self)) < 330 ? style : style.year())
     }
 }
+
+extension MoodLevel {
+    public func color(dark: Bool) -> Color { Color(hex: hex(dark: dark)) }
+}
+
+extension PetColor {
+    public var color: Color { Color(hex: hex) }
+}

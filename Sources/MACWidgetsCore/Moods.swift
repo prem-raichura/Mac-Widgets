@@ -39,6 +39,13 @@ public enum MoodLevel: Int, Codable, CaseIterable, Comparable, Identifiable, Sen
     }
 }
 
+extension Day {
+    /// 0 for a month that does not exist.
+    public static func dayCount(year: Int, month: Int) -> Int {
+        return (28...31).last { Day(String(format: "%04d-%02d-%02d", year, month, $0)) != nil } ?? 0
+    }
+}
+
 extension AppData {
     public func mood(on day: Day) -> MoodLevel? { moodLog[day.description].flatMap(MoodLevel.init) }
 

@@ -13,7 +13,7 @@ public extension StudioKind {
         switch self {
         case .goal1, .goal2, .goal3, .moon: [.small]
         case .heatmap, .habitMap, .contributions, .song: [.small, .medium, .large]
-        case .calendar, .list, .deadlines: [.medium, .large]
+        case .calendar, .list, .deadlines, .moods: [.medium, .large]
         default: [.small, .medium]
         }
     }
