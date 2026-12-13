@@ -1,0 +1,172 @@
+import MACWidgetsCards
+import MACWidgetsCore
+import MACWidgetsScenes
+import SwiftUI
+
+/// The lock screen in small. Widgets are dragged to their place, or moved with the arrow keys.
+struct LockScreenEditor: View {
+    let content: LockScreenContent
+    let display: CGSize
+    @Binding var selection: StudioKind?
+    let change: ((inout LockScreenSettings) -> Void) -> Void
+
+    /// What is being dragged, and how far.
+    @State private var drag: (kind: StudioKind, distance: CGSize)?
+    @FocusState private var focus: StudioKind?
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    /// What the key really sends. `KeyEquivalent.delete` is another character.
+    private static let deleteKey = KeyEquivalent("\u{7F}")
+
+    private var settings: LockScreenSettings { content.data?.lockScreen ?? LockScreenSettings() }
+
+    var body: some View {
+        GeometryReader { proxy in
+            let grid = LockScreenGrid(size: proxy.size), zoom = proxy.size.width / display.width
+            ZStack(alignment: .topLeading) {
+                picture.scaleEffect(zoom, anchor: .topLeading)
+                    .frame(width: proxy.size.width, height: proxy.size.height, alignment: .topLeading).allowsHitTesting(false)
+                Color.clear.contentShape(Rectangle()).onTapGesture { select(nil) }
+                MacOSParts(zoom: zoom).allowsHitTesting(false).accessibilityHidden(true)
+                if let drag { target(of: drag.kind, on: grid) }
+                ForEach(settings.items) { card($0, on: grid) }
+            }
+            .frame(width: proxy.size.width, height: proxy.size.height, alignment: .topLeading)
+        }
+        .aspectRatio(display.width / display.height, contentMode: .fit)
+        .clipShape(.rect(cornerRadius: 16))
+        .overlay { RoundedRectangle(cornerRadius: 16).strokeBorder(.white.opacity(0.16)).allowsHitTesting(false) }
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel("Your lock screen")
+    }
+
+    /// Drawn in the size of the display, so that it shows exactly what will be there.
+    private var picture: some View {
+        var still = MotionRules()
+        still.isHidden = true
+        return LockScreenView(content: content, rules: still, showsWidgets: false).frame(width: display.width, height: display.height)
+            .accessibilityHidden(true)
+    }
+
+    private func select(_ kind: StudioKind?) {
+        selection = kind
+        focus = kind
+    }
+
+    // MARK: Widgets
+
+    private func card(_ item: LockScreenSettings.Item, on grid: LockScreenGrid) -> some View {
+        let frame = grid.frame(of: item), isChosen = selection == item.kind
+        let distance = drag?.kind == item.kind ? drag?.distance ?? .zero : .zero
+        return TimelineView(.everyMinute) { LockScreenCard(item, content: content, date: $0.date, scale: grid.scale) }
+            .allowsHitTesting(false)
+            .overlay {
+                if isChosen { RoundedRectangle(cornerRadius: 24 * grid.scale + 3).strokeBorder(.planner, lineWidth: 2).padding(-3) }
+            }
+            .shadow(color: .black.opacity(distance == .zero ? 0 : 0.5), radius: 12, y: 6)
+            .contentShape(Rectangle())
+            .focusable()
+            .focused($focus, equals: item.kind)
+            .focusEffectDisabled()
+            .onChange(of: focus) { if focus == item.kind { selection = item.kind } }
+            .onKeyPress(keys: [.leftArrow, .rightArrow, .upArrow, .downArrow, .escape, .deleteForward, Self.deleteKey]) { press($0.key, on: item) }
+            .gesture(DragGesture(minimumDistance: 3, coordinateSpace: .global)
+                .onChanged {
+                    select(item.kind)
+                    drag = (item.kind, $0.translation)
+                }
+                .onEnded { _ in drop(item, on: grid) })
+            .simultaneousGesture(TapGesture().onEnded { select(item.kind) })
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(item.kind.name)
+            .accessibilityValue("\(item.size.name), column \(item.column + 1), row \(item.row + 1)")
+            .accessibilityAddTraits(isChosen ? [.isButton, .isSelected] : .isButton)
+            .accessibilityAction { select(item.kind) }
+            .accessibilityAction(named: "Move left") { move(item.kind, -1, 0) }
+            .accessibilityAction(named: "Move right") { move(item.kind, 1, 0) }
+            .accessibilityAction(named: "Move up") { move(item.kind, 0, -1) }
+            .accessibilityAction(named: "Move down") { move(item.kind, 0, 1) }
+            .accessibilityAction(named: "Remove") { change { $0.remove(item.kind) } }
+            .position(x: frame.midX + distance.width, y: frame.midY + distance.height)
+            .zIndex(distance == .zero ? 0 : 1)
+    }
+
+    /// Where the widget will land.
+    @ViewBuilder private func target(of kind: StudioKind, on grid: LockScreenGrid) -> some View {
+        ForEach(Array(LockScreenSettings.taken.enumerated()), id: \.offset) { _, area in
+            let frame = grid.frame(of: area)
+            RoundedRectangle(cornerRadius: 10).fill(.white.opacity(0.08)).frame(width: frame.width, height: frame.height)
+                .position(x: frame.midX, y: frame.midY)
+        }
+        if let item = settings.items.first(where: { $0.kind == kind }), let wish = wish(for: item, on: grid),
+           let spot = settings.nearestSpot(for: item.size, column: wish.column, row: wish.row, except: kind) {
+            let frame = grid.frame(item.size, column: spot.column, row: spot.row)
+            RoundedRectangle(cornerRadius: 24 * grid.scale)
+                .strokeBorder(.white.opacity(0.85), style: StrokeStyle(lineWidth: 2, dash: [6, 5]))
+                .background(.white.opacity(0.12), in: .rect(cornerRadius: 24 * grid.scale))
+                .frame(width: frame.width, height: frame.height).position(x: frame.midX, y: frame.midY)
+        }
+    }
+
+    private func wish(for item: LockScreenSettings.Item, on grid: LockScreenGrid) -> (column: Double, row: Double)? {
+        guard let drag, drag.kind == item.kind else { return nil }
+        return (Double(item.column) + drag.distance.width / grid.cell.width, Double(item.row) + drag.distance.height / grid.cell.height)
+    }
+
+    private func drop(_ item: LockScreenSettings.Item, on grid: LockScreenGrid) {
+        let wish = wish(for: item, on: grid)
+        withAnimation(reduceMotion ? nil : .snappy(duration: 0.25)) {
+            drag = nil
+            if let wish { change { $0.move(item.kind, toColumn: wish.column, row: wish.row) } }
+        }
+    }
+
+    private func move(_ kind: StudioKind, _ columns: Int, _ rows: Int) {
+        withAnimation(reduceMotion ? nil : .snappy(duration: 0.2)) { change { $0.nudge(kind, columns: columns, rows: rows) } }
+    }
+
+    private func press(_ key: KeyEquivalent, on item: LockScreenSettings.Item) -> KeyPress.Result {
+        switch key {
+        case .leftArrow: move(item.kind, -1, 0)
+        case .rightArrow: move(item.kind, 1, 0)
+        case .upArrow: move(item.kind, 0, -1)
+        case .downArrow: move(item.kind, 0, 1)
+        case .escape: select(nil)
+        default:
+            select(nil)
+            change { $0.remove(item.kind) }
+        }
+        return .handled
+    }
+}
+
+extension CardSize {
+    var name: String {
+        switch self {
+        case .small: "Small"
+        case .medium: "Medium"
+        case .large: "Large"
+        }
+    }
+}
+
+/// The clock and the picture that macOS will draw, in their real places.
+private struct MacOSParts: View {
+    let zoom: Double
+
+    var body: some View {
+        GeometryReader { proxy in
+            TimelineView(.everyMinute) { time in
+                VStack(spacing: 0) {
+                    Text(time.date, format: .dateTime.weekday().day().month()).font(.system(size: 25 * zoom, weight: .semibold))
+                    Text(time.date, format: .dateTime.hour(.defaultDigits(amPM: .omitted)).minute())
+                        .font(.system(size: 116 * zoom, weight: .semibold)).lineLimit(1)
+                }
+                .position(x: proxy.size.width / 2, y: proxy.size.height * 0.165)
+            }
+            Image(systemName: "person.crop.circle.fill").font(.system(size: 46 * zoom))
+                .position(x: proxy.size.width / 2, y: proxy.size.height * 0.853)
+        }
+        .foregroundStyle(.white.opacity(0.6))
+    }
+}

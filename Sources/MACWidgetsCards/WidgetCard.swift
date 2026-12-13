@@ -3,14 +3,20 @@ import SwiftUI
 import WidgetKit
 
 public extension StudioKind {
-    var sizes: [WidgetFamily] {
+    var sizes: [WidgetFamily] { cardSizes.map(\.family) }
+}
+
+public extension CardSize {
+    var family: WidgetFamily {
         switch self {
-        case .goal1, .goal2, .goal3: [.systemSmall]
-        case .heatmap, .habitMap, .contributions, .song: [.systemSmall, .systemMedium, .systemLarge]
-        case .calendar, .list, .deadlines: [.systemMedium, .systemLarge]
-        default: [.systemSmall, .systemMedium]
+        case .small: .systemSmall
+        case .medium: .systemMedium
+        case .large: .systemLarge
         }
     }
+
+    /// The size of a card in the app.
+    var points: CGSize { CGSize(width: self == .small ? 164 : 344, height: self == .large ? 344 : 164) }
 }
 
 public extension WidgetLook.Face {

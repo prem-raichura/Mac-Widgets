@@ -12,45 +12,77 @@ extension MotionRules {
     }
 }
 
-/// One row, or two by two. On an upright display one below the other.
-struct LockScreenLayout {
-    static let gap = 18.0
-    /// How far the cards move up and down at most.
-    static let drift = 4.0
-    let rows: [[StudioKind]]
-    let scale: Double
-    /// The room that all cards take together.
-    let cards: CGSize
-    /// Half way between the clock that macOS draws at the top and the person's picture at the bottom.
-    let middle: Double
+/// The cells of the lock screen on one display. They fill it, whatever its shape, and the cards stay in proportion.
+public struct LockScreenGrid {
+    private let size: CGSize
 
-    init(_ kinds: [StudioKind], in size: CGSize) {
-        let perRow = size.width < size.height ? 1 : kinds.count == 4 ? 2 : max(1, kinds.count)
-        rows = stride(from: 0, to: kinds.count, by: perRow).map { Array(kinds[$0..<min(kinds.count, $0 + perRow)]) }
-        let widths = rows.map { row in row.reduce(0) { $0 + Self.width(of: $1) } + Self.gap * Double(row.count - 1) }
-        let width = widths.max() ?? 0, height = rows.isEmpty ? 0 : 164 * Double(rows.count) + Self.gap * Double(rows.count - 1)
-        // Larger than on the desktop, to be read from a distance. Fewer cards have more room.
-        let usual = min(size.width, size.height) / 956 * (kinds.count == 1 ? 1.6 : kinds.count == 2 ? 1.45 : 1.25)
-        scale = min(usual, size.width * 0.88 / max(1, width), size.height * 0.46 / max(1, height))
-        cards = CGSize(width: width * scale, height: height * scale)
-        middle = size.height * 0.53
+    public init(size: CGSize) { self.size = size }
+
+    /// macOS shows the battery and Wi-Fi here.
+    private var top: Double { size.height * 0.032 }
+
+    public var cell: CGSize {
+        CGSize(width: size.width / Double(LockScreenSettings.columns), height: (size.height - top) / Double(LockScreenSettings.rows))
     }
 
-    static func family(of kind: StudioKind) -> WidgetFamily { kind.sizes.contains(.systemMedium) ? .systemMedium : .systemSmall }
-    static func width(of kind: StudioKind) -> Double { family(of: kind) == .systemMedium ? 344 : 164 }
+    /// Two cells hold a small card of 164 points and the gap around it.
+    public var scale: Double { min(cell.width, cell.height) * 2 / 182 }
+
+    /// How far the cards wander at most, so that nothing stays in one spot for hours.
+    public var drift: Double { min(size.width, size.height) / 956 * 4 }
+
+    public func frame(of item: LockScreenSettings.Item) -> CGRect { frame(item.size, column: item.column, row: item.row) }
+
+    public func frame(_ card: CardSize, column: Int, row: Int) -> CGRect {
+        let area = frame(of: LockScreenSettings.Area(card, column: column, row: row)), own = card.points
+        return CGRect(x: area.midX - own.width * scale / 2, y: area.midY - own.height * scale / 2,
+                      width: own.width * scale, height: own.height * scale)
+    }
+
+    public func frame(of area: LockScreenSettings.Area) -> CGRect {
+        CGRect(x: Double(area.columns.lowerBound) * cell.width, y: top + Double(area.rows.lowerBound) * cell.height,
+               width: Double(area.columns.count) * cell.width, height: Double(area.rows.count) * cell.height)
+    }
 }
 
-/// The chosen widgets over a picture. macOS draws its own clock above them.
+/// One widget as it looks on the lock screen.
+public struct LockScreenCard: View {
+    private let kind: StudioKind
+    private let size: CardSize
+    private let content: LockScreenContent
+    private let date: Date
+    private let scale: Double
+
+    public init(_ item: LockScreenSettings.Item, content: LockScreenContent, date: Date, scale: Double) {
+        kind = item.kind
+        size = item.size
+        self.content = content
+        self.date = date
+        self.scale = scale
+    }
+
+    public var body: some View {
+        let photo = content.data?.studio.look(kind).photo.flatMap { content.photos[$0] }
+        WidgetCard(kind: kind, entry: GoalEntry(date: date, data: content.data, photo: photo, github: content.github,
+                                               song: content.song, cover: content.cover),
+                   family: size.family, preview: true, isOnPicture: true)
+            .scaleEffect(scale, anchor: .topLeading)
+            .frame(width: size.points.width * scale, height: size.points.height * scale, alignment: .topLeading)
+            .environment(\.colorScheme, .dark)
+    }
+}
+
+/// The chosen widgets over a picture. macOS draws its own clock and the person's picture on top.
 public struct LockScreenView: View {
     private let content: LockScreenContent
     private let rules: MotionRules
-    private let showsClock: Bool
+    private let showsWidgets: Bool
 
-    /// With a clock only in the app's preview, where macOS draws none.
-    public init(content: LockScreenContent, rules: MotionRules, showsClock: Bool = false) {
+    /// The app draws the widgets itself while somebody arranges them.
+    public init(content: LockScreenContent, rules: MotionRules, showsWidgets: Bool = true) {
         self.content = content
         self.rules = rules
-        self.showsClock = showsClock
+        self.showsWidgets = showsWidgets
     }
 
     private var settings: LockScreenSettings { content.data?.lockScreen ?? LockScreenSettings() }
@@ -60,11 +92,10 @@ public struct LockScreenView: View {
             TimelineView(.everyMinute) { time in
                 ZStack {
                     background(on: Day(time.date))
-                    front(at: time.date, in: proxy.size)
+                    if showsWidgets { widgets(at: time.date, on: LockScreenGrid(size: proxy.size)) }
                 }
             }
         }
-        .environment(\.colorScheme, .dark)
         .background(.black)
         .clipped()
     }
@@ -76,45 +107,15 @@ public struct LockScreenView: View {
                   isPaused: rules.isPaused)
     }
 
-    private func front(at date: Date, in size: CGSize) -> some View {
-        let layout = LockScreenLayout(settings.widgets, in: size)
-        return ZStack {
-            if showsClock { clock(at: date, unit: min(size.width, size.height) / 956).position(x: size.width / 2, y: size.height * 0.165) }
-            VStack(spacing: LockScreenLayout.gap * layout.scale) {
-                ForEach(layout.rows, id: \.self) { row in
-                    HStack(spacing: LockScreenLayout.gap * layout.scale) {
-                        ForEach(row) { card($0, at: date, scale: layout.scale) }
-                    }
-                }
-            }
-            .position(x: size.width / 2, y: layout.middle)
-            .offset(drift(at: date))
-            .animation(rules.reduceMotion ? nil : .smooth(duration: 3), value: date)
-        }
-    }
-
-    /// In the place and the size of the one that macOS draws.
-    private func clock(at date: Date, unit: Double) -> some View {
-        VStack(spacing: 0) {
-            Text(date, format: .dateTime.weekday().day().month()).font(.system(size: 25 * unit, weight: .semibold)).opacity(0.8)
-            Text(date, format: .dateTime.hour(.defaultDigits(amPM: .omitted)).minute())
-                .font(.system(size: 124 * unit, weight: .semibold)).lineLimit(1)
-        }
-        .foregroundStyle(.white)
-    }
-
-    /// Nothing stays in one spot for hours, which some displays would remember.
-    private func drift(at date: Date) -> CGSize {
+    private func widgets(at date: Date, on grid: LockScreenGrid) -> some View {
         let minute = (date.timeIntervalSinceReferenceDate / 60).rounded(.down)
-        return CGSize(width: sin(minute * 0.7) * 3 * LockScreenLayout.drift, height: cos(minute * 0.9) * LockScreenLayout.drift)
-    }
-
-    private func card(_ kind: StudioKind, at date: Date, scale: Double) -> some View {
-        let photo = content.data?.studio.look(kind).photo.flatMap { content.photos[$0] }
-        return WidgetCard(kind: kind, entry: GoalEntry(date: date, data: content.data, photo: photo, github: content.github,
-                                                      song: content.song, cover: content.cover),
-                          family: LockScreenLayout.family(of: kind), preview: true, isOnPicture: true)
-            .scaleEffect(scale, anchor: .topLeading)
-            .frame(width: LockScreenLayout.width(of: kind) * scale, height: 164 * scale, alignment: .topLeading)
+        return ZStack {
+            ForEach(settings.items) { item in
+                let frame = grid.frame(of: item)
+                LockScreenCard(item, content: content, date: date, scale: grid.scale).position(x: frame.midX, y: frame.midY)
+            }
+        }
+        .offset(x: sin(minute * 0.7) * grid.drift, y: cos(minute * 0.9) * grid.drift)
+        .animation(rules.reduceMotion ? nil : .smooth(duration: 3), value: date)
     }
 }

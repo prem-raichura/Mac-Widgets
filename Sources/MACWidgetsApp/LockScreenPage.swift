@@ -18,24 +18,34 @@ struct LockScreenPage: View {
     @State private var problem: String?
     @State private var cover: CGImage?
     @State private var photos: [UUID: CGImage] = [:]
+    @State private var selection: StudioKind?
+    /// Why the last change was not possible.
+    @State private var note: String?
+    @Environment(\.undoManager) private var undoManager
 
     private var settings: LockScreenSettings { model.data.lockScreen }
     private var vibe: VibeSettings { model.data.studio.vibe }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 18) {
+            VStack(alignment: .leading, spacing: 12) {
+                LockScreenEditor(content: content, display: NSScreen.main?.frame.size ?? CGSize(width: 1470, height: 956),
+                                 selection: $selection, change: change)
+                controls
+            }
             ViewThatFits(in: .horizontal) {
                 HStack(alignment: .top, spacing: 18) {
-                    preview(width: 440)
+                    widgets.frame(width: 440)
                     steps.frame(width: 360)
                 }
                 VStack(alignment: .leading, spacing: 18) {
-                    preview(width: 560)
-                    steps.frame(width: 560)
+                    widgets
+                    steps
                 }
             }
-            content.frame(maxWidth: 818)
+            picture
         }
+        .frame(maxWidth: 818)
         .onAppear(perform: refresh)
         .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in refresh() }
         .task(id: songs.song?.cover) { cover = model.cover(songs.song) }
@@ -45,25 +55,78 @@ struct LockScreenPage: View {
         }
     }
 
-    private func change(_ change: (inout LockScreenSettings) -> Void) { model.update { change(&$0.lockScreen) } }
+    private var content: LockScreenContent {
+        LockScreenContent(data: model.data, github: gitHub.activity, song: model.data.showsSongs ? songs.song : nil, cover: cover, photos: photos)
+    }
 
-    // MARK: Preview
+    private func change(_ change: (inout LockScreenSettings) -> Void) {
+        note = nil
+        var next = settings
+        change(&next)
+        if next != settings { Self.save(next, in: model, undo: undoManager) }
+        if let selection, !next.widgets.contains(selection) { self.selection = nil }
+    }
 
-    /// Drawn in the size of the display and then made small, so that it shows exactly what will be there.
-    private func preview(width: Double) -> some View {
-        let screen = NSScreen.main?.frame.size ?? CGSize(width: 1470, height: 956), scale = width / screen.width
-        var still = MotionRules()
-        still.isHidden = true
-        return LockScreenView(content: LockScreenContent(data: model.data, github: gitHub.activity, song: songs.song, cover: cover,
-                                                         photos: photos), rules: still, showsClock: true)
-            .frame(width: screen.width, height: screen.height)
-            .scaleEffect(scale, anchor: .topLeading)
-            .frame(width: width, height: screen.height * scale, alignment: .topLeading)
-            .clipShape(.rect(cornerRadius: 16))
-            .overlay { RoundedRectangle(cornerRadius: 16).strokeBorder(.white.opacity(0.16)) }
-            .allowsHitTesting(false)
-            .accessibilityElement(children: .ignore)
-            .accessibilityLabel("Preview of the lock screen")
+    /// Every change can be taken back with Command-Z, and that again.
+    private static func save(_ next: LockScreenSettings, in model: AppModel, undo: UndoManager?) {
+        let before = model.data.lockScreen
+        guard model.update({ $0.lockScreen = next }) else { return }
+        undo?.registerUndo(withTarget: model) { model in save(before, in: model, undo: undo) }
+        undo?.setActionName("Lock Screen Change")
+    }
+
+    // MARK: Arrange
+
+    /// For the chosen widget. Nothing here needs dragging.
+    private var controls: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            HStack(spacing: 14) {
+                if let item = settings.items.first(where: { $0.kind == selection }) {
+                    Text(item.kind.name).fontWeight(.semibold)
+                    if item.kind.cardSizes.count > 1 {
+                        Picker("Size", selection: Binding(get: { item.size }, set: { resize(item.kind, to: $0) })) {
+                            ForEach(item.kind.cardSizes, id: \.self) { Text($0.name).tag($0) }
+                        }
+                        .pickerStyle(.segmented).labelsHidden().fixedSize()
+                    }
+                    HStack(spacing: 2) {
+                        arrow("arrow.left", "Move left", item.kind, -1, 0)
+                        arrow("arrow.right", "Move right", item.kind, 1, 0)
+                        arrow("arrow.up", "Move up", item.kind, 0, -1)
+                        arrow("arrow.down", "Move down", item.kind, 0, 1)
+                    }
+                    Button("Remove", systemImage: "trash") { change { $0.remove(item.kind) } }
+                } else {
+                    Text(settings.items.isEmpty ? "Choose your widgets below. Then drag them where you want them."
+                        : "Drag a widget where you want it. Click one for its size.").foregroundStyle(.quiet)
+                }
+                Spacer(minLength: 0)
+                if !settings.isTidy { Button("Tidy up") { change { $0.tidyUp() } }.help("Line up all widgets in the middle") }
+            }
+            .frame(minHeight: 28)
+            if let note { Label(note, systemImage: "exclamationmark.circle").font(.callout) }
+        }
+        .padding(.horizontal, 4)
+    }
+
+    private func arrow(_ symbol: String, _ label: String, _ kind: StudioKind, _ columns: Int, _ rows: Int) -> some View {
+        Button { change { $0.nudge(kind, columns: columns, rows: rows) } } label: {
+            Image(systemName: symbol).font(.system(size: 13, weight: .medium)).frame(width: 30, height: 28).contentShape(Rectangle())
+        }
+        .buttonStyle(.plain).help(label).accessibilityLabel(label)
+    }
+
+    private func resize(_ kind: StudioKind, to size: CardSize) {
+        var fits = true
+        change { fits = $0.resize(kind, to: size) }
+        if !fits { note = "There is no room for this size. Make another widget smaller or remove one." }
+    }
+
+    private func toggle(_ kind: StudioKind) {
+        if settings.widgets.contains(kind) { return change { $0.remove(kind) } }
+        var fits = true
+        change { fits = $0.add(kind) }
+        if fits { selection = kind } else { note = "Your lock screen is full. Make a widget smaller or remove one." }
     }
 
     // MARK: Switch it on
@@ -139,10 +202,20 @@ struct LockScreenPage: View {
 
     // MARK: What it shows
 
-    private var content: some View {
-        VStack(alignment: .leading, spacing: 16) {
+    private var widgets: some View {
+        VStack(alignment: .leading, spacing: 13) {
+            SectionHeading(title: "Widgets")
+            Text("Everybody near your Mac can read them while it is locked.").font(.callout).foregroundStyle(.quiet)
+            FlowLayout(spacing: 8) { ForEach(StudioKind.allCases) { chip($0) } }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .vibePanel(vibe)
+    }
+
+    private var picture: some View {
+        VStack(alignment: .leading, spacing: 13) {
             SectionHeading(title: "Picture")
-            HStack(alignment: .top, spacing: 12) {
+            FlowLayout(spacing: 12) {
                 ForEach(SnowScene.allCases) { scene in
                     tile(scene.name, isChosen: settings.theme == .snow && settings.scene == scene) {
                         ThemeArt(.snow, scene: scene, day: model.today).frame(width: 1040, height: 650).scaleEffect(0.1)
@@ -152,22 +225,14 @@ struct LockScreenPage: View {
                 }
                 tile("Black", isChosen: settings.theme == .none) { Color.black } action: { change { $0.theme = .none } }
             }
-            Divider()
             if settings.theme != .none {
+                Divider()
                 // The same setting as in Themes, which hides it while the app has no theme.
                 Toggle(isOn: Binding(get: { vibe.movesOnBattery }, set: { on in model.update { $0.studio.vibe.movesOnBattery = on } })) {
                     Text("Move on battery too").frame(maxWidth: .infinity, alignment: .leading)
                 }
                 .toggleStyle(.switch)
-                Divider()
             }
-            HStack(alignment: .firstTextBaseline) {
-                SectionHeading(title: "Widgets")
-                Spacer()
-                Text("\(settings.widgets.count) of \(LockScreenSettings.limit)").font(.callout).foregroundStyle(.quiet).monospacedDigit()
-            }
-            Text("Everybody near your Mac can read them while it is locked. The clock above them comes from macOS.").font(.callout).foregroundStyle(.quiet)
-            FlowLayout(spacing: 8) { ForEach(StudioKind.allCases) { chip($0) } }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .vibePanel(vibe)
@@ -175,7 +240,7 @@ struct LockScreenPage: View {
 
     private func chip(_ kind: StudioKind) -> some View {
         let isOn = settings.widgets.contains(kind)
-        return Button { change { $0.set(kind, shown: !isOn) } } label: {
+        return Button { toggle(kind) } label: {
             HStack(spacing: 6) {
                 Image(systemName: isOn ? "checkmark" : "plus").font(.system(size: 10, weight: .bold)).accessibilityHidden(true)
                 Text(kind.name).font(.system(size: 13, weight: isOn ? .semibold : .regular))
@@ -186,8 +251,6 @@ struct LockScreenPage: View {
             .contentShape(.capsule)
         }
         .buttonStyle(.plain)
-        .disabled(!isOn && settings.isFull)
-        .opacity(!isOn && settings.isFull ? 0.45 : 1)
         .accessibilityAddTraits(isOn ? .isSelected : [])
     }
 

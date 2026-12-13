@@ -24,7 +24,7 @@ A free and native macOS app. No account needed, no ads, no tracking.
 - **18 widgets** for countdowns, habits, number goals, milestones, GitHub activity and music
 - **Now Playing** for every player: Apple Music, Spotify, YouTube Music, videos and podcasts, in an app or in the browser
 - **Widget Studio** to change fonts, colours and photo backgrounds with a live preview
-- **Lock screen** with up to four of your widgets over falling snow
+- **Lock screen** with your widgets over falling snow, each where you want it
 - **Themes** with falling snow and five matching wallpapers
 - **GitHub** commits and contributions next to your own goals (optional)
 - **Menu bar panel** to check in habits and update numbers quickly
@@ -35,7 +35,7 @@ A free and native macOS app. No account needed, no ads, no tracking.
 | **Vibe** with the snow theme | **Widget Studio** styles |
 | <picture><source media="(prefers-color-scheme: dark)" srcset="Support/GitHubDark.png"><img src="Support/GitHubLight.png" alt="GitHub Commits with a bar for each day, and GitHub Contributions as a heatmap"></picture> | <img src="Support/Wallpapers.png" alt="Five wallpapers: Dusk, Starry night, Dawn, Northern lights and Forest"> |
 | **GitHub** widgets | **Wallpapers** |
-| <img src="Support/LockScreen.png" alt="The lock screen: a clock, northern lights and four widgets"> | <img src="Support/NowPlaying.png" alt="Now Playing in three sizes, with covers, titles and buttons"> |
+| <img src="Support/LockScreen.png" alt="The lock screen: widgets on both sides of the clock over a snowy forest"> | <img src="Support/NowPlaying.png" alt="Now Playing in three sizes, with covers, titles and buttons"> |
 | **Lock screen** | **Now Playing** |
 
 ## Install
@@ -63,7 +63,7 @@ git clone https://github.com/prem-raichura/Mac-Widgets.git && cd Mac-Widgets && 
 
 For the GitHub widgets, open **Vibe > GitHub** and click **Connect GitHub**. For songs, switch on **Vibe > Songs**.
 
-For the lock screen, open **Vibe > Lock Screen**, choose your widgets and follow the three steps there. In System Settings, the screen savers are behind the button **Screen Saver…** on the Wallpaper page.
+For the lock screen, open **Vibe > Lock Screen**, choose your widgets, drag them to their places and follow the three steps there. In System Settings, the screen savers are behind the button **Screen Saver…** on the Wallpaper page.
 
 ## Widgets
 
