@@ -62,6 +62,8 @@ extension AppData {
         })
     }
 
+    public var firstMoodYear: Int? { moodLog.keys.compactMap { Day($0)?.year }.min() }
+
     public func moodCounts(in year: Int) -> [MoodLevel: Int] {
         moods(in: year).values.reduce(into: [:]) { $0[$1, default: 0] += 1 }
     }

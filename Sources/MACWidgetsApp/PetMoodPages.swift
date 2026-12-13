@@ -83,7 +83,9 @@ struct MoodsPage: View {
 
     private var today: Day { model.today }
     private var day: Day { chosenDay.map { $0 <= today ? $0 : today } ?? today }
-    private var shownYear: Int { year ?? today.year }
+    private var shownYear: Int { min(max(year ?? today.year, firstYear), today.year) }
+    /// Back to the first year with a mood, or this year when there is none.
+    private var firstYear: Int { min(model.data.firstMoodYear ?? today.year, today.year) }
 
     var body: some View {
         HStack(alignment: .top, spacing: 36) {
@@ -132,7 +134,8 @@ struct MoodsPage: View {
             .controlSize(.small)
             Divider()
             HStack {
-                Button { year = shownYear - 1 } label: { Image(systemName: "chevron.left") }.accessibilityLabel("Year before")
+                Button { year = shownYear - 1 } label: { Image(systemName: "chevron.left") }
+                    .disabled(shownYear <= firstYear).accessibilityLabel("Year before")
                 Text(String(shownYear)).font(.headline).monospacedDigit()
                 Button { year = shownYear + 1 } label: { Image(systemName: "chevron.right") }
                     .disabled(shownYear >= today.year).accessibilityLabel("Next year")
@@ -154,8 +157,7 @@ struct MoodsPage: View {
             ForEach(1...12, id: \.self) { month in
                 HStack(spacing: 2) {
                     Text(Self.months[month - 1]).font(.caption2).foregroundStyle(.quiet).frame(width: 14, alignment: .leading)
-                    ForEach(1...Day.dayCount(year: shownYear, month: month), id: \.self) { number in
-                        let cellDay = Day(String(format: "%04d-%02d-%02d", shownYear, month, number))!
+                    ForEach((1...31).compactMap { Day(String(format: "%04d-%02d-%02d", shownYear, month, $0)) }, id: \.self) { cellDay in
                         cell(cellDay, moods[cellDay])
                     }
                 }

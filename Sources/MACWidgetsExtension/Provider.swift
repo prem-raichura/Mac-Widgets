@@ -15,7 +15,7 @@ struct GoalProvider: TimelineProvider {
 
     private var song: Song? { kind == .song ? Store().loadSong() : nil }
     private var weather: Weather? { kind == .weather ? Store().loadWeather() : nil }
-    private var activity: GitHubActivity? { kind.isGitHub || kind == .pet ? Store().loadGitHub() : nil }
+    private var activity: GitHubActivity? { kind.usesGitHub ? Store().loadGitHub() : nil }
 
     func placeholder(in context: Context) -> GoalEntry {
         GoalEntry(date: .now, data: .sample, github: .sample, song: .sample, weather: .sample)

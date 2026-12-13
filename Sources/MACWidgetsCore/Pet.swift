@@ -84,7 +84,8 @@ public struct PetDay: Equatable, Sendable {
         let today = Day(now, calendar: calendar)
         return (0...7).flatMap { offset -> [Date] in
             let start = today.adding(offset).startOfDay(calendar: calendar)
-            return [7, 23].compactMap { calendar.date(byAdding: .hour, value: $0, to: start) }
+            // Clock hours, so that a day with a clock change still wakes at 7:00.
+            return [7, 23].compactMap { calendar.date(bySettingHour: $0, minute: 0, second: 0, of: start) }
         }
         .filter { $0 > now }.prefix(14).map(\.self)
     }

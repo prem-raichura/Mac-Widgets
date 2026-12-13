@@ -45,7 +45,7 @@ final class GitHubAccount {
         store: Store = Store(), now: @escaping () -> Date = { .now },
         sleep: @escaping (Int) async throws -> Void = { try await Task.sleep(for: .seconds($0)) },
         reloadWidgets: @escaping () -> Void = {
-            for kind in StudioKind.allCases where kind.isGitHub { WidgetCenter.shared.reloadTimelines(ofKind: kind.rawValue) }
+            for kind in StudioKind.allCases where kind.usesGitHub { WidgetCenter.shared.reloadTimelines(ofKind: kind.rawValue) }
         }
     ) {
         self.client = client
