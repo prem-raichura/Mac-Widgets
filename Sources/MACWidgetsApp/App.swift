@@ -67,6 +67,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
     private let motion = MotionWatcher()
     private let desktop = DesktopScene()
     private lazy var lockScreen = LockScreen(model: model, gitHub: gitHub, songs: songs)
+    private lazy var wallpaper = WallpaperKeeper(model: model)
     private var editor: NSWindow?
 
     private var receivedLink = false
@@ -77,6 +78,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
         motion.start()
         followDesktop()
         followLock()
+        wallpaper.start()
         followDock()
         UNUserNotificationCenter.current().delegate = self
         updates.start()
@@ -222,7 +224,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
     func openEditor() {
         model.refreshToday()
         if editor == nil {
-            editor = EditorView.makeWindow(for: model, gitHub: gitHub, motion: motion, updates: updates, songs: songs)
+            editor = EditorView.makeWindow(for: model, gitHub: gitHub, motion: motion, updates: updates, songs: songs, wallpaper: wallpaper)
             NotificationCenter.default.addObserver(self, selector: #selector(editorWillClose),
                                                    name: NSWindow.willCloseNotification, object: editor)
         }

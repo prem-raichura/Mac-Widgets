@@ -15,6 +15,7 @@ struct LockScreenPage: View {
     private static let isAvailable = LockScreenLayer() != nil
     @State private var selection: StudioKind?
     @State private var wallpaper: URL?
+    @Environment(WallpaperKeeper.self) private var keeper: WallpaperKeeper?
     @State private var saver = SaverInstaller.State.missing
     /// Nil when macOS does not say it.
     @State private var isSaverChosen: Bool?
@@ -180,7 +181,9 @@ struct LockScreenPage: View {
     private var pictures: some View {
         VStack(alignment: .leading, spacing: 13) {
             SectionHeading(title: "Picture")
-            Text("Behind the clock each time your Mac locks, and as your screen saver.").font(.callout).foregroundStyle(.quiet)
+            Text(settings.hasPicture ? "Your wallpaper on every desktop, so also behind the clock of your lock screen, and your screen saver."
+                 : "Choose one, and it becomes your wallpaper on every desktop, behind the clock of your lock screen and your screen saver.")
+                .font(.callout).foregroundStyle(.quiet).fixedSize(horizontal: false, vertical: true)
             FlowLayout(spacing: 12) {
                 tile("Your wallpaper", isChosen: !settings.hasPicture) { change { $0.hasPicture = false } } art: { Wallpaper(file: wallpaper) }
                 ForEach(SnowScene.allCases) { scene in
@@ -192,7 +195,11 @@ struct LockScreenPage: View {
                 }
             }
             if settings.hasPicture, saver != .installed || isSaverChosen != true {
-                Label("For the picture, do the two steps under Screen saver below.", systemImage: "arrow.down.circle").font(.callout)
+                Label("For the screen saver, do the two steps under Screen saver below.", systemImage: "arrow.down.circle").font(.callout)
+            }
+            if let problem = keeper?.problem { Label(problem, systemImage: "exclamationmark.circle").font(.callout) }
+            if !settings.hasPicture, MacWallpaper().scene(of: wallpaper) != nil {
+                Text("To get your old wallpaper back, choose it in System Settings > Wallpaper.").font(.callout).foregroundStyle(.quiet)
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -210,7 +217,7 @@ struct LockScreenPage: View {
     private var screenSaver: some View {
         VStack(alignment: .leading, spacing: 13) {
             SectionHeading(title: "Screen saver")
-            Text("Needed for a picture behind the clock. It also starts by itself, like any screen saver, with your widgets in front while the Mac is locked.")
+            Text("The same picture with falling snow. It starts from a corner of your screen or when your Mac is not used, with your widgets in front while the Mac is locked.")
                 .font(.callout).foregroundStyle(.quiet)
             step(1, saver == .installed ? "Installed" : "Install the screen saver", isDone: saver == .installed) {
                 if saver == .installed {

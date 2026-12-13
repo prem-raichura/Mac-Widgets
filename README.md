@@ -150,7 +150,7 @@ Update the Command Line Tools in **System Settings > General > Software Update**
 
 ## Uninstall
 
-If you use the screen saver, first click **Remove** in **Vibe > Lock Screen**.
+If you use the screen saver, first click **Remove** in **Vibe > Lock Screen**. If you chose a snow picture there, choose your own wallpaper again in **System Settings > Wallpaper**.
 
 ```sh
 # Installed with Homebrew

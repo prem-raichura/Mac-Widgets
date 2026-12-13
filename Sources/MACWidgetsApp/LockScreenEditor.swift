@@ -159,7 +159,7 @@ struct LockScreenEditor: View {
     }
 }
 
-/// The wallpaper of the Mac, which is also on its lock screen. Only Apple's are shown here, because
+/// The wallpaper of the Mac, which is also on its lock screen. Only Apple's and the app's are shown here, because
 /// macOS would ask for permission before the app may open a picture in somebody's folders.
 struct Wallpaper: View {
     let file: URL?
@@ -182,7 +182,7 @@ struct Wallpaper: View {
 
     private static func load(_ file: URL?) async -> CGImage? {
         guard let url = file,
-              ["/System/", "/Library/"].contains(where: url.path.hasPrefix) else { return nil }
+              MacWallpaper().scene(of: url) != nil || ["/System/", "/Library/"].contains(where: url.path.hasPrefix) else { return nil }
         return await Task.detached {
             CGImageSourceCreateWithURL(url as CFURL, nil).flatMap { source in
                 CGImageSourceCreateThumbnailAtIndex(source, 0, [kCGImageSourceCreateThumbnailFromImageAlways: true,

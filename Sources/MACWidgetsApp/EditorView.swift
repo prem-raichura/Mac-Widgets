@@ -37,8 +37,9 @@ struct EditorView: View {
 
     /// A native window with a standard toolbar, so that the close button, the tabs and Add share one bar.
     static func makeWindow(for model: AppModel, gitHub: GitHubAccount, motion: MotionWatcher, updates: Updates,
-                           songs: SongWatcher) -> NSWindow {
-        let content = NSHostingController(rootView: EditorView(model: model, gitHub: gitHub, motion: motion, updates: updates, songs: songs))
+                           songs: SongWatcher, wallpaper: WallpaperKeeper? = nil) -> NSWindow {
+        let content = NSHostingController(rootView: EditorView(model: model, gitHub: gitHub, motion: motion, updates: updates, songs: songs)
+            .environment(wallpaper))
         content.sceneBridgingOptions = [.toolbars]
         let window = NSWindow(contentViewController: content)
         window.title = "MAC Widgets"

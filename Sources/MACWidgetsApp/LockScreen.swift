@@ -131,28 +131,18 @@ final class LockScreen: NSObject {
     private var wandering: Task<Void, Never>?
     private var waiting: Task<Void, Never>?
     private let patience: Duration
-    /// macOS shows the wallpaper behind its clock. Only a running screen saver covers it there.
+    /// It brings its own snow.
     private(set) var saverRuns = false
     private var isLocked = false
-    /// Counts the locks. A start that was meant for an earlier one is dropped.
-    private var lockNumber = 0
-    private let saverDelay: Duration
-    private let canStartSaver: @MainActor () -> Bool
-    private let startSaver: @MainActor () -> Void
     private let saverIsRunning: @MainActor () -> Bool
 
     init(model: AppModel, gitHub: GitHubAccount, songs: SongWatcher, center: NotificationCenter = DistributedNotificationCenter.default(),
-         patience: Duration = .milliseconds(500), saverDelay: Duration = .milliseconds(400),
-         canStartSaver: @escaping @MainActor () -> Bool = LockScreen.saverIsReady,
-         startSaver: @escaping @MainActor () -> Void = LockScreen.startSaver,
+         patience: Duration = .milliseconds(500),
          saverIsRunning: @escaping @MainActor () -> Bool = LockScreen.saverIsRunning) {
         self.model = model
         self.gitHub = gitHub
         self.songs = songs
         self.patience = patience
-        self.saverDelay = saverDelay
-        self.canStartSaver = canStartSaver
-        self.startSaver = startSaver
         self.saverIsRunning = saverIsRunning
         super.init()
         // Its message may have come before the app started.
@@ -214,21 +204,10 @@ final class LockScreen: NSObject {
 
     @objc private func locked() {
         isLocked = true
-        lockNumber += 1
-        let number = lockNumber
         // Locked again before anybody noticed the unlock.
         if hasLeft {
             hasLeft = false
             rebuild()
-        }
-        Task {
-            // macOS first builds its lock screen. From a corner of the screen, the screen saver comes on its own.
-            try? await Task.sleep(for: saverDelay)
-            // Read only now: the display may just have gone to sleep, or a setting changed.
-            let settings = model.data.lockScreen
-            guard isLocked, number == lockNumber, !saverRuns, !saverIsRunning(), settings.isOn, settings.hasPicture, canStartSaver()
-            else { return }
-            startSaver()
         }
     }
 
@@ -248,16 +227,6 @@ final class LockScreen: NSObject {
 
     static func saverIsRunning() -> Bool {
         !NSRunningApplication.runningApplications(withBundleIdentifier: "com.apple.ScreenSaver.Engine").isEmpty
-    }
-
-    static func saverIsReady() -> Bool {
-        SaverInstaller().state == .installed && SaverInstaller.isChosen() == true && CGDisplayIsAsleep(CGMainDisplayID()) == 0
-    }
-
-    static func startSaver() {
-        let configuration = NSWorkspace.OpenConfiguration()
-        configuration.activates = false
-        NSWorkspace.shared.openApplication(at: URL(filePath: "/System/Library/CoreServices/ScreenSaverEngine.app"), configuration: configuration)
     }
 
     private func fade(to opacity: Double, in seconds: Double) {
