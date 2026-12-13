@@ -32,13 +32,22 @@ public final class SaverRun {
         stops[ObjectIdentifier(display)] = stop
     }
 
-    public func leave(_ display: AnyObject) { stops[ObjectIdentifier(display)] = nil }
+    /// macOS may take a view away without any of the messages above.
+    public func leave(_ display: AnyObject) {
+        guard stops.removeValue(forKey: ObjectIdentifier(display)) != nil, stops.isEmpty else { return }
+        endSoon()
+    }
 
     func stop() {
         guard !stops.isEmpty else { return }
         let running = stops.values
         stops = [:]
         running.forEach { $0() }
+        endSoon()
+    }
+
+    private func endSoon() {
+        ending?.cancel()
         ending = Task {
             try? await Task.sleep(for: delay)
             if !Task.isCancelled { end() }

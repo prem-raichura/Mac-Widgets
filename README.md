@@ -138,7 +138,7 @@ They are part of a screen saver, so they appear when it starts, not in the first
 <details>
 <summary><b>The snow does not move</b></summary>
 
-It rests on battery to save power. Switch on **Vibe > Themes > Move on battery too**.
+It rests on battery to save power. Switch on **Move on battery too** in **Vibe > Themes** or **Vibe > Lock Screen**.
 </details>
 
 <details>

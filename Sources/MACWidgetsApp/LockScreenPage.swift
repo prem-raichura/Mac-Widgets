@@ -150,6 +150,14 @@ struct LockScreenPage: View {
                 Text("Clock and date").frame(maxWidth: .infinity, alignment: .leading)
             }
             .toggleStyle(.switch)
+            if settings.theme != .none {
+                Divider()
+                // The same setting as in Themes, which hides it while the app has no theme.
+                Toggle(isOn: Binding(get: { vibe.movesOnBattery }, set: { on in model.update { $0.studio.vibe.movesOnBattery = on } })) {
+                    Text("Move on battery too").frame(maxWidth: .infinity, alignment: .leading)
+                }
+                .toggleStyle(.switch)
+            }
             Divider()
             HStack(alignment: .firstTextBaseline) {
                 SectionHeading(title: "Widgets")

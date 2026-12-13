@@ -47,8 +47,12 @@ struct SaverInstaller {
         defer { try? manager.removeItem(at: stage) }
         let copy = stage.appending(path: Self.name)
         try manager.copyItem(at: source, to: copy)
-        if state == .installed { try manager.removeItem(at: target) }
-        try manager.moveItem(at: copy, to: target)
+        if state == .installed {
+            // In one step. When it fails, the old saver is still there.
+            _ = try manager.replaceItemAt(target, withItemAt: copy)
+        } else {
+            try manager.moveItem(at: copy, to: target)
+        }
     }
 
     /// Only for a saver that somebody has installed before.
