@@ -4,14 +4,69 @@ import MACWidgetsCore
 
 /// What Nimbus can notice about the Mac without any permission: no titles, no keys, only positions and times.
 struct PetSenses {
-    var awaySeconds: () -> Double = { CGEventSource.secondsSinceLastEventType(.combinedSessionState, eventType: CGEventType(rawValue: UInt32.max)!) }
-    var battery: () -> (level: Double?, charging: Bool) = PetSenses.readBattery
-    var pointer: () -> CGPoint = { NSEvent.mouseLocation }
-    var windows: () -> [CGRect] = PetSenses.screenWindows
-    var screen: () -> CGRect? = { NSScreen.screens.first?.visibleFrame }
-    var reduceMotion: () -> Bool = { NSWorkspace.shared.accessibilityDisplayShouldReduceMotion }
+    var awaySeconds: () -> Double
+    var battery: () -> (level: Double?, charging: Bool)
+    var pointer: () -> CGPoint
+    /// The desktop: Displays, Windows and Widgets, front first. Positions only.
+    var scan: () -> DesktopScan
+    /// One Window's frame, while it is on screen; nil when it is gone or hidden.
+    var window: (Int) -> CGRect?
+    var reduceMotion: () -> Bool
     /// Whether the front window of the given list (front first) is a full-screen app.
-    var fullScreen: ([CGRect]) -> Bool = { PetSenses.fillsAScreen($0, screens: NSScreen.screens.map(\.frame)) }
+    var fullScreen: ([CGRect]) -> Bool
+
+    init(awaySeconds: @escaping () -> Double = { CGEventSource.secondsSinceLastEventType(.combinedSessionState, eventType: CGEventType(rawValue: UInt32.max)!) },
+         battery: @escaping () -> (level: Double?, charging: Bool) = PetSenses.readBattery,
+         pointer: @escaping () -> CGPoint = { NSEvent.mouseLocation },
+         scan: @escaping () -> DesktopScan = PetSenses.readScan,
+         window: @escaping (Int) -> CGRect? = PetSenses.readWindow,
+         reduceMotion: @escaping () -> Bool = { NSWorkspace.shared.accessibilityDisplayShouldReduceMotion },
+         fullScreen: @escaping ([CGRect]) -> Bool = { PetSenses.fillsAScreen($0, screens: NSScreen.screens.map(\.frame)) }) {
+        self.awaySeconds = awaySeconds; self.battery = battery; self.pointer = pointer; self.scan = scan; self.window = window
+        self.reduceMotion = reduceMotion; self.fullScreen = fullScreen
+    }
+
+    /// For checks: a plain list of window frames (front first) on one screen; a Window's id is its place in the list.
+    init(awaySeconds: @escaping () -> Double, battery: @escaping () -> (level: Double?, charging: Bool), pointer: @escaping () -> CGPoint,
+         windows: @escaping () -> [CGRect], screen: @escaping () -> CGRect?, reduceMotion: @escaping () -> Bool,
+         fullScreen: @escaping ([CGRect]) -> Bool) {
+        self.init(awaySeconds: awaySeconds, battery: battery, pointer: pointer, scan: {
+            let room = screen() ?? .zero
+            let list = windows().enumerated().map { DesktopScan.Window(id: $0.offset, frame: $0.element, kind: .app, order: $0.offset, onScreen: true) }
+            return DesktopScan(displays: [DesktopScan.Display(id: 0, frame: room, visible: room, notch: nil)], windows: list)
+        }, window: { id in
+            let list = windows()
+            return list.indices.contains(id) ? list[id] : nil
+        }, reduceMotion: reduceMotion, fullScreen: fullScreen)
+    }
+
+    /// The desktop as macOS shows it now: on-screen windows only, so the list stays short.
+    static func readScan() -> DesktopScan {
+        let displays = NSScreen.screens.map { screen -> DesktopScan.Display in
+            let id = (screen.deviceDescription[NSDeviceDescriptionKey("NSScreenNumber")] as? NSNumber)?.uint32Value ?? 0
+            var notch: CGRect?
+            if let left = screen.auxiliaryTopLeftArea, let right = screen.auxiliaryTopRightArea, right.minX > left.maxX {
+                notch = CGRect(x: left.maxX, y: left.minY, width: right.minX - left.maxX, height: left.height)
+            }
+            return DesktopScan.Display(id: id, frame: screen.frame, visible: screen.visibleFrame, notch: notch)
+        }
+        let info = CGWindowListCopyWindowInfo([.optionOnScreenOnly], kCGNullWindowID) as? [[String: Any]] ?? []
+        func pid(_ bundle: String) -> pid_t? { NSRunningApplication.runningApplications(withBundleIdentifier: bundle).first?.processIdentifier }
+        return DesktopScan.read(info, displays: displays, own: ProcessInfo.processInfo.processIdentifier,
+                                widgetHost: pid("com.apple.notificationcenterui"), ignored: Set([pid("com.apple.WindowManager")].compactMap { $0 }),
+                                running: [])
+    }
+
+    /// One Window's frame in AppKit coordinates, read on its own: cheap enough for every frame.
+    static func readWindow(_ id: Int) -> CGRect? {
+        var value = UnsafeRawPointer(bitPattern: UInt(id))
+        guard let array = CFArrayCreate(nil, &value, 1, nil),
+              let info = (CGWindowListCreateDescriptionFromArray(array) as? [[String: Any]])?.first,
+              info[kCGWindowIsOnscreen as String] as? Bool == true,
+              let bounds = info[kCGWindowBounds as String] as? NSDictionary, let rect = CGRect(dictionaryRepresentation: bounds) else { return nil }
+        let height = NSScreen.screens.first?.frame.height ?? 0
+        return CGRect(x: rect.minX, y: height - rect.maxY, width: rect.width, height: rect.height)
+    }
 
     static func readBattery() -> (level: Double?, charging: Bool) {
         guard let info = IOPSCopyPowerSourcesInfo()?.takeRetainedValue(),
@@ -22,19 +77,6 @@ struct PetSenses {
             return (now / max, (d[kIOPSPowerSourceStateKey] as? String) == kIOPSACPowerValue)
         }
         return (nil, false)
-    }
-
-    /// Other apps' visible windows, front to back, in AppKit coordinates. Positions only.
-    static func screenWindows() -> [CGRect] {
-        let own = ProcessInfo.processInfo.processIdentifier
-        let height = NSScreen.screens.first?.frame.height ?? 0
-        let list = CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements], kCGNullWindowID) as? [[String: Any]] ?? []
-        return list.compactMap { info in
-            guard (info[kCGWindowLayer as String] as? Int) == 0, (info[kCGWindowOwnerPID as String] as? Int32) != own,
-                  (info[kCGWindowAlpha as String] as? Double ?? 1) > 0.1,
-                  let bounds = info[kCGWindowBounds as String] as? NSDictionary, let rect = CGRect(dictionaryRepresentation: bounds) else { return nil }
-            return CGRect(x: rect.minX, y: height - rect.maxY, width: rect.width, height: rect.height)
-        }
     }
 
     /// The window in front fills a whole screen: a full-screen app or a video.
@@ -83,8 +125,10 @@ struct PetSenses {
          clock: @escaping () -> Date = { .now }, seed: UInt64 = UInt64.random(in: 1...UInt64.max)) {
         self.model = model; self.senses = senses; self.read = read; self.clock = clock
         brain = PetBrain(seed: seed); random = SeededRandom(seed: seed &+ 1)
-        let screen = senses.screen() ?? CGRect(x: 0, y: 0, width: 1440, height: 900)
-        world = PetWorld(screen: screen, windows: senses.windows())
+        let scan = senses.scan()
+        world = scan.displays.isEmpty ? PetWorld(screen: CGRect(x: 0, y: 0, width: 1440, height: 900), windows: [])
+                                      : PetWorld(scan: scan, display: scan.displays[0].id)
+        let screen = world.screen
         body = PetBody(position: CGPoint(x: screen.midX + Double.random(in: -200...200, using: &random), y: screen.minY + screen.height * 0.3))
     }
 
@@ -97,6 +141,8 @@ struct PetSenses {
             let news = waiting; waiting = []
             tell(news)
         }
+        // The Window under Nimbus every frame; the whole desktop twice a second.
+        rideSupportWindow()
         sinceWorld += dt
         if sinceWorld >= 0.5 { refreshWorld() }
         sinceRead += dt
@@ -247,8 +293,12 @@ struct PetSenses {
     private func refreshWorld() {
         sinceWorld = 0
         // One window list a refresh: it costs the Mac a little each time.
-        let windows = senses.windows()
-        let fresh = PetWorld(screen: senses.screen() ?? world.screen, windows: windows)
+        var scan = senses.scan()
+        if scan.displays.isEmpty { scan.displays = [DesktopScan.Display(id: world.display, frame: world.screen, visible: world.screen, notch: nil)] }
+        // The Room of the Display Nimbus is on.
+        let here = scan.displays.first { $0.frame.insetBy(dx: -1, dy: -1).contains(body.position) } ?? scan.displays[0]
+        let fresh = PetWorld(scan: scan, display: here.id)
+        let windows = scan.visible.filter { $0.kind == .app }.map(\.frame)
         let stood = body.support != nil
         body.follow(fresh)
         world = fresh
@@ -257,6 +307,21 @@ struct PetSenses {
         if stood && body.support == nil && !held && !body.floating {
             start(PetPlan(activity: .surprised, seconds: 1.0, direction: plan.direction, speed: 1))
         }
+    }
+
+    /// The Window Nimbus stands on, as it was last seen.
+    private var ridden: (id: Int, frame: CGRect)?
+
+    /// While Nimbus stands on a Window, that Window is read every frame and Nimbus moves with it.
+    private func rideSupportWindow() {
+        guard !held, case .window(let id)? = body.support?.owner else { ridden = nil; return }
+        guard let frame = senses.window(id) else { return }      // Gone: the next scan notices.
+        if let last = ridden, last.id == id, last.frame != frame {
+            let dx = frame.minX - last.frame.minX, dy = frame.maxY - last.frame.maxY
+            body.position.x += dx; body.position.y += dy
+            if var support = body.support { support.y += dy; support.minX += dx; support.maxX += dx; body.support = support }
+        }
+        ridden = (id, frame)
     }
 
     private var centre: CGPoint { CGPoint(x: body.position.x, y: body.position.y + size * 0.55) }
