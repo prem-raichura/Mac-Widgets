@@ -58,11 +58,8 @@ import SceneKit
     private func draw(_ rig: PetRig, blink: Double, look: PetLook, shape: PetShape, dt: Double) {
         guard let panel, let view, let stage else { return }
         time += dt
-        if !controller.visible {
-            if panel.isVisible { panel.orderOut(nil) }
-            return
-        }
-        if !panel.isVisible { panel.orderFrontRegardless() }
+        Self.show(controller.visible, panel: panel, view: view)
+        guard controller.visible else { return }
         // A new picture only when something visible changed; breathing while still is the layer's job.
         let frame = PetFrame(rig: rig, blink: blink, look: look, shape: shape, size: controller.size, still: controller.frameRate < 60)
         if frame.look != drawn?.look || frame.shape != drawn?.shape { blendsUntil = time + 1.5 }
@@ -95,6 +92,14 @@ import SceneKit
         panel.ignoresMouseEvents = true; panel.hidesOnDeactivate = false; panel.isReleasedWhenClosed = false
         panel.canHide = false
         return panel
+    }
+
+    /// Nimbus's clock belongs to its window: taking the window off the screen would stop the clock, and then nothing
+    /// could bring Nimbus back. So hiding hides only the view; the see-through window stays and lets every click through.
+    static func show(_ visible: Bool, panel: NSPanel, view: NSView) {
+        if view.isHidden == visible { view.isHidden = !visible }
+        if !visible { panel.ignoresMouseEvents = true }
+        if !panel.isVisible { panel.orderFrontRegardless() }
     }
 
     /// Resizing the 3D view throws its drawing surfaces away: only a new size resizes it, a move only moves it.
