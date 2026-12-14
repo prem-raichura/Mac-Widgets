@@ -88,27 +88,32 @@ struct NimbusPreview: NSViewRepresentable {
     let shape: PetShape?
 
     func makeCoordinator() -> Driver { Driver() }
-    func makeNSView(context: Context) -> SCNView {
-        let view = SCNView(); view.backgroundColor = .clear; view.antialiasingMode = .multisampling4X; view.rendersContinuously = false
-        context.coordinator.attach(view)
-        return view
+    func makeNSView(context: Context) -> NSView {
+        let host = NSView()
+        context.coordinator.attach(host)
+        return host
     }
-    func updateNSView(_ view: SCNView, context: Context) { context.coordinator.fixedLook = look; context.coordinator.fixedShape = shape }
-    static func dismantleNSView(_ view: SCNView, coordinator: Driver) { coordinator.stop() }
+    func updateNSView(_ view: NSView, context: Context) { context.coordinator.fixedLook = look; context.coordinator.fixedShape = shape }
+    static func dismantleNSView(_ view: NSView, coordinator: Driver) { coordinator.stop() }
 
+    /// Nimbus's own small mind, in place. A new picture only when something visible changed.
     @MainActor final class Driver {
         var fixedLook: PetLook?, fixedShape: PetShape?
-        private var stage: NimbusStage?, timer: Timer?
+        private var view: NimbusView?, timer: Timer?
         private var brain = PetBrain(seed: UInt64.random(in: 1...UInt64.max)), random = SeededRandom(seed: UInt64.random(in: 1...UInt64.max))
         private var motion = PetMotion(rig: PetRig()), blinker = Blinker()
         private var plan = PetPlan(action: .wave, seconds: 2, direction: 1, speed: 1), age = 0.0, time = 0.0
+        /// SceneKit finishes its shaders in the background, so the first seconds are drawn in full.
+        private var drawn: PetFrame?, appliedAt = 0.0, blendsUntil = 4.0
 
-        func attach(_ view: SCNView) {
+        func attach(_ host: NSView) {
             Task {
                 await NimbusNode.prepare(PetShape.allCases)
-                let stage = NimbusStage(shape: fixedShape ?? .cloud, look: fixedLook ?? .pearl)
-                view.scene = stage.scene; view.pointOfView = stage.camera
-                self.stage = stage
+                let view = NimbusView(stage: NimbusStage(shape: fixedShape ?? .cloud, look: fixedLook ?? .pearl))
+                view.frame = host.bounds
+                view.autoresizingMask = [.width, .height]
+                host.addSubview(view)
+                self.view = view
                 timer = Timer.scheduledTimer(withTimeInterval: 1.0 / 30, repeats: true) { [weak self] _ in MainActor.assumeIsolated { self?.step(1.0 / 30) } }
             }
         }
@@ -116,7 +121,7 @@ struct NimbusPreview: NSViewRepresentable {
         func stop() { timer?.invalidate(); timer = nil }
 
         private func step(_ dt: Double) {
-            guard let stage else { return }
+            guard let view, view.window != nil else { return }
             time += dt; age += dt
             let hour = Calendar.current.component(.hour, from: .now)
             let calm = PetSignals(habitsDone: 0, habitsTotal: 0, goalsReached: 0, commitsToday: 0, songPlaying: false, focus: .idle, paused: false,
@@ -128,9 +133,17 @@ struct NimbusPreview: NSViewRepresentable {
                 plan.seconds = min(plan.seconds, 6)
             }
             motion.step(toward: PetRig.target(for: plan.action, phase: age, signals: calm), spring: .gentle, dt: dt)
-            let look = fixedLook ?? PetLook.automatic(calm, action: plan.action)
-            stage.reshape(fixedShape ?? .cloud, look: look)
-            stage.nimbus.apply(motion.rig, blink: blinker.step(dt: dt, random: &random), look: look, dt: dt, time: time)
+            let look = fixedLook ?? PetLook.automatic(calm, action: plan.action), shape = fixedShape ?? .cloud
+            let frame = PetFrame(rig: motion.rig, blink: blinker.step(dt: dt, random: &random), look: look, shape: shape,
+                                 size: view.bounds.height, still: !plan.action.moves)
+            if frame.look != drawn?.look || frame.shape != drawn?.shape { blendsUntil = time + 1.5 }
+            view.breathe(frame.breathing)
+            guard frame.needsDraw(after: drawn) || frame.movesOnItsOwn || time < blendsUntil else { return }
+            view.stage.reshape(shape, look: look)
+            view.stage.nimbus.apply(frame.rig, blink: frame.blink, look: look, dt: time - appliedAt, time: time)
+            appliedAt = time
+            drawn = frame
+            view.draw(time: time)
         }
     }
 }

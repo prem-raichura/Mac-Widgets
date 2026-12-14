@@ -12,6 +12,9 @@ import SceneKit
     private let openPetPage: () -> Void
     private var panel: NSPanel?, view: PetSceneView?, stage: NimbusStage?, link: CADisplayLink?
     private var last: CFTimeInterval = 0, time = 0.0
+    /// What the last picture showed, when the pose was last applied, and how long a colour change still blends.
+    /// SceneKit finishes its shaders in the background, so the first seconds are drawn in full.
+    private var drawn: PetFrame?, appliedAt = 0.0, blendsUntil = 4.0, needsPicture = false
 
     init(model: AppModel, controller: PetController, openPetPage: @escaping () -> Void) {
         self.model = model; self.controller = controller; self.openPetPage = openPetPage
@@ -36,10 +39,7 @@ import SceneKit
         let content = NSView(frame: CGRect(origin: .zero, size: screen.size)); content.wantsLayer = true
         panel.contentView = content
         let stage = NimbusStage(shape: controller.shape, look: controller.look)
-        let view = PetSceneView(frame: .zero, options: nil)
-        view.scene = stage.scene; view.pointOfView = stage.camera
-        view.backgroundColor = .clear; view.layer?.isOpaque = false
-        view.antialiasingMode = .multisampling4X; view.rendersContinuously = false
+        let view = PetSceneView(stage: stage)
         view.screen = self
         content.addSubview(view)
         self.panel = panel; self.view = view; self.stage = stage
@@ -67,8 +67,17 @@ import SceneKit
             return
         }
         if !panel.isVisible { panel.orderFrontRegardless() }
-        stage.reshape(shape, look: look)
-        stage.nimbus.apply(rig, blink: blink, look: look, dt: dt, time: time)
+        // A new picture only when something visible changed; breathing while still is the layer's job.
+        let frame = PetFrame(rig: rig, blink: blink, look: look, shape: shape, size: controller.size, still: controller.frameRate < 60)
+        if frame.look != drawn?.look || frame.shape != drawn?.shape { blendsUntil = time + 1.5 }
+        view.breathe(frame.breathing)
+        if frame.needsDraw(after: drawn) || frame.movesOnItsOwn || time < blendsUntil {
+            stage.reshape(shape, look: look)
+            stage.nimbus.apply(frame.rig, blink: blink, look: look, dt: time - appliedAt, time: time)
+            appliedAt = time
+            drawn = frame
+            needsPicture = true
+        }
         // The view shows about 1.75 times Nimbus's height; its feet sit a fifth of the way up.
         let side = controller.size * 1.75, feet = controller.body.position
         Self.place(view, at: CGRect(x: feet.x - side / 2 - panel.frame.minX, y: feet.y - side * 0.22 - panel.frame.minY, width: side, height: side))
@@ -76,6 +85,8 @@ import SceneKit
         let pointer = NSEvent.mouseLocation
         let body = CGRect(x: feet.x - controller.size * 0.65, y: feet.y, width: controller.size * 1.3, height: controller.size * 1.15)
         panel.ignoresMouseEvents = !body.contains(pointer) && !controller.held
+        // Drawn after the move, so a new size is already in place.
+        if needsPicture { view.draw(time: time); needsPicture = false }
     }
 
     /// Resizing the 3D view throws its drawing surfaces away: only a new size resizes it, a move only moves it.
@@ -125,7 +136,7 @@ import SceneKit
 }
 
 /// The 3D view: hands mouse presses, drags and right clicks to the screen.
-final class PetSceneView: SCNView {
+final class PetSceneView: NimbusView {
     fileprivate weak var screen: PetScreen?
     private var start: CGPoint?, moved = false
 
