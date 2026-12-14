@@ -12,6 +12,8 @@ public enum DeepLink: Equatable, Sendable {
     case mood(MoodLevel)
     /// Opens Widget Studio on one widget.
     case studio(StudioKind)
+    /// macOS Focus turned on or off, from the owner's Shortcuts automation: Nimbus reads while it is on.
+    case petFocus(Bool)
 
     private static let scheme = "macwidgets"
 
@@ -25,6 +27,7 @@ public enum DeepLink: Equatable, Sendable {
         case .focus(let action): URL(string: "\(Self.scheme)://focus/\(action.rawValue)")!
         case .mood(let level): URL(string: "\(Self.scheme)://mood/\(level.rawValue)")!
         case .studio(let kind): URL(string: "\(Self.scheme)://studio/\(kind.rawValue)")!
+        case .petFocus(let on): URL(string: "\(Self.scheme)://pet/focus/\(on ? "on" : "off")")!
         }
     }
 
@@ -52,6 +55,9 @@ public enum DeepLink: Equatable, Sendable {
         case "focus" where path.count == 1:
             guard let action = FocusAction(rawValue: path[0]) else { return nil }
             self = .focus(action)
+        case "pet" where path.count == 2 && path[0] == "focus":
+            guard path[1] == "on" || path[1] == "off" else { return nil }
+            self = .petFocus(path[1] == "on")
         case "studio" where path.count == 1:
             guard let kind = StudioKind(rawValue: path[0]) else { return nil }
             self = .studio(kind)

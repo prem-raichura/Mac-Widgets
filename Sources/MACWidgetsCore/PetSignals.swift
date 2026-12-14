@@ -46,7 +46,9 @@ public struct PetSignals: Equatable, Sendable {
     public static let awayAfter: Double = 300
     public var isNight: Bool { hour >= 23 || hour < 7 }
     /// A focus round that runs. A paused round is not focusing: Nimbus puts the book away.
-    public var isFocusing: Bool { focus == .focus && !paused }
+    /// macOS Focus is on (told by the owner's Shortcuts automation). Not saved: a fresh start assumes it is off.
+    public var macFocus = false
+    public var isFocusing: Bool { (focus == .focus && !paused) || macFocus }
     private var allHabitsDone: Bool { habitsTotal > 0 && habitsDone >= habitsTotal }
 
     /// Most important first: focus, then goals and habits, commits, mood, music, presence, time, battery.

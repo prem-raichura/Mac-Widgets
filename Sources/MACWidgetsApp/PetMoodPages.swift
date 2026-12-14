@@ -57,6 +57,17 @@ struct PetPage: View {
             }
             Toggle(isOn: binding(\.quietFocus)) { Text("Stay still while I focus").frame(maxWidth: .infinity, alignment: .leading) }
                 .toggleStyle(.switch)
+            if pet.quietFocus {
+                VStack(alignment: .leading, spacing: 6) {
+                    Text("To read during macOS Focus too, add two automations in Shortcuts › Automation: When Focus turns on, Open URL; when it turns off, Open URL. Paste these links:")
+                        .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                    HStack {
+                        Button("Copy “on” link") { copy(DeepLink.petFocus(true).url) }
+                        Button("Copy “off” link") { copy(DeepLink.petFocus(false).url) }
+                    }
+                    .controlSize(.small)
+                }
+            }
             Toggle(isOn: binding(\.sleepsOnSaver)) { Text("Sleeps on the screen saver and lock screen").frame(maxWidth: .infinity, alignment: .leading) }
                 .toggleStyle(.switch)
             Divider()
@@ -91,6 +102,11 @@ struct PetPage: View {
 
     private func binding<Value>(_ path: WritableKeyPath<PetSettings, Value>) -> Binding<Value> {
         Binding(get: { pet[keyPath: path] }, set: { value in model.update { $0.pet[keyPath: path] = value } })
+    }
+
+    private func copy(_ url: URL) {
+        NSPasteboard.general.clearContents()
+        NSPasteboard.general.setString(url.absoluteString, forType: .string)
     }
 
     private func saveName() {

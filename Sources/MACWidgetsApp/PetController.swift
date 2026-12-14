@@ -284,7 +284,8 @@ struct PetSenses {
 
     private func readSignals() {
         let battery = senses.battery(), away = senses.awaySeconds()
-        let new = read(clock(), away, battery.level, battery.charging)
+        var new = read(clock(), away, battery.level, battery.charging)
+        new.macFocus = macFocus
         busyFor = away < 3 ? busyFor + 1 : 0
         if let old = signals {
             let events = PetSignals.events(from: old, to: new)
@@ -293,6 +294,17 @@ struct PetSenses {
         signals = new
         // Pausing the round puts the book away at once.
         if [.read, .glance].contains(plan.activity) && !new.isFocusing { nextPlan() }
+    }
+
+    /// macOS Focus turned on or off: the book comes out, or goes away, at once.
+    private(set) var macFocus = false
+    func setMacFocus(_ on: Bool) {
+        guard on != macFocus else { return }
+        macFocus = on
+        signals?.macFocus = on
+        let reading = [PetActivity.read, .glance].contains(plan.activity)
+        if on && model.data.pet.quietFocus && !reading { nextPlan() }
+        if !on && reading && !(signals?.isFocusing ?? false) { nextPlan() }
     }
 
     /// The most important news shows now; up to two more follow instead of wiping it out.

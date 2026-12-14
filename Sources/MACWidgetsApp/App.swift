@@ -235,6 +235,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
             case .markHabitDone(let id):
                 model.markHabitDone(id)
                 giveFocusBack()
+            case .petFocus(let on):
+                pet.setMacFocus(on)
+                giveFocusBack()
             case nil: break
             }
         }
