@@ -10,7 +10,8 @@ struct PetSenses {
     var windows: () -> [CGRect] = PetSenses.screenWindows
     var screen: () -> CGRect? = { NSScreen.screens.first?.visibleFrame }
     var reduceMotion: () -> Bool = { NSWorkspace.shared.accessibilityDisplayShouldReduceMotion }
-    var fullScreen: () -> Bool = PetSenses.frontIsFullScreen
+    /// Whether the front window of the given list (front first) is a full-screen app.
+    var fullScreen: ([CGRect]) -> Bool = { PetSenses.fillsAScreen($0, screens: NSScreen.screens.map(\.frame)) }
 
     static func readBattery() -> (level: Double?, charging: Bool) {
         guard let info = IOPSCopyPowerSourcesInfo()?.takeRetainedValue(),
@@ -37,9 +38,9 @@ struct PetSenses {
     }
 
     /// The window in front fills a whole screen: a full-screen app or a video.
-    static func frontIsFullScreen() -> Bool {
-        guard let front = screenWindows().first else { return false }
-        return NSScreen.screens.contains { abs($0.frame.width - front.width) < 2 && abs($0.frame.height - front.height) < 2 }
+    static func fillsAScreen(_ windows: [CGRect], screens: [CGRect]) -> Bool {
+        guard let front = windows.first else { return false }
+        return screens.contains { abs($0.width - front.width) < 2 && abs($0.height - front.height) < 2 }
     }
 }
 
@@ -243,11 +244,13 @@ struct PetSenses {
 
     private func refreshWorld() {
         sinceWorld = 0
-        let fresh = PetWorld(screen: senses.screen() ?? world.screen, windows: senses.windows())
+        // One window list a refresh: it costs the Mac a little each time.
+        let windows = senses.windows()
+        let fresh = PetWorld(screen: senses.screen() ?? world.screen, windows: windows)
         let stood = body.surface != nil
         body.follow(fresh)
         world = fresh
-        fullScreen = senses.fullScreen()
+        fullScreen = senses.fullScreen(windows)
         visible = model.data.pet.isShown(at: clock(), locked: locked, fullScreen: fullScreen)
         if stood && body.surface == nil && !held && !body.floating {
             start(PetPlan(action: .surprised, seconds: 1.0, direction: plan.direction, speed: 1))
