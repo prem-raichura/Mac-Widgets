@@ -28,9 +28,11 @@ public enum PetActivity: String, CaseIterable, Sendable {
     case widgetHop, restBetweenWidgets, hideBehind, peekSide, slideRoundEdge
     // The screen as a room: Walls, Ceiling and floor.
     case wallLean, wallCling, ceilingHang, ceilingWalk, swing, dropFromCeiling, peekEdge, rollFloor, cornerSit, stretchLong
+    // The Dock, the menu bar and the notch.
+    case dockSkate, dockRest, sitUnderMenuBar, notchPeek
 
     /// It goes somewhere while doing it.
-    public var moves: Bool { [.walk, .run, .float, .jump, .followPointer, .peek, .thrown, .crawl, .tiptoe, .sneak, .climb, .explore, .rollFloor].contains(self) }
+    public var moves: Bool { [.walk, .run, .float, .jump, .followPointer, .peek, .thrown, .crawl, .tiptoe, .sneak, .climb, .explore, .rollFloor, .dockSkate].contains(self) }
     public var isRare: Bool { [.sneeze, .butterfly, .rainbow].contains(self) }
 }
 
@@ -69,13 +71,18 @@ public struct PetPlace: Equatable, Sendable {
     public var canPeek: Bool
     /// How long Nimbus has kept still, in seconds.
     public var stillSeconds: Double
+    /// Standing on the Dock; the Display has a notch.
+    public var onDock: Bool
+    public var notch: Bool
 
     public init(hold: PetHold, edge: Side?, room: Double, raised: Bool, canExplore: Bool,
                 onWidget: Bool = false, widgets: Int = 0, nearGap: Bool = false, hideSpot: Bool = false,
-                atCorner: Bool = false, nearWall: Bool = false, canPeek: Bool = false, stillSeconds: Double = 0) {
+                atCorner: Bool = false, nearWall: Bool = false, canPeek: Bool = false, stillSeconds: Double = 0,
+                onDock: Bool = false, notch: Bool = false) {
         self.hold = hold; self.edge = edge; self.room = room; self.raised = raised; self.canExplore = canExplore
         self.onWidget = onWidget; self.widgets = widgets; self.nearGap = nearGap; self.hideSpot = hideSpot
         self.atCorner = atCorner; self.nearWall = nearWall; self.canPeek = canPeek; self.stillSeconds = stillSeconds
+        self.onDock = onDock; self.notch = notch
     }
     public static let floor = PetPlace(hold: .standing, edge: nil, room: 10, raised: false, canExplore: false)
 }
@@ -113,9 +120,12 @@ public struct PetBrain: Sendable {
         if place.canPeek { weights[.peekEdge] = 1 }
         if !place.raised { weights[.rollFloor] = 0.6 }
         if place.stillSeconds >= 600 { weights[.stretchLong] = 40 }
+        if place.onDock { weights[.dockSkate] = 1.2; weights[.dockRest] = 1 }
         // Holding on, only what can be done from there.
         switch place.hold {
-        case .upsideDown: weights = [.ceilingHang: 3, .ceilingWalk: 2, .swing: 1.5, .dropFromCeiling: 1.5, .lookDown: 1, .wave: 0.5]
+        case .upsideDown:
+            weights = [.ceilingHang: 3, .ceilingWalk: 2, .swing: 1.5, .dropFromCeiling: 1.5, .lookDown: 1, .wave: 0.5, .sitUnderMenuBar: 1.2]
+            if place.notch { weights[.notchPeek] = 1.5 }
         case .clinging: weights = [.wallCling: 1, .slideDown: 1]
         case .hanging: weights = [.hang: 1, .pullUp: 2]
         default: break
@@ -204,6 +214,10 @@ public struct PetBrain: Sendable {
         case .peekEdge: 4...9
         case .rollFloor: 2...4
         case .stretchLong: 3...4
+        case .dockSkate: 4...8
+        case .dockRest: 6...15
+        case .sitUnderMenuBar: 5...10
+        case .notchPeek: 4...7
         default: 1.5...4
         }
         return PetPlan(activity: action, seconds: Double.random(in: range, using: &random), direction: Bool.random(using: &random) ? 1 : -1,

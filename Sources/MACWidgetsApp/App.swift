@@ -71,7 +71,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
     private lazy var wallpaper = WallpaperKeeper(model: model)
     private(set) lazy var weather = WeatherService(model: model)
     private(set) lazy var focus = FocusController(model: model)
-    private(set) lazy var pet = PetController(model: model, read: { [unowned self] date, away, level, charging in
+    /// The one permission Nimbus may ask for, only once the owner switches it on.
+    private(set) lazy var accessibility = AccessibilitySwitch(reader: SystemAXReader(), isOn: model.data.pet.seesSystem)
+    private(set) lazy var pet = PetController(model: model, senses: PetSenses(dockIcons: { [unowned self] in accessibility.dockIcons() }),
+                                              read: { [unowned self] date, away, level, charging in
         model.data.petSignals(at: date, github: gitHub.activity, songPlaying: songs.song?.isPlaying ?? false, weather: weather.weather,
                               awaySeconds: away, battery: level, charging: charging)
     })
@@ -89,6 +92,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
         motion.start()
         followDesktop()
         followLock()
+        followAccessibility()
         wallpaper.start()
         weather.start()
         focus.start()
@@ -111,6 +115,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
             desktop.update(vibe, rules: motion.rules.allowing(battery: vibe.movesOnBattery), today: model.today)
         } onChange: { [weak self] in
             Task { @MainActor in self?.followDesktop() }
+        }
+    }
+
+    private func followAccessibility() {
+        withObservationTracking {
+            accessibility.isOn = model.data.pet.seesSystem
+        } onChange: { [weak self] in
+            Task { @MainActor in self?.followAccessibility() }
         }
     }
 

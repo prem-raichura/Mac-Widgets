@@ -24,6 +24,8 @@ public struct PetSettings: Codable, Equatable, Sendable {
     public var shape: PetShape?
     /// Nimbus sleeps on the screen saver and the lock screen.
     public var sleepsOnSaver = true
+    /// "Let Nimbus see the Dock and text cursor": the only switch that asks macOS for a permission (Accessibility). Off unless switched on.
+    public var seesSystem = false
 
     /// Never empty, never too long.
     public var name: String {
@@ -40,7 +42,7 @@ public struct PetSettings: Codable, Equatable, Sendable {
         roams && !locked && !fullScreen && (hiddenUntil.map { $0 <= date } ?? true)
     }
 
-    private enum CodingKeys: String, CodingKey { case name, roams, size, quietFocus, hiddenUntil, look, shape, sleepsOnSaver }
+    private enum CodingKeys: String, CodingKey { case name, roams, size, quietFocus, hiddenUntil, look, shape, sleepsOnSaver, seesSystem }
 
     public init(from decoder: any Decoder) throws {
         let values = try decoder.container(keyedBy: CodingKeys.self)
@@ -54,6 +56,7 @@ public struct PetSettings: Codable, Equatable, Sendable {
         look = try? values.decodeIfPresent(PetLook.self, forKey: .look)
         shape = try? values.decodeIfPresent(PetShape.self, forKey: .shape)
         sleepsOnSaver = values.value(.sleepsOnSaver, or: true)
+        seesSystem = values.value(.seesSystem, or: false)
     }
 
     public func encode(to encoder: any Encoder) throws {
@@ -66,6 +69,7 @@ public struct PetSettings: Codable, Equatable, Sendable {
         try values.encodeIfPresent(look, forKey: .look)
         try values.encodeIfPresent(shape, forKey: .shape)
         try values.encode(sleepsOnSaver, forKey: .sleepsOnSaver)
+        try values.encode(seesSystem, forKey: .seesSystem)
     }
 }
 

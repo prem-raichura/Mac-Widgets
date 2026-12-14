@@ -16,6 +16,8 @@ struct PetSenses {
     var reduceMotion: () -> Bool
     /// Whether the front window of the given list (front first) is a full-screen app.
     var fullScreen: ([CGRect]) -> Bool
+    /// Where the Dock's icons are; empty unless the Accessibility switch is on and allowed.
+    var dockIcons: () -> [CGRect]
 
     init(awaySeconds: @escaping () -> Double = { CGEventSource.secondsSinceLastEventType(.combinedSessionState, eventType: CGEventType(rawValue: UInt32.max)!) },
          battery: @escaping () -> (level: Double?, charging: Bool) = PetSenses.readBattery,
@@ -24,9 +26,10 @@ struct PetSenses {
          window: @escaping (Int) -> CGRect? = PetSenses.readWindow,
          exists: @escaping (Int) -> Bool = PetSenses.readExists,
          reduceMotion: @escaping () -> Bool = { NSWorkspace.shared.accessibilityDisplayShouldReduceMotion },
-         fullScreen: @escaping ([CGRect]) -> Bool = { PetSenses.fillsAScreen($0, screens: NSScreen.screens.map(\.frame)) }) {
+         fullScreen: @escaping ([CGRect]) -> Bool = { PetSenses.fillsAScreen($0, screens: NSScreen.screens.map(\.frame)) },
+         dockIcons: @escaping () -> [CGRect] = { [] }) {
         self.awaySeconds = awaySeconds; self.battery = battery; self.pointer = pointer; self.scan = scan; self.window = window; self.exists = exists
-        self.reduceMotion = reduceMotion; self.fullScreen = fullScreen
+        self.reduceMotion = reduceMotion; self.fullScreen = fullScreen; self.dockIcons = dockIcons
     }
 
     /// For checks: a plain list of window frames (front first) on one screen; a Window's id is its place in the list.
@@ -136,8 +139,9 @@ struct PetSenses {
         self.model = model; self.senses = senses; self.read = read; self.clock = clock
         brain = PetBrain(seed: seed); random = SeededRandom(seed: seed &+ 1)
         let scan = senses.scan()
+        icons = senses.dockIcons(); iconsFloor = scan.displays.first?.visible.minY ?? .nan; iconsReadAt = 0
         world = scan.displays.isEmpty ? PetWorld(screen: CGRect(x: 0, y: 0, width: 1440, height: 900), windows: [])
-                                      : PetWorld(scan: scan, display: scan.displays[0].id)
+                                      : PetWorld(scan: scan, display: scan.displays[0].id, dockIcons: icons)
         lastScan = scan
         let screen = world.screen
         body = PetBody(position: CGPoint(x: screen.midX + Double.random(in: -200...200, using: &random), y: screen.minY + screen.height * 0.3))
@@ -167,7 +171,7 @@ struct PetSenses {
             if current.finished || current.failed {
                 trip = nil
                 // Going somewhere ends at the arrival; resting, hopping or hiding starts there.
-                if current.failed || [.explore, .run, .slideRoundEdge].contains(plan.activity) { nextPlan() } else { planAge = 0; arrived() }
+                if current.failed || [.explore, .run, .slideRoundEdge, .dockSkate].contains(plan.activity) { nextPlan() } else { planAge = 0; arrived() }
             }
         } else if !held {
             let wasFlying = body.support == nil && !body.floating
@@ -201,7 +205,7 @@ struct PetSenses {
         motion.step(toward: target, spring: [.hop, .party, .cheer, .surprised].contains(showing) ? .snappy : .gentle, dt: dt)
         let blink = blinker.step(dt: dt, random: &random)
         let still: Set<PetActivity> = [.sit, .sleep, .nap, .read, .glance, .bask, .comfort, .edgeSit, .lieFlat, .lookUp, .lookDown, .lookOver,
-                                       .restBetweenWidgets, .hideBehind, .wallLean, .cornerSit, .ceilingHang, .peekEdge]
+                                       .restBetweenWidgets, .hideBehind, .wallLean, .cornerSit, .ceilingHang, .peekEdge, .dockRest, .sitUnderMenuBar]
         let moving = body.support == nil || body.velocity != .zero || held
         frameRate = visible ? (moving || trip != nil || !still.contains(showing) ? 60 : 12) : 0
         onFrame?(motion.rig, blink, look, shape, dt)
@@ -340,6 +344,24 @@ struct PetSenses {
             let ends = [ledge.minX, ledge.maxX].filter { abs($0 - screen.minX) < 1 || abs($0 - screen.maxX) < 1 }
             guard let x = ends.min(by: { abs($0 - body.position.x) < abs($1 - body.position.x) }) else { plan.activity = .sit; break }
             if abs(x - body.position.x) > 0.5 { trip = PetTrip([.walk(toX: x)]) }
+        case .dockSkate:
+            // With the icons known, hop along them; without, glide along the Dock.
+            let hops = world.spots.filter { $0.kind == .dockIcon && $0.surface == body.support }.map(\.point).sorted { $0.x < $1.x }
+            guard body.support?.kind == .dock, hops.count >= 2,
+                  let first = hops.indices.min(by: { abs(hops[$0].x - body.position.x) < abs(hops[$1].x - body.position.x) }) else { break }
+            let rightward = hops.count - 1 - first >= first
+            let next = rightward ? Array(hops[(first + 1)...].prefix(3)) : Array(hops[..<first].reversed().prefix(3))
+            trip = PetTrip([.walk(toX: hops[first].x)] + next.map { PetMove.jump(to: $0) })
+        case .dockRest:
+            let hops = world.spots.filter { $0.kind == .dockIcon && $0.surface == body.support }.map(\.point.x)
+            if let last = hops.max(), let ledge = body.support, ledge.holds(last + size * 0.8) { trip = PetTrip([.walk(toX: last + size * 0.8)]) }
+        case .sitUnderMenuBar:
+            if body.hold != .upsideDown { plan.activity = .sit }
+        case .notchPeek:
+            guard body.hold == .upsideDown, let ceiling = body.support,
+                  let notch = lastScan.displays.first(where: { $0.id == world.display })?.notch else { plan.activity = .ceilingHang; break }
+            let x = ceiling.maxX <= notch.minX + 1 ? ceiling.maxX : ceiling.minX >= notch.maxX - 1 ? ceiling.minX : body.position.x
+            if abs(x - body.position.x) > 0.5 { trip = PetTrip([.traverse(toX: x)]) }
         case .slideRoundEdge:
             guard let ledge = body.support else { plan.activity = .sit; break }
             let left = body.position.x - ledge.minX < ledge.maxX - body.position.x
@@ -391,7 +413,8 @@ struct PetSenses {
         return PetPlace(hold: body.hold, edge: edge, room: Double((body.support?.width ?? 0) / size), raised: raised, canExplore: world.spots.count > 1,
                         onWidget: body.support?.kind == .widget, widgets: Set(widgets.map(\.owner)).count,
                         nearGap: world.spots.contains { $0.kind == .gap }, hideSpot: !PetOcclusion.hideSpots(in: world, scan: lastScan, size: size).isEmpty,
-                        atCorner: atCorner, nearWall: nearWall && body.hold == .standing, canPeek: canPeek, stillSeconds: stillFor)
+                        atCorner: atCorner, nearWall: nearWall && body.hold == .standing, canPeek: canPeek, stillSeconds: stillFor,
+                        onDock: ledge?.kind == .dock, notch: lastScan.displays.first { $0.id == world.display }?.notch != nil)
     }
 
     /// A Route to a Spot worth going to, at least twice its size away; nil when none can be reached.
@@ -419,10 +442,10 @@ struct PetSenses {
 
     private func drive() {
         guard let ground = body.support else { return }
-        let gait: CGFloat = switch plan.activity { case .run: 2.4; case .crawl: 0.5; case .tiptoe: 0.6; case .sneak: 0.45; case .rollFloor: 1.6; default: 1.1 }
+        let gait: CGFloat = switch plan.activity { case .run: 2.4; case .crawl: 0.5; case .tiptoe: 0.6; case .sneak: 0.45; case .rollFloor: 1.6; case .dockSkate: 2; default: 1.1 }
         let pace = size * gait * plan.speed * (senses.reduceMotion() ? 0.5 : 1)
         switch plan.activity {
-        case .walk, .run, .peek, .crawl, .tiptoe, .sneak, .rollFloor:
+        case .walk, .run, .peek, .crawl, .tiptoe, .sneak, .rollFloor, .dockSkate:
             // Turn back at an edge instead of falling off.
             let ahead = body.position.x + Double(plan.direction) * size * 0.5
             if ahead < ground.minX || ahead > ground.maxX || ahead < world.screen.minX || ahead > world.screen.maxX { plan.direction *= -1 }
@@ -442,13 +465,27 @@ struct PetSenses {
         if scan.displays.isEmpty { scan.displays = [DesktopScan.Display(id: world.display, frame: world.screen, visible: world.screen, notch: nil)] }
         // The Room of the Display Nimbus is on.
         let here = scan.displays.first { $0.frame.insetBy(dx: -1, dy: -1).contains(body.position) } ?? scan.displays[0]
-        let fresh = PetWorld(scan: scan, display: here.id)
+        // The Dock's icons change rarely: read again every 5 s, or when the Dock grew or shrank.
+        if time - iconsReadAt >= 5 || here.visible.minY != iconsFloor { icons = senses.dockIcons(); iconsReadAt = time; iconsFloor = here.visible.minY }
+        let fresh = PetWorld(scan: scan, display: here.id, dockIcons: icons)
         let stood = body.support != nil
+        let onFloor = body.support.map { $0.kind == .floor || $0.kind == .dock } ?? false, oldFloor = world.surfaces[0].y
         // While a lost Window is still being left (minimize ride, surprise), the old Support stays.
         if losing == nil { body.follow(fresh) }
+        // The Dock showed under Nimbus: the floor rises and lifts it.
+        let rose = onFloor && !held && fresh.surfaces[0].y > oldFloor + 10
+        if rose { body.position.y = fresh.surfaces[0].y; body.support = fresh.surfaces[0] }
         let windows = scan.visible.filter { $0.kind == .app }.map(\.frame)
         world = fresh
         lastScan = scan
+        if rose, let dock = icons.first.map({ icons.reduce($0) { $0.union($1) } }),
+           body.position.x > dock.minX - size * 0.5, body.position.x < dock.maxX + size * 0.5 {
+            // And steps off the Dock's icons, to the nearer side.
+            let left = dock.minX - size * 0.6, right = dock.maxX + size * 0.6
+            let x = min(max(body.position.x - left < right - body.position.x ? left : right, world.screen.minX), world.screen.maxX)
+            plan = PetPlan(activity: .run, seconds: 10, direction: x > body.position.x ? 1 : -1, speed: 1); planAge = 0
+            trip = PetTrip([.walk(toX: x)], pace: 2.4, walkAs: .run)
+        }
         fullScreen = senses.fullScreen(windows)
         visible = model.data.pet.isShown(at: clock(), locked: locked, fullScreen: fullScreen)
         if stood && body.support == nil && !held && !body.floating {
@@ -492,6 +529,8 @@ struct PetSenses {
     /// A Route being carried out, while exploring.
     private var trip: PetTrip?
     private var stillFor = 0.0
+    /// The Dock's icons, as last read.
+    private var icons: [CGRect] = [], iconsReadAt = -100.0, iconsFloor = CGFloat.nan
     /// What Nimbus shows now: the plan, or what the trip is doing.
     private(set) var showing = PetActivity.sit
     var traveling: Bool { trip != nil }

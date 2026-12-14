@@ -57,8 +57,9 @@ public struct PetWorld: Sendable {
 
     public var ledges: [PetSurface] { surfaces }
 
-    /// The Room of one Display, built from a scan (Windows and Widgets front first).
-    public init(scan: DesktopScan, display id: UInt32) {
+    /// The Room of one Display, built from a scan (Windows and Widgets front first). With the Dock's icons known
+    /// (only with the Accessibility switch on), there is a place to hop to above each icon.
+    public init(scan: DesktopScan, display id: UInt32, dockIcons: [CGRect] = []) {
         let shown = scan.displays.first { $0.id == id } ?? scan.displays.first
         let screen = shown?.visible ?? .zero
         display = shown?.id ?? id
@@ -100,7 +101,11 @@ public struct PetWorld: Sendable {
         let room = display
         let pieces = ceiling.map { PetSurface(y: screen.maxY, minX: $0.0, maxX: $0.1, kind: .ceiling, owner: .display(room)) }
         ceilings = pieces
-        spots = Self.spots(ledges: found, walls: walls, ceilings: pieces)
+        var spots = Self.spots(ledges: found, walls: walls, ceilings: pieces)
+        if let dock = found.first(where: { $0.kind == .dock }) {
+            spots += dockIcons.filter { dock.holds($0.midX) }.map { PetSpot(point: CGPoint(x: $0.midX, y: dock.y), kind: .dockIcon, surface: dock) }
+        }
+        self.spots = spots
     }
 
     /// `screen` is the visible frame (its bottom is the top of the Dock); `windows` are front to back.

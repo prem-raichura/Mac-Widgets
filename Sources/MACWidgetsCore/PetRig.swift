@@ -185,6 +185,15 @@ public struct PetRig: Equatable, Sendable {
             r.squash = 0.12; r.lean = -0.25; r.legDangle = 0.2; r.eyeOpen = 0.6; r.blush = 0.5; r.lookX = 0.4
         case .stretchLong:
             r.squash = -0.25; r.armLeft = 1; r.armRight = 1; r.armAngleLeft = 1.5; r.armAngleRight = 1.5; r.mouthOpen = 0.9; r.eyeOpen = 0.2
+        case .dockSkate:
+            r.lean = 0.3; r.squash = 0.08; r.armLeft = 0.7; r.armRight = 0.7; r.armAngleLeft = 0.2; r.armAngleRight = 0.2; r.mouthOpen = 0.4
+            r.tilt = 0.06 * sin(t * 3)
+        case .dockRest:
+            r.squash = 0.22; r.eyeOpen = 0.45; r.blush = 0.55; r.lookY = -0.5; r.handLeft = 0.6; r.handRight = 0.6
+        case .sitUnderMenuBar:
+            r.upsideDown = 1; r.squash = 0.15; r.eyeOpen = 0.55; r.lookY = -0.6; r.blush = 0.5; r.handLeft = 0.7; r.handRight = 0.7
+        case .notchPeek:
+            r.upsideDown = 1; r.lean = 0.4; r.lookX = 0.8 * sin(t * 1.6); r.eyeOpen = 1; r.brows = 0.5; r.armLeft = 0.6; r.armAngleLeft = 1.57
         case .explore:
             let pace = 8.0
             r.footLeft = max(0, sin(t * pace)); r.footRight = max(0, -sin(t * pace))
