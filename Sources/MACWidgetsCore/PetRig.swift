@@ -34,7 +34,7 @@ public struct PetRig: Equatable, Sendable {
         \.sparkles, \.glow, \.bob, \.dizzy]
 
     /// The pose an action asks for at a moment. `phase` is seconds into the action.
-    public static func target(for action: PetAction, phase t: Double, signals: PetSignals) -> PetRig {
+    public static func target(for action: PetActivity, phase t: Double, signals: PetSignals) -> PetRig {
         var r = PetRig()
         r.bob = sin(t * 2.1) * 0.012                // Breathing.
         switch action {

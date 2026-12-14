@@ -13,7 +13,7 @@ public struct SeededRandom: RandomNumberGenerator, Sendable {
     }
 }
 
-public enum PetAction: String, CaseIterable, Sendable {
+public enum PetActivity: String, CaseIterable, Sendable {
     // What Nimbus does on its own.
     case walk, run, float, jump, sit, lookAround, wave, yawn, nap, followPointer, peek, spin, bask, puff
     // Reactions and states.
@@ -26,21 +26,21 @@ public enum PetAction: String, CaseIterable, Sendable {
 }
 
 public struct PetPlan: Equatable, Sendable {
-    public var action: PetAction
+    public var activity: PetActivity
     public var seconds: Double
     /// -1 to the left, 1 to the right.
     public var direction: Int
     public var speed: Double
 
-    public init(action: PetAction, seconds: Double, direction: Int, speed: Double) {
-        self.action = action; self.seconds = seconds; self.direction = direction; self.speed = speed
+    public init(activity: PetActivity, seconds: Double, direction: Int, speed: Double) {
+        self.activity = activity; self.seconds = seconds; self.direction = direction; self.speed = speed
     }
 }
 
 /// Nimbus's own mind: what it does next is chosen at random from what fits the moment, never twice in a row and never in a fixed order.
 public struct PetBrain: Sendable {
     private var random: SeededRandom
-    private var recent: [PetAction] = []
+    private var recent: [PetActivity] = []
     private var sinceRare: Double = 0
     private var waiting: PetPlan?
 
@@ -50,7 +50,7 @@ public struct PetBrain: Sendable {
         if s.focus == .focus && quietFocus { return remember(plan(.read)) }
         if let held = waiting { waiting = nil; return remember(held) }
         if s.isNight { return remember(plan(.sleep)) }
-        var weights: [PetAction: Double] = [.walk: 5, .run: 1.5, .float: 2, .jump: 1.5, .sit: 3, .lookAround: 2.5, .wave: 1, .yawn: 1,
+        var weights: [PetActivity: Double] = [.walk: 5, .run: 1.5, .float: 2, .jump: 1.5, .sit: 3, .lookAround: 2.5, .wave: 1, .yawn: 1,
                                             .nap: 1, .followPointer: 1.5, .peek: 1, .spin: 0.7, .puff: 0.8]
         if s.weather == .clear && (8..<19).contains(s.hour) { weights[.bask] = 1 }
         if s.hour >= 21 { weights[.yawn, default: 0] *= 3 }
@@ -59,10 +59,10 @@ public struct PetBrain: Sendable {
         if let t = s.temperature, t < 0 { weights[.shiver] = 1.5 }
         if let t = s.temperature, t > 30 { weights[.fan] = 1.5 }
         if (s.battery ?? 1) < 0.2 && !s.charging { weights[.nap, default: 0] *= 3; weights[.yawn, default: 0] *= 2 }
-        if busy { for action in [PetAction.run, .jump, .spin, .followPointer] { weights[action]? *= 0.25 } }
-        if reduceMotion { for action in [PetAction.jump, .spin, .run, .float, .puff] { weights[action] = nil } }
+        if busy { for action in [PetActivity.run, .jump, .spin, .followPointer] { weights[action]? *= 0.25 } }
+        if reduceMotion { for action in [PetActivity.jump, .spin, .run, .float, .puff] { weights[action] = nil } }
         if sinceRare >= 20 * 60, Double.random(in: 0..<1, using: &random) < 0.02 {
-            let rare: [PetAction] = [.sneeze, .butterfly, .rainbow].filter { $0 != recent.last }
+            let rare: [PetActivity] = [.sneeze, .butterfly, .rainbow].filter { $0 != recent.last }
             return remember(plan(rare.randomElement(using: &random) ?? .sneeze))
         }
         if let last = recent.last { weights[last] = nil }
@@ -77,7 +77,7 @@ public struct PetBrain: Sendable {
     }
 
     public mutating func react(to event: PetEvent, quietFocus: Bool, focusing: Bool) -> PetPlan? {
-        let action: PetAction? = switch event {
+        let action: PetActivity? = switch event {
         case .focusStarted: .read
         case .focusEnding: .glance
         case .roundDone: .clap
@@ -96,17 +96,17 @@ public struct PetBrain: Sendable {
         guard let action else { return nil }
         // While a round runs quietly, only focus news gets through; the most important of the rest waits for its end.
         if focusing && quietFocus && ![.read, .glance, .clap].contains(action) {
-            if waiting.map({ Self.rank($0.action) < Self.rank(action) }) ?? true { waiting = plan(action) }
+            if waiting.map({ Self.rank($0.activity) < Self.rank(action) }) ?? true { waiting = plan(action) }
             return nil
         }
         return remember(plan(action))
     }
 
-    private static func rank(_ action: PetAction) -> Int {
+    private static func rank(_ action: PetActivity) -> Int {
         switch action { case .party: 4; case .cheer: 3; case .comfort: 3; case .hop: 2; default: 1 }
     }
 
-    private mutating func plan(_ action: PetAction) -> PetPlan {
+    private mutating func plan(_ action: PetActivity) -> PetPlan {
         let range: ClosedRange<Double> = switch action {
         case .walk: 3...9
         case .sit: 4...14
@@ -119,13 +119,13 @@ public struct PetBrain: Sendable {
         case .party: 2.5...3.5
         default: 1.5...4
         }
-        return PetPlan(action: action, seconds: Double.random(in: range, using: &random), direction: Bool.random(using: &random) ? 1 : -1,
+        return PetPlan(activity: action, seconds: Double.random(in: range, using: &random), direction: Bool.random(using: &random) ? 1 : -1,
                        speed: Double.random(in: 0.7...1.4, using: &random))
     }
 
     private mutating func remember(_ plan: PetPlan) -> PetPlan {
-        recent = Array((recent + [plan.action]).suffix(4))
-        sinceRare = plan.action.isRare ? 0 : sinceRare + plan.seconds
+        recent = Array((recent + [plan.activity]).suffix(4))
+        sinceRare = plan.activity.isRare ? 0 : sinceRare + plan.seconds
         return plan
     }
 }

@@ -46,12 +46,12 @@ public struct PetBody: Sendable {
     /// The middle of its feet.
     public var position: CGPoint
     public var velocity = CGPoint.zero
-    public var surface: PetSurface?
+    public var support: PetSurface?
     public var floating = false
 
     public init(position: CGPoint) { self.position = position }
 
-    /// Long pauses are split into short steps, so Nimbus never passes through a surface.
+    /// Long pauses are split into short steps, so Nimbus never passes through a support.
     public mutating func step(_ dt: Double, world: PetWorld, gravity: CGFloat = 2400) {
         var left = dt
         while left > 0 {
@@ -72,14 +72,14 @@ public struct PetBody: Sendable {
             if position.y > screen.maxY { position.y = screen.maxY; velocity.y = -abs(velocity.y) }
             return
         }
-        if let ground = surface {
+        if let ground = support {
             if velocity.y > 0 {
-                surface = nil
+                support = nil
             } else {
                 velocity.y = 0
                 position.y = ground.y
                 position.x = min(max(position.x + velocity.x * h, screen.minX), screen.maxX)
-                if !ground.holds(position.x) { surface = nil }      // Walked off the edge.
+                if !ground.holds(position.x) { support = nil }      // Walked off the edge.
                 return
             }
         }
@@ -88,7 +88,7 @@ public struct PetBody: Sendable {
         if position.y < floor.y {
             position = CGPoint(x: min(max(position.x, screen.minX), screen.maxX), y: floor.y)
             velocity = .zero
-            surface = floor
+            support = floor
             return
         }
         // Exact for constant gravity, so arcs land where they were aimed.
@@ -107,19 +107,19 @@ public struct PetBody: Sendable {
             guard ground.holds(meetX) else { continue }
             position = CGPoint(x: meetX, y: ground.y)
             velocity = .zero
-            surface = ground
+            support = ground
             return
         }
     }
 
-    /// The windows moved or changed: stay on the surface that is still under Nimbus, ride along with it, or fall.
+    /// The windows moved or changed: stay on the support that is still under Nimbus, ride along with it, or fall.
     public mutating func follow(_ world: PetWorld) {
-        guard let old = surface else { return }
+        guard let old = support else { return }
         let near = world.surfaces.filter { abs($0.y - old.y) <= 30 && $0.holds(position.x) }.min { abs($0.y - old.y) < abs($1.y - old.y) }
-        guard let new = near else { surface = nil; return }
+        guard let new = near else { support = nil; return }
         if abs(new.width - old.width) <= 1 { position.x += new.minX - old.minX }
         position.y = new.y
-        surface = new
+        support = new
     }
 
     /// The start speed for a jump from `from` to `to` that rises `apex` points above the higher of the two.

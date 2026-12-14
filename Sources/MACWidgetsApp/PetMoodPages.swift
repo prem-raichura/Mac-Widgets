@@ -102,7 +102,7 @@ struct NimbusPreview: NSViewRepresentable {
         private var view: NimbusView?, timer: Timer?
         private var brain = PetBrain(seed: UInt64.random(in: 1...UInt64.max)), random = SeededRandom(seed: UInt64.random(in: 1...UInt64.max))
         private var motion = PetMotion(rig: PetRig()), blinker = Blinker()
-        private var plan = PetPlan(action: .wave, seconds: 2, direction: 1, speed: 1), age = 0.0, time = 0.0
+        private var plan = PetPlan(activity: .wave, seconds: 2, direction: 1, speed: 1), age = 0.0, time = 0.0
         /// SceneKit finishes its shaders in the background, so the first seconds are drawn in full.
         private var gate = PetDrawGate(), appliedAt = 0.0
 
@@ -132,10 +132,10 @@ struct NimbusPreview: NSViewRepresentable {
                 plan = brain.next(calm, quietFocus: true, reduceMotion: false, busy: false); age = 0
                 plan.seconds = min(plan.seconds, 6)
             }
-            motion.step(toward: PetRig.target(for: plan.action, phase: age, signals: calm), spring: .gentle, dt: dt)
-            let look = fixedLook ?? PetLook.automatic(calm, action: plan.action), shape = fixedShape ?? .cloud
+            motion.step(toward: PetRig.target(for: plan.activity, phase: age, signals: calm), spring: .gentle, dt: dt)
+            let look = fixedLook ?? PetLook.automatic(calm, action: plan.activity), shape = fixedShape ?? .cloud
             let frame = PetFrame(rig: motion.rig, blink: blinker.step(dt: dt, random: &random), look: look, shape: shape,
-                                 size: view.bounds.height, still: !plan.action.moves)
+                                 size: view.bounds.height, still: !plan.activity.moves)
             view.breathe(frame.breathing)
             guard gate.shouldDraw(frame, dt: dt, visible: true, surfaceChanged: view.wantsPicture) else { return }
             view.stage.reshape(shape, look: look)

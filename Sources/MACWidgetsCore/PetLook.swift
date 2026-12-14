@@ -63,7 +63,7 @@ public enum PetLook: String, Codable, CaseIterable, Identifiable, Sendable {
     }
 
     /// Asleep is night; a scare is a storm; joy is a sunset; then the weather; the evening glows; otherwise pearl.
-    public static func automatic(_ s: PetSignals, action: PetAction) -> PetLook {
+    public static func automatic(_ s: PetSignals, action: PetActivity) -> PetLook {
         if [.sleep, .nap].contains(action) || s.isNight { return .night }
         if [.surprised, .dizzy].contains(action) { return .storm }
         if [.party, .cheer, .clap, .rainbow].contains(action) { return .sunset }
