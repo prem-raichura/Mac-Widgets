@@ -214,10 +214,10 @@ final class LockScreen: NSObject {
         }
     }
 
-    /// It brings its own snow.
+    /// It brings its own snow and its own sleeping Nimbus.
     @objc private func saverStarted() {
         saverRuns = true
-        let snow = windows.filter { $0.contentView is SceneLayerView }
+        let snow = windows.filter { $0.contentView is SceneLayerView || $0.contentView is NSHostingView<SleepingNimbus> }
         snow.forEach { $0.close() }
         windows.removeAll { snow.contains($0) }
     }
@@ -225,7 +225,7 @@ final class LockScreen: NSObject {
     /// While the Mac stays locked, its snow comes back. During an unlock, nothing may appear.
     @objc private func saverStopped() {
         saverRuns = false
-        if isLocked, !hasLeft, !isFadedOut, plan?.snow != nil { rebuild() }
+        if isLocked, !hasLeft, !isFadedOut, plan?.snow != nil || plan?.hasSleepingPet == true { rebuild() }
     }
 
     static func saverIsRunning() -> Bool {

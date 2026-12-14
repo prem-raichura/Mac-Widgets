@@ -83,6 +83,14 @@ public struct PetBody: Sendable {
                 return
             }
         }
+        // Below the floor (dropped over the Dock, or the Dock grew): back up onto it.
+        let floor = world.surfaces[0]
+        if position.y < floor.y {
+            position = CGPoint(x: min(max(position.x, screen.minX), screen.maxX), y: floor.y)
+            velocity = .zero
+            surface = floor
+            return
+        }
         // Exact for constant gravity, so arcs land where they were aimed.
         let start = position, rise = velocity.y
         position.y += rise * h - gravity * h * h / 2

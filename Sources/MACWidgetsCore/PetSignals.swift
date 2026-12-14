@@ -87,15 +87,17 @@ extension AppData {
         let today = Day(date, calendar: calendar), timer = focusTimer.settled(at: date, settings: focusSettings)
         let connected = github.flatMap { $0.needsReconnect ? nil : $0 }
         // Weather kept for another city does not count.
-        let current = weather.flatMap { kept in self.weather.place.map(kept.isFor) == true ? kept : nil }
+        // Nor does an answer older than a day; later than the answer, the forecast for the hour.
+        let current = weather.flatMap { kept in self.weather.place.map(kept.isFor) == true && date.timeIntervalSince(kept.fetchedAt) <= 24 * 3600 ? kept : nil }
+        let now = current.map { $0.now(at: date) }
         let left: Double? = timer.phase == .focus ? (timer.endsAt.map { $0.timeIntervalSince(date) } ?? timer.remaining) : nil
         return PetSignals(
             habitsDone: completedHabits(on: today), habitsTotal: habits.count,
             goalsReached: numberGoals.count { $0.target > 0 && $0.current >= $0.target },
             commitsToday: connected.map { $0.progress(studio.github, on: today).today } ?? 0,
             songPlaying: songPlaying, focus: timer.phase, paused: timer.isPaused, focusLeft: left, feeling: mood(on: today),
-            weather: current.map { PetWeather(code: $0.code) } ?? .clear,
-            temperature: current.map { $0.unit == .fahrenheit ? ($0.temperature - 32) * 5 / 9 : $0.temperature },
+            weather: now.map { PetWeather(code: $0.code) } ?? .clear,
+            temperature: current.flatMap { kept in now.map { kept.unit == .fahrenheit ? ($0.temperature - 32) * 5 / 9 : $0.temperature } },
             hour: calendar.component(.hour, from: date), snowTheme: studio.vibe.theme == .snow,
             awaySeconds: awaySeconds, battery: battery, charging: charging)
     }

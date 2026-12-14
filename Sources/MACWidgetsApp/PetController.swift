@@ -73,6 +73,7 @@ struct PetSenses {
     private var time = 0.0, planAge = 0.0, sinceRead = 0.0, sinceWorld = 0.0, hover = 0.0, busyFor = 0.0
     private var waiting: [PetEvent] = []
     private var trail: [(point: CGPoint, time: Double)] = [], dragTrail: [(point: CGPoint, time: Double)] = []
+    private var followUps: [PetPlan] = []
     private var grab = CGPoint.zero, fullScreen = false
 
     var size: CGFloat { model.data.pet.size.points }
@@ -93,7 +94,7 @@ struct PetSenses {
         // News that came while falling is told once Nimbus stands again.
         if !waiting.isEmpty && body.surface != nil && !held {
             let news = waiting; waiting = []
-            news.forEach(react)
+            tell(news)
         }
         sinceWorld += dt
         if sinceWorld >= 0.5 { refreshWorld() }
@@ -151,6 +152,9 @@ struct PetSenses {
 
     func drop() {
         held = false
+        // Held still before letting go: no throw.
+        dragTrail = dragTrail.filter { time - $0.time <= 0.1 }
+        body.velocity = .zero
         if let first = dragTrail.first, let last = dragTrail.last, last.time > first.time {
             let t = last.time - first.time
             body.velocity = CGPoint(x: max(-3000, min(3000, (last.point.x - first.point.x) / t)), y: max(-3000, min(3000, (last.point.y - first.point.y) / t)))
@@ -173,19 +177,23 @@ struct PetSenses {
         let new = read(clock(), away, battery.level, battery.charging)
         busyFor = away < 3 ? busyFor + 1 : 0
         if let old = signals {
-            for event in PetSignals.events(from: old, to: new) {
-                if (body.surface == nil && !body.floating) || held { waiting.append(event) } else { react(event) }
-            }
+            let events = PetSignals.events(from: old, to: new)
+            if (body.surface == nil && !body.floating) || held { waiting += events } else { tell(events) }
         }
         signals = new
     }
 
-    private func react(_ event: PetEvent) {
+    /// The most important news shows now; up to two more follow instead of wiping it out.
+    private func tell(_ events: [PetEvent]) {
         let focusing = signals?.focus == .focus
-        if let next = brain.react(to: event, quietFocus: model.data.pet.quietFocus, focusing: focusing) { start(next) }
+        let plans = events.compactMap { brain.react(to: $0, quietFocus: model.data.pet.quietFocus, focusing: focusing) }
+        guard let first = plans.first else { return }
+        start(first)
+        followUps = Array(plans.dropFirst().prefix(2))
     }
 
     private func nextPlan() {
+        if !followUps.isEmpty { start(followUps.removeFirst()); return }
         start(brain.next(signals ?? quiet, quietFocus: model.data.pet.quietFocus, reduceMotion: senses.reduceMotion(), busy: busyFor >= 120))
     }
 
