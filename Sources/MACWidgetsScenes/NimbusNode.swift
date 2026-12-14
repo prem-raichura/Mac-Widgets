@@ -77,7 +77,8 @@ import simd
         // Round hands rise, come together in front, and the feet step.
         for (i, hand) in hands.enumerated() {
             let side: Float = i == 0 ? -1 : 1, raise = Float(i == 0 ? rig.handLeft : rig.handRight), hold = Float(rig.hold), base = baseHands[i]
-            hand.simdPosition = [base.x * (1 - hold * 0.62) + side * raise * 0.08, base.y + raise * 0.62 + hold * 0.18, base.z + hold * 0.42]
+            // A raised hand goes out and forward too, or the fluffy body hides it.
+            hand.simdPosition = [base.x * (1 - hold * 0.62) + side * raise * 0.13, base.y + raise * 0.56 + hold * 0.18, base.z + hold * 0.42 + raise * 0.36]
         }
         for (i, foot) in feet.enumerated() {
             let lift = Float(i == 0 ? rig.footLeft : rig.footRight), base = baseFeet[i]
