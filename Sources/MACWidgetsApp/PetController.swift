@@ -172,9 +172,16 @@ struct PetSenses {
         } else if !held {
             let wasFlying = body.support == nil && !body.floating
             drive()
+            // Swinging under the Ceiling: a little to and fro by the hands.
+            if plan.activity == .swing, body.hold == .upsideDown { body.traverse(sin(planAge * 2.2) >= 0 ? 1 : -1) }
             body.step(dt, world: world, size: size)
-            if wasFlying && body.support != nil && plan.activity == .thrown { nextPlan() }
+            if wasFlying && body.support != nil {
+                if plan.activity == .thrown { nextPlan() }
+                else if [.dropFromCeiling, .slideDown].contains(plan.activity) { start(PetPlan(activity: .landPuff, seconds: 0.8, direction: plan.direction, speed: 1)) }
+            }
         }
+        // Keeping still, for the long stretch after ten minutes.
+        stillFor = body.velocity == .zero && trip == nil && body.support != nil && !held ? stillFor + dt : 0
         // A trip runs to its end; a plan otherwise ends on time.
         if planAge >= plan.seconds && !held && trip == nil { nextPlan() }
         if trip == nil { showing = plan.activity }
@@ -194,7 +201,7 @@ struct PetSenses {
         motion.step(toward: target, spring: [.hop, .party, .cheer, .surprised].contains(showing) ? .snappy : .gentle, dt: dt)
         let blink = blinker.step(dt: dt, random: &random)
         let still: Set<PetActivity> = [.sit, .sleep, .nap, .read, .glance, .bask, .comfort, .edgeSit, .lieFlat, .lookUp, .lookDown, .lookOver,
-                                       .restBetweenWidgets, .hideBehind]
+                                       .restBetweenWidgets, .hideBehind, .wallLean, .cornerSit, .ceilingHang, .peekEdge]
         let moving = body.support == nil || body.velocity != .zero || held
         frameRate = visible ? (moving || trip != nil || !still.contains(showing) ? 60 : 12) : 0
         onFrame?(motion.rig, blink, look, shape, dt)
@@ -285,6 +292,9 @@ struct PetSenses {
         if next.activity != .float && body.floating { body.floating = false }
         if next.activity != .explore { trip = nil }
         if next.activity != .edgeSit && next.activity != .lieFlat { body.standUp() }
+        if body.hold == .upsideDown { body.traverse(0) }
+        // Off the Wall unless still clinging to it.
+        if case .clinging = body.hold, next.activity != .wallCling { body.letGo() }
         switch next.activity {
         case .explore:
             if let moves = exploreRoute() { trip = PetTrip(moves) } else { plan.activity = .walk }
@@ -303,6 +313,33 @@ struct PetSenses {
             let spots = PetOcclusion.hideSpots(in: world, scan: lastScan, size: size)
             if spots.contains(where: { abs($0.point.x - body.position.x) < size && $0.surface == body.support }) || !cover.isEmpty { arrived() }
             else if let moves = route(toAny: spots) { trip = PetTrip(moves) } else { plan.activity = .sit }
+        case .wallLean, .cornerSit:
+            let corners = world.spots.filter { $0.kind == .corner }.map { spot -> PetSpot in
+                let inward: CGFloat = abs(spot.point.x - spot.surface.minX) < 1 ? 1 : -1
+                return PetSpot(point: CGPoint(x: spot.point.x + inward * size * 0.45, y: spot.point.y), kind: .corner, surface: spot.surface)
+            }
+            if corners.contains(where: { abs($0.point.x - body.position.x) < 2 && $0.surface == body.support }) { break }
+            if let moves = route(toAny: corners) { trip = PetTrip(moves) } else { plan.activity = .sit }
+        case .wallCling:
+            guard case .standing = body.hold, let ledge = body.support,
+                  let wall = world.walls.filter({ $0.minY <= ledge.y + size * 0.5 && $0.maxY > ledge.y + size * 2 && ledge.holds($0.x + $0.outward * size * 0.3) })
+                      .min(by: { abs($0.x - body.position.x) < abs($1.x - body.position.x) }) else { break }
+            trip = PetTrip([.walk(toX: wall.x + wall.outward * size * 0.3), .climb(wall, toY: min(ledge.y + size * 1.2, wall.maxY - 2))])
+        case .ceilingWalk:
+            guard body.hold == .upsideDown, let ceiling = body.support, ceiling.width > size * 2 else { plan.activity = .ceilingHang; break }
+            trip = PetTrip([.traverse(toX: CGFloat.random(in: (ceiling.minX + size)...(ceiling.maxX - size), using: &random))])
+        case .dropFromCeiling:
+            guard body.hold == .upsideDown else { plan.activity = .sit; break }
+            body.letGo()
+            body.fallCap = size * 6
+        case .slideDown:
+            if case .clinging = body.hold { body.letGo() }
+        case .peekEdge:
+            guard let ledge = body.support else { plan.activity = .sit; break }
+            let screen = world.screen
+            let ends = [ledge.minX, ledge.maxX].filter { abs($0 - screen.minX) < 1 || abs($0 - screen.maxX) < 1 }
+            guard let x = ends.min(by: { abs($0 - body.position.x) < abs($1 - body.position.x) }) else { plan.activity = .sit; break }
+            if abs(x - body.position.x) > 0.5 { trip = PetTrip([.walk(toX: x)]) }
         case .slideRoundEdge:
             guard let ledge = body.support else { plan.activity = .sit; break }
             let left = body.position.x - ledge.minX < ledge.maxX - body.position.x
@@ -322,6 +359,7 @@ struct PetSenses {
     /// At the place a plan went to: what happens there.
     private func arrived() {
         if plan.activity == .hideBehind { followUps.insert(PetPlan(activity: .peekSide, seconds: 3, direction: plan.direction, speed: 1), at: 0) }
+        if plan.activity == .wallCling { followUps.insert(PetPlan(activity: .slideDown, seconds: 2, direction: plan.direction, speed: 1), at: 0) }
     }
 
     /// A Route to the nearest of `spots` that can be reached.
@@ -344,9 +382,16 @@ struct PetSenses {
         }
         let raised = body.support.map { $0.kind == .window || $0.kind == .widget } ?? false
         let widgets = world.surfaces.filter { $0.kind == .widget }
+        let ledge = body.support, x = body.position.x
+        let atCorner = world.spots.contains { $0.kind == .corner && $0.surface == ledge && abs($0.point.x - x) < size * 3 }
+        let nearWall = ledge.map { ledge in
+            world.walls.contains { abs($0.x - x) < size * 3 && $0.minY <= ledge.y + size * 0.5 && $0.maxY > ledge.y + size * 2 }
+        } ?? false
+        let canPeek = ledge.map { ($0.kind == .floor || $0.kind == .dock) && ($0.minX <= world.screen.minX + 1 || $0.maxX >= world.screen.maxX - 1) } ?? false
         return PetPlace(hold: body.hold, edge: edge, room: Double((body.support?.width ?? 0) / size), raised: raised, canExplore: world.spots.count > 1,
                         onWidget: body.support?.kind == .widget, widgets: Set(widgets.map(\.owner)).count,
-                        nearGap: world.spots.contains { $0.kind == .gap }, hideSpot: !PetOcclusion.hideSpots(in: world, scan: lastScan, size: size).isEmpty)
+                        nearGap: world.spots.contains { $0.kind == .gap }, hideSpot: !PetOcclusion.hideSpots(in: world, scan: lastScan, size: size).isEmpty,
+                        atCorner: atCorner, nearWall: nearWall && body.hold == .standing, canPeek: canPeek, stillSeconds: stillFor)
     }
 
     /// A Route to a Spot worth going to, at least twice its size away; nil when none can be reached.
@@ -374,10 +419,10 @@ struct PetSenses {
 
     private func drive() {
         guard let ground = body.support else { return }
-        let gait: CGFloat = switch plan.activity { case .run: 2.4; case .crawl: 0.5; case .tiptoe: 0.6; case .sneak: 0.45; default: 1.1 }
+        let gait: CGFloat = switch plan.activity { case .run: 2.4; case .crawl: 0.5; case .tiptoe: 0.6; case .sneak: 0.45; case .rollFloor: 1.6; default: 1.1 }
         let pace = size * gait * plan.speed * (senses.reduceMotion() ? 0.5 : 1)
         switch plan.activity {
-        case .walk, .run, .peek, .crawl, .tiptoe, .sneak:
+        case .walk, .run, .peek, .crawl, .tiptoe, .sneak, .rollFloor:
             // Turn back at an edge instead of falling off.
             let ahead = body.position.x + Double(plan.direction) * size * 0.5
             if ahead < ground.minX || ahead > ground.maxX || ahead < world.screen.minX || ahead > world.screen.maxX { plan.direction *= -1 }
@@ -446,6 +491,7 @@ struct PetSenses {
     var rig: PetRig { motion.rig }
     /// A Route being carried out, while exploring.
     private var trip: PetTrip?
+    private var stillFor = 0.0
     /// What Nimbus shows now: the plan, or what the trip is doing.
     private(set) var showing = PetActivity.sit
     var traveling: Bool { trip != nil }

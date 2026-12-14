@@ -58,8 +58,8 @@ public struct PetTrip: Sendable {
             body.step(dt, world: world, size: size)
             if body.hold == .standing, body.support != from { body.velocity.x = 0; advance() }
             return body.hold == .falling ? .jump : .explore
-        case .climb(let wall, _):
-            return climb(wall, &body, world: world, size: size, dt: dt, random: &random)
+        case .climb(let wall, let toY):
+            return climb(wall, toY: toY, &body, world: world, size: size, dt: dt, random: &random)
         }
     }
 
@@ -85,7 +85,7 @@ public struct PetTrip: Sendable {
         return walkAs
     }
 
-    private mutating func climb(_ wall: PetWall, _ body: inout PetBody, world: PetWorld, size: CGFloat, dt: Double, random: inout SeededRandom) -> PetActivity {
+    private mutating func climb(_ wall: PetWall, toY: CGFloat, _ body: inout PetBody, world: PetWorld, size: CGFloat, dt: Double, random: inout SeededRandom) -> PetActivity {
         switch phase {
         case .begin:
             // A small hop up to the Wall's foot, then grab it.
@@ -118,6 +118,8 @@ public struct PetTrip: Sendable {
             case .hanging:
                 return .pullUp
             case .clinging:
+                // A climb that stops partway: hold on there.
+                if toY < wall.maxY - 1, body.position.y >= toY { body.climb(0); advance(); return .wallCling }
                 return .climb
             default:
                 failed = true          // Lost its grip.

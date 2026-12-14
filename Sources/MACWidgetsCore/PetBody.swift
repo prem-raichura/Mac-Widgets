@@ -20,7 +20,7 @@ public enum PetHold: Equatable, Sendable {
 
 extension PetWall {
     /// Which way Nimbus hangs off this Wall: into the Room for a Display side, out of the Window for a Window side.
-    var outward: CGFloat {
+    public var outward: CGFloat {
         switch (owner, side) {
         case (.display, .left): 1
         case (.display, .right): -1
@@ -52,8 +52,11 @@ public struct PetBody: Sendable {
         didSet {
             if support == nil, [.standing, .lying, .hanging, .upsideDown].contains(hold) || isEdgeSitting { hold = .falling }
             if support != nil, hold == .falling { hold = .standing }
+            if support != nil { fallCap = nil }      // Landed: the parachute folds away.
         }
     }
+    /// The fastest Nimbus may fall, in points a second: a parachute while dropping from the Ceiling. Nil falls freely.
+    public var fallCap: CGFloat?
     public private(set) var hold: PetHold = .falling
     /// Seconds left before a hanging or clinging Nimbus lets go.
     public private(set) var gripLeft = 0.0
@@ -212,6 +215,10 @@ public struct PetBody: Sendable {
         let start = position, rise = velocity.y
         position.y += rise * h - gravity * h * h / 2
         velocity.y -= gravity * h
+        if let cap = fallCap, velocity.y < -cap {
+            velocity.y = -cap
+            position.y = max(position.y, start.y - cap * h)
+        }
         let x = position.x + velocity.x * h
         position.x = min(max(x, screen.minX), screen.maxX)
         if position.x != x { velocity.x = 0 }
@@ -291,7 +298,9 @@ public struct PetBody: Sendable {
     /// The windows moved or changed: stay on the support that is still under Nimbus, ride along with it, or fall.
     public mutating func follow(_ world: PetWorld) {
         guard let old = support else { return }
-        let near = world.surfaces.filter { abs($0.y - old.y) <= 30 && $0.holds(position.x) }.min { abs($0.y - old.y) < abs($1.y - old.y) }
+        // Under the Ceiling, the new one is found among the Ceilings.
+        let pool = hold == .upsideDown ? world.ceilings : world.surfaces
+        let near = pool.filter { abs($0.y - old.y) <= 30 && $0.holds(position.x) }.min { abs($0.y - old.y) < abs($1.y - old.y) }
         guard let new = near else { support = nil; return }
         if abs(new.width - old.width) <= 1 { position.x += new.minX - old.minX }
         position.y = new.y

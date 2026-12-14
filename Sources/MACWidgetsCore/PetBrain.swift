@@ -26,9 +26,11 @@ public enum PetActivity: String, CaseIterable, Sendable {
     case explore
     // Widgets as furniture, and hiding behind Windows.
     case widgetHop, restBetweenWidgets, hideBehind, peekSide, slideRoundEdge
+    // The screen as a room: Walls, Ceiling and floor.
+    case wallLean, wallCling, ceilingHang, ceilingWalk, swing, dropFromCeiling, peekEdge, rollFloor, cornerSit, stretchLong
 
     /// It goes somewhere while doing it.
-    public var moves: Bool { [.walk, .run, .float, .jump, .followPointer, .peek, .thrown, .crawl, .tiptoe, .sneak, .climb, .explore].contains(self) }
+    public var moves: Bool { [.walk, .run, .float, .jump, .followPointer, .peek, .thrown, .crawl, .tiptoe, .sneak, .climb, .explore, .rollFloor].contains(self) }
     public var isRare: Bool { [.sneeze, .butterfly, .rainbow].contains(self) }
 }
 
@@ -61,11 +63,19 @@ public struct PetPlace: Equatable, Sendable {
     /// A gap between two Widgets to rest in; a Window in front to hide behind.
     public var nearGap: Bool
     public var hideSpot: Bool
+    /// Where a Ledge meets a Wall; a Wall to hop onto; a Display edge to peek round.
+    public var atCorner: Bool
+    public var nearWall: Bool
+    public var canPeek: Bool
+    /// How long Nimbus has kept still, in seconds.
+    public var stillSeconds: Double
 
     public init(hold: PetHold, edge: Side?, room: Double, raised: Bool, canExplore: Bool,
-                onWidget: Bool = false, widgets: Int = 0, nearGap: Bool = false, hideSpot: Bool = false) {
+                onWidget: Bool = false, widgets: Int = 0, nearGap: Bool = false, hideSpot: Bool = false,
+                atCorner: Bool = false, nearWall: Bool = false, canPeek: Bool = false, stillSeconds: Double = 0) {
         self.hold = hold; self.edge = edge; self.room = room; self.raised = raised; self.canExplore = canExplore
         self.onWidget = onWidget; self.widgets = widgets; self.nearGap = nearGap; self.hideSpot = hideSpot
+        self.atCorner = atCorner; self.nearWall = nearWall; self.canPeek = canPeek; self.stillSeconds = stillSeconds
     }
     public static let floor = PetPlace(hold: .standing, edge: nil, room: 10, raised: false, canExplore: false)
 }
@@ -97,6 +107,19 @@ public struct PetBrain: Sendable {
         if place.nearGap { weights[.restBetweenWidgets] = 1.5 }
         if place.onWidget && place.edge != nil { weights[.slideRoundEdge] = 1.2; weights[.peekSide] = 0.8 }
         if place.hideSpot { weights[.hideBehind] = 1 }
+        // The screen as a room.
+        if place.atCorner { weights[.wallLean] = 1.2; weights[.cornerSit] = 1.2 }
+        if place.nearWall { weights[.wallCling] = 0.8 }
+        if place.canPeek { weights[.peekEdge] = 1 }
+        if !place.raised { weights[.rollFloor] = 0.6 }
+        if place.stillSeconds >= 600 { weights[.stretchLong] = 40 }
+        // Holding on, only what can be done from there.
+        switch place.hold {
+        case .upsideDown: weights = [.ceilingHang: 3, .ceilingWalk: 2, .swing: 1.5, .dropFromCeiling: 1.5, .lookDown: 1, .wave: 0.5]
+        case .clinging: weights = [.wallCling: 1, .slideDown: 1]
+        case .hanging: weights = [.hang: 1, .pullUp: 2]
+        default: break
+        }
         if s.hour >= 21 { weights[.yawn, default: 0] *= 3 }
         if s.songPlaying { weights[.dance] = 9 }
         if s.weather == .snow { weights[.catchSnow] = 2 }
@@ -104,8 +127,9 @@ public struct PetBrain: Sendable {
         if let t = s.temperature, t > 30 { weights[.fan] = 1.5 }
         if (s.battery ?? 1) < 0.2 && !s.charging { weights[.nap, default: 0] *= 3; weights[.yawn, default: 0] *= 2 }
         if busy { for action in [PetActivity.run, .jump, .spin, .followPointer] { weights[action]? *= 0.25 } }
-        if reduceMotion { for action in [PetActivity.jump, .spin, .run, .float, .puff] { weights[action] = nil } }
-        if sinceRare >= 20 * 60, Double.random(in: 0..<1, using: &random) < 0.02 {
+        if reduceMotion { for action in [PetActivity.jump, .spin, .run, .float, .puff, .rollFloor, .swing] { weights[action] = nil } }
+        let holdingOn: Bool = switch place.hold { case .upsideDown, .clinging, .hanging: true; default: false }
+        if !holdingOn, sinceRare >= 20 * 60, Double.random(in: 0..<1, using: &random) < 0.02 {
             let rare: [PetActivity] = [.sneeze, .butterfly, .rainbow].filter { $0 != recent.last }
             return remember(plan(rare.randomElement(using: &random) ?? .sneeze))
         }
@@ -171,6 +195,15 @@ public struct PetBrain: Sendable {
         case .hideBehind: 3...6
         case .peekSide: 2...4
         case .slideRoundEdge: 3...5
+        case .wallLean, .cornerSit: 5...14
+        case .wallCling: 3...6
+        case .ceilingHang: 3...7
+        case .ceilingWalk: 4...9
+        case .swing: 4...8
+        case .dropFromCeiling: 6...8
+        case .peekEdge: 4...9
+        case .rollFloor: 2...4
+        case .stretchLong: 3...4
         default: 1.5...4
         }
         return PetPlan(activity: action, seconds: Double.random(in: range, using: &random), direction: Bool.random(using: &random) ? 1 : -1,

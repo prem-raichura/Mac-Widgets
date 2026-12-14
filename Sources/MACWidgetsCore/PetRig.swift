@@ -163,6 +163,28 @@ public struct PetRig: Equatable, Sendable {
             r.lean = 0.5; r.tilt = 0.15; r.lookX = 0.9 * sin(t * 2); r.brows = 0.5; r.handLeft = 0.5
         case .slideRoundEdge:
             r.squash = 0.25; r.tilt = 0.3; r.armLeft = 0.5; r.armRight = 0.5; r.armAngleLeft = 1.2; r.armAngleRight = 1.2; r.mouthOpen = 0.6; r.legDangle = 0.3
+        case .wallLean:
+            r.lean = -0.45; r.squash = 0.05; r.eyeOpen = 0.75; r.handLeft = 0.4; r.blush = 0.3
+        case .wallCling:
+            r.armLeft = 1; r.armRight = 1; r.armAngleLeft = 1.4; r.armAngleRight = 1.4; r.legDangle = 0.6; r.mouthRound = 0.3; r.lookY = 0.2
+        case .ceilingHang:
+            r.upsideDown = 1; r.armLeft = 0.9; r.armRight = 0.9; r.armAngleLeft = 1.57; r.armAngleRight = 1.57; r.lookY = -0.4; r.blush = 0.4
+        case .ceilingWalk:
+            r.upsideDown = 1; r.armLeft = 0.8; r.armRight = 0.8; r.armAngleLeft = 1.57 + 0.3 * sin(t * 6); r.armAngleRight = 1.57 - 0.3 * sin(t * 6)
+            r.footLeft = max(0, sin(t * 6)); r.footRight = max(0, -sin(t * 6))
+        case .swing:
+            r.upsideDown = 1; r.armLeft = 1; r.armRight = 1; r.armAngleLeft = 1.57; r.armAngleRight = 1.57; r.tilt = 0.35 * sin(t * 2.2)
+            r.mouthOpen = 0.5      // Feet stay on the Ceiling: no dangling legs upside down.
+        case .dropFromCeiling:
+            r.armLeft = 1; r.armRight = 1; r.armAngleLeft = 1.3; r.armAngleRight = 1.3; r.squash = -0.12; r.mouthRound = 0.6; r.legDangle = 0.8; r.airborne = 1
+        case .peekEdge:
+            r.lean = 0.35; r.lookX = -0.9; r.brows = 0.45; r.eyeOpen = 1; r.handRight = 0.5
+        case .rollFloor:
+            r.squash = 0.3; r.tilt = 0.6 * sin(t * 8); r.eyeOpen = 0.3; r.mouthOpen = 0.6
+        case .cornerSit:
+            r.squash = 0.12; r.lean = -0.25; r.legDangle = 0.2; r.eyeOpen = 0.6; r.blush = 0.5; r.lookX = 0.4
+        case .stretchLong:
+            r.squash = -0.25; r.armLeft = 1; r.armRight = 1; r.armAngleLeft = 1.5; r.armAngleRight = 1.5; r.mouthOpen = 0.9; r.eyeOpen = 0.2
         case .explore:
             let pace = 8.0
             r.footLeft = max(0, sin(t * pace)); r.footRight = max(0, -sin(t * pace))
