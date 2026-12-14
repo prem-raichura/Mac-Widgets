@@ -12,6 +12,8 @@ import SceneKit
     public private(set) var draws = 0
     public private(set) var breathing: PetFrame.Breathing?
     public var isBreathingAnimated: Bool { picture.animation(forKey: "breathing") != nil }
+    /// The size the picture is shown at.
+    public var shownSize: CGSize { picture.bounds.size }
     /// Seconds for one breath in and out, as the layer animates it.
     public var breathingPeriod: Double? { picture.animation(forKey: "breathing").map { $0.duration * 2 } }
 
