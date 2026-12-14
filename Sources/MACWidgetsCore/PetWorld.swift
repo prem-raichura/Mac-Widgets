@@ -57,6 +57,16 @@ public struct PetWorld: Sendable {
 
     public var ledges: [PetSurface] { surfaces }
 
+    /// The Display next door on `side`: the one whose frame touches this one's side edge, overlapping it most in height.
+    public static func neighbour(of display: UInt32, side: Side, in scan: DesktopScan) -> UInt32? {
+        guard let here = scan.displays.first(where: { $0.id == display })?.frame else { return nil }
+        let touching = scan.displays.filter { other in
+            other.id != display && (side == .right ? abs(other.frame.minX - here.maxX) < 1 : abs(other.frame.maxX - here.minX) < 1)
+                && min(other.frame.maxY, here.maxY) - max(other.frame.minY, here.minY) > 0
+        }
+        return touching.max { min($0.frame.maxY, here.maxY) - max($0.frame.minY, here.minY) < min($1.frame.maxY, here.maxY) - max($1.frame.minY, here.minY) }?.id
+    }
+
     /// The Room of one Display, built from a scan (Windows and Widgets front first). With the Dock's icons known
     /// (only with the Accessibility switch on), there is a place to hop to above each icon.
     public init(scan: DesktopScan, display id: UInt32, dockIcons: [CGRect] = []) {

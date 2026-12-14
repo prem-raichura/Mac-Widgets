@@ -10,7 +10,9 @@ import SceneKit
     let controller: PetController
     private let model: AppModel
     private let openPetPage: () -> Void
-    private var panel: NSPanel?, view: PetSceneView?, stage: NimbusStage?, link: CADisplayLink?
+    /// One see-through panel per Display; Nimbus's view sits in the one of its Display.
+    private var panels: [UInt32: NSPanel] = [:], view: PetSceneView?, stage: NimbusStage?, link: CADisplayLink?
+    private var clockPanel: NSPanel?, shownOn: UInt32?
     private var last: CFTimeInterval = 0, time = 0.0
     /// Decides when a new picture is needed; and when the pose was last applied.
     private var gate = PetDrawGate(), appliedAt = 0.0
@@ -31,20 +33,53 @@ import SceneKit
     }
 
     private func makePanel() {
-        let screen = NSScreen.screens.first?.frame ?? .zero
-        let panel = Self.makeWindow(frame: screen)
-        let content = NSView(frame: CGRect(origin: .zero, size: screen.size)); content.wantsLayer = true
-        panel.contentView = content
         let stage = NimbusStage(shape: controller.shape, look: controller.look)
         let view = PetSceneView(stage: stage)
         view.screen = self
-        content.addSubview(view)
-        self.panel = panel; self.view = view; self.stage = stage
+        self.view = view; self.stage = stage
+        arrangePanels()
         controller.onFrame = { [weak self] rig, blink, look, shape, dt in self?.draw(rig, blink: blink, look: look, shape: shape, dt: dt) }
-        panel.orderFrontRegardless()
-        let link = Self.makeClock(on: panel, target: self, selector: #selector(frame(_:)))
-        link.add(to: .main, forMode: .common)
-        self.link = link
+    }
+
+    /// Makes, moves and closes panels to match the Displays now. The clock lives on the main Display's panel.
+    private func arrangePanels() {
+        var screens: [UInt32: CGRect] = [:]
+        for screen in NSScreen.screens {
+            let id = (screen.deviceDescription[NSDeviceDescriptionKey("NSScreenNumber")] as? NSNumber)?.uint32Value ?? 0
+            screens[id] = screen.frame
+        }
+        let change = Self.panelChanges(screens: screens, panels: panels.mapValues(\.frame))
+        for id in change.remove { panels[id]?.orderOut(nil); panels[id] = nil }
+        for id in change.add {
+            let frame = screens[id] ?? .zero
+            let panel = Self.makeWindow(frame: frame)
+            let content = NSView(frame: CGRect(origin: .zero, size: frame.size)); content.wantsLayer = true
+            panel.contentView = content
+            panel.orderFrontRegardless()
+            panels[id] = panel
+        }
+        for id in change.resize {
+            let frame = screens[id] ?? .zero
+            panels[id]?.setFrame(frame, display: false); panels[id]?.contentView?.frame = CGRect(origin: .zero, size: frame.size)
+        }
+        if clockPanel == nil || !panels.values.contains(where: { $0 === clockPanel }) {
+            link?.invalidate()
+            let main = NSScreen.screens.first.flatMap { ($0.deviceDescription[NSDeviceDescriptionKey("NSScreenNumber")] as? NSNumber)?.uint32Value }
+            if let home = main.flatMap({ panels[$0] }) ?? panels.values.first {
+                clockPanel = home
+                let link = Self.makeClock(on: home, target: self, selector: #selector(frame(_:)))
+                link.add(to: .main, forMode: .common)
+                self.link = link
+            }
+        }
+        shownOn = nil      // Nimbus's view is placed again at the next frame.
+    }
+
+    /// Which panels to make, close, or move to a changed Display frame.
+    static func panelChanges(screens: [UInt32: CGRect], panels: [UInt32: CGRect]) -> (add: [UInt32], remove: [UInt32], resize: [UInt32]) {
+        (add: screens.keys.filter { panels[$0] == nil }.sorted(),
+         remove: panels.keys.filter { screens[$0] == nil }.sorted(),
+         resize: screens.keys.filter { id in panels[id].map { $0 != screens[id] } ?? false }.sorted())
     }
 
     @objc private func frame(_ link: CADisplayLink) {
@@ -57,8 +92,16 @@ import SceneKit
     }
 
     private func draw(_ rig: PetRig, blink: Double, look: PetLook, shape: PetShape, dt: Double) {
-        guard let panel, let view, let stage else { return }
+        guard let view, let stage, let panel = panels[controller.display] ?? panels.values.first else { return }
         time += dt
+        // Nimbus moved to another Display: its view moves to that Display's panel.
+        if shownOn != controller.display {
+            if let old = shownOn.flatMap({ panels[$0] }) { old.ignoresMouseEvents = true; old.contentView?.layer?.mask = nil }
+            view.removeFromSuperview()
+            panel.contentView?.addSubview(view)
+            panel.contentView?.layer?.mask = nil
+            shownOn = controller.display; shownCover = []
+        }
         Self.show(controller.visible, panel: panel, view: view)
         guard controller.visible else { return }
         // The view shows about 1.75 times Nimbus's height; its feet sit a fifth of the way up.
@@ -158,7 +201,7 @@ import SceneKit
     @objc private func sleep() { link?.isPaused = true }
     @objc private func wake() { last = 0; link?.isPaused = false; controller.screensChanged() }
     @objc private func screensChanged() {
-        if let screen = NSScreen.screens.first?.frame { panel?.setFrame(screen, display: false); panel?.contentView?.frame = CGRect(origin: .zero, size: screen.size) }
+        arrangePanels()
         controller.screensChanged()
     }
 

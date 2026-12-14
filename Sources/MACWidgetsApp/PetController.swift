@@ -119,6 +119,8 @@ struct PetSenses {
     private(set) var held = false
     private(set) var locked = false
     private(set) var visible = true
+    /// The Display Nimbus is on.
+    var display: UInt32 { world.display }
 
     private var brain: PetBrain
     private var random: SeededRandom
@@ -160,7 +162,9 @@ struct PetSenses {
         rideSupportWindow(dt)
         loseSupport(dt)
         sinceWorld += dt
-        if sinceWorld >= 0.5 { refreshWorld() }
+        // Off the Display it was on (carried, flung, placed): the new Display's Room at once, not at the next look.
+        let room = lastScan.displays.first { $0.id == world.display }?.frame
+        if sinceWorld >= 0.5 || (room.map { !$0.insetBy(dx: -1, dy: -1).contains(body.position) } ?? false) { refreshWorld() }
         sinceRead += dt
         if sinceRead >= 1 { sinceRead = 0; readSignals() }
         sensePointer(dt)
@@ -176,6 +180,7 @@ struct PetSenses {
         } else if !held {
             let wasFlying = body.support == nil && !body.floating
             drive()
+            crossDisplays()
             // Swinging under the Ceiling: a little to and fro by the hands.
             if plan.activity == .swing, body.hold == .upsideDown { body.traverse(sin(planAge * 2.2) >= 0 ? 1 : -1) }
             body.step(dt, world: world, size: size)
@@ -378,6 +383,29 @@ struct PetSenses {
         }
     }
 
+    /// Walking along the floor into the edge of the screen, with another Display next door: over onto that one's floor,
+    /// stepping down or up to it.
+    private func crossDisplays() {
+        guard body.hold == .standing, let ground = body.support, ground.kind == .floor || ground.kind == .dock, body.velocity.x != 0 else { return }
+        let side: Side = body.velocity.x > 0 ? .right : .left
+        let edge = side == .right ? world.screen.maxX : world.screen.minX
+        guard abs(body.position.x - edge) < 1, let id = PetWorld.neighbour(of: world.display, side: side, in: lastScan),
+              let next = lastScan.displays.first(where: { $0.id == id }), next.frame.minY <= body.position.y, body.position.y < next.frame.maxY else { return }
+        world = PetWorld(scan: lastScan, display: id)
+        body.position.x = side == .right ? next.visible.minX + 1 : next.visible.maxX - 1
+        body.support = nil       // Falls onto a lower floor; a higher one lifts it.
+    }
+
+    /// Outside every Display (taken away, rearranged, resized): back on the floor of the Display it was on, or the main one.
+    private func recover(on display: DesktopScan.Display) {
+        trip = nil; losing = nil
+        let floor = world.surfaces[0]
+        body.letGo()
+        body.velocity = .zero
+        body.position = CGPoint(x: min(max(body.position.x, display.visible.minX + size), display.visible.maxX - size), y: floor.y)
+        body.support = floor
+    }
+
     /// At the place a plan went to: what happens there.
     private func arrived() {
         if plan.activity == .hideBehind { followUps.insert(PetPlan(activity: .peekSide, seconds: 3, direction: plan.direction, speed: 1), at: 0) }
@@ -448,7 +476,11 @@ struct PetSenses {
         case .walk, .run, .peek, .crawl, .tiptoe, .sneak, .rollFloor, .dockSkate:
             // Turn back at an edge instead of falling off.
             let ahead = body.position.x + Double(plan.direction) * size * 0.5
-            if ahead < ground.minX || ahead > ground.maxX || ahead < world.screen.minX || ahead > world.screen.maxX { plan.direction *= -1 }
+            let side: Side = plan.direction > 0 ? .right : .left
+            let edge = side == .right ? world.screen.maxX : world.screen.minX
+            let reachesEdge = (ground.kind == .floor || ground.kind == .dock) && abs((side == .right ? ground.maxX : ground.minX) - edge) < 1
+            let nextDoor = reachesEdge && PetWorld.neighbour(of: world.display, side: side, in: lastScan) != nil
+            if !nextDoor && (ahead < ground.minX || ahead > ground.maxX || ahead < world.screen.minX || ahead > world.screen.maxX) { plan.direction *= -1 }
             body.velocity.x = Double(plan.direction) * pace
         case .followPointer:
             let dx = senses.pointer().x - body.position.x
@@ -463,8 +495,9 @@ struct PetSenses {
         // One window list a refresh: it costs the Mac a little each time.
         var scan = senses.scan()
         if scan.displays.isEmpty { scan.displays = [DesktopScan.Display(id: world.display, frame: world.screen, visible: world.screen, notch: nil)] }
-        // The Room of the Display Nimbus is on.
-        let here = scan.displays.first { $0.frame.insetBy(dx: -1, dy: -1).contains(body.position) } ?? scan.displays[0]
+        // The Room of the Display Nimbus is on; outside every Display, the one it was on, else the main one.
+        let inside = scan.displays.first { $0.frame.insetBy(dx: -1, dy: -1).contains(body.position) }
+        let here = inside ?? scan.displays.first { $0.id == world.display } ?? scan.displays[0]
         // The Dock's icons change rarely: read again every 5 s, or when the Dock grew or shrank.
         if time - iconsReadAt >= 5 || here.visible.minY != iconsFloor { icons = senses.dockIcons(); iconsReadAt = time; iconsFloor = here.visible.minY }
         let fresh = PetWorld(scan: scan, display: here.id, dockIcons: icons)
@@ -475,9 +508,11 @@ struct PetSenses {
         // The Dock showed under Nimbus: the floor rises and lifts it.
         let rose = onFloor && !held && fresh.surfaces[0].y > oldFloor + 10
         if rose { body.position.y = fresh.surfaces[0].y; body.support = fresh.surfaces[0] }
-        let windows = scan.visible.filter { $0.kind == .app }.map(\.frame)
+        // Full screen counts only on Nimbus's own Display.
+        let windows = scan.visible.filter { $0.kind == .app && $0.frame.intersects(here.frame.insetBy(dx: 1, dy: 1)) }.map(\.frame)
         world = fresh
         lastScan = scan
+        if inside == nil && !held { recover(on: here) }
         if rose, let dock = icons.first.map({ icons.reduce($0) { $0.union($1) } }),
            body.position.x > dock.minX - size * 0.5, body.position.x < dock.maxX + size * 0.5 {
             // And steps off the Dock's icons, to the nearer side.
