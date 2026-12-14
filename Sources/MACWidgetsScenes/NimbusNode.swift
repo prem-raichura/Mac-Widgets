@@ -50,7 +50,8 @@ import simd
         for kind in [PetLook.Extra.lightning, .rainbow, .stars, .snow] {
             guard let node = extras[kind] else { continue }
             let goal: CGFloat = look.extra == kind ? 1 : 0
-            node.opacity += (goal - node.opacity) * CGFloat(k)
+            let blended = node.opacity + (goal - node.opacity) * CGFloat(k)
+            node.fade(to: blended < 0.01 ? 0 : blended)
             if kind == .lightning { node.childNodes.forEach { $0.opacity = 0.55 + 0.45 * CGFloat(abs(sin(time * 17 + Double($0.position.x) * 9))) } }
             if kind == .snow { node.eulerAngles.y = CGFloat(time * 0.2) }
         }
@@ -62,17 +63,17 @@ import simd
 
         let open = CGFloat(max(0, min(1, rig.eyeOpen * blink)))
         for eye in eyes { eye.scale = SCNVector3(1, max(0.06, open), 1) }
-        for closed in closedEyes { closed.opacity = 1 - min(1, open * 3) }
+        for closed in closedEyes { closed.fade(to: 1 - min(1, open * 3)) }
         for iris in irises { iris.position = SCNVector3(CGFloat(rig.lookX) * 0.035, CGFloat(rig.lookY) * 0.03, 0.045) }
         brows.position.y = 0.37 + CGFloat(rig.brows) * 0.04
         brows.childNodes.enumerated().forEach { index, brow in brow.eulerAngles.z = (index == 0 ? -1 : 1) * CGFloat(rig.brows) * 0.25 }
-        blush.opacity = CGFloat(min(1, rig.blush * 1.2))
+        blush.fade(to: CGFloat(min(1, rig.blush * 1.2)))
         openMouth.scale = SCNVector3(1, max(0.01, CGFloat(rig.mouthOpen)), 1)
-        openMouth.opacity = rig.mouthOpen > 0.05 ? 1 : 0
+        openMouth.fade(to: rig.mouthOpen > 0.05 ? 1 : 0)
         let round = max(0.01, CGFloat(rig.mouthRound))
         roundMouth.scale = SCNVector3(round, round, round)
-        roundMouth.opacity = rig.mouthRound > 0.05 ? 1 : 0
-        smile.opacity = CGFloat(max(0, 1 - (rig.mouthOpen + rig.mouthRound) * 2))
+        roundMouth.fade(to: rig.mouthRound > 0.05 ? 1 : 0)
+        smile.fade(to: CGFloat(max(0, 1 - (rig.mouthOpen + rig.mouthRound) * 2)))
 
         // Round hands rise, come together in front, and the feet step.
         for (i, hand) in hands.enumerated() {
@@ -85,14 +86,14 @@ import simd
             foot.simdPosition = [base.x, base.y + lift * 0.14, base.z + lift * 0.05]
         }
 
-        glasses.opacity = CGFloat(rig.glasses)
-        book.opacity = CGFloat(rig.book)
-        umbrella.opacity = CGFloat(rig.umbrella)
-        heart.opacity = CGFloat(rig.heart)
+        glasses.fade(to: CGFloat(rig.glasses))
+        book.fade(to: CGFloat(rig.book))
+        umbrella.fade(to: CGFloat(rig.umbrella))
+        heart.fade(to: CGFloat(rig.heart))
         heart.position.y = 1.35 + CGFloat(sin(time * 2)) * 0.05
-        confetti.opacity = CGFloat(rig.confetti)
+        confetti.fade(to: CGFloat(rig.confetti))
         confetti.eulerAngles.y = CGFloat(time * 0.8)
-        sparkles.opacity = CGFloat(max(rig.sparkles, rig.dizzy))
+        sparkles.fade(to: CGFloat(max(rig.sparkles, rig.dizzy)))
         sparkles.eulerAngles.y = CGFloat(time * (rig.dizzy > 0.5 ? 4 : 1))
         sparkles.position.y = rig.dizzy > 0.5 ? CGFloat(shape.faceY) + 0.75 : 0.3
     }
@@ -147,7 +148,7 @@ import simd
             Self.add(eye, SCNSphere(radius: eyeR * 0.24), Self.constant(1, 1, 1), SCNVector3(eyeR * 0.32, eyeR * 0.42, 0.06))
             Self.add(eye, SCNSphere(radius: eyeR * 0.1), Self.constant(1, 1, 1, 0.85), SCNVector3(-eyeR * 0.3, -eyeR * 0.35, 0.06))
             Self.add(eye, Self.arc(eyeR * 2.05, 0.045, 0.024, up: true), ink, SCNVector3(0, eyeR * 0.72, 0.04))
-            let closed = Self.add(face, Self.arc(0.16, 0.045, 0.028, up: false), ink, SCNVector3(ex, ey, 0.02)); closed.opacity = 0; closedEyes.append(closed)
+            let closed = Self.add(face, Self.arc(0.16, 0.045, 0.028, up: false), ink, SCNVector3(ex, ey, 0.02)); closed.fade(to: 0); closedEyes.append(closed)
             Self.add(brows, Self.arc(0.14, 0.03, 0.016, up: true), ink, SCNVector3(ex * 0.95, 0, 0))
             let pink = Self.constant(1, 0.5, 0.55, 0.35); pink.blendMode = .alpha; pink.writesToDepthBuffer = false
             Self.add(blush, SCNSphere(radius: 0.1), pink, SCNVector3(side * 0.43, -0.07, -0.04), scale: SCNVector3(1.3, 0.55, 0.3))
@@ -164,7 +165,7 @@ import simd
             Self.add(glasses, SCNTorus(ringRadius: 0.15, pipeRadius: 0.016), frame, SCNVector3(side * 0.25, 0.1, 0.07), euler: SCNVector3(Double.pi / 2, 0, 0))
         }
         Self.add(glasses, SCNCapsule(capRadius: 0.012, height: 0.17), frame, SCNVector3(0, 0.12, 0.07), euler: SCNVector3(0, 0, Double.pi / 2))
-        glasses.opacity = 0; face.addChildNode(glasses)
+        glasses.fade(to: 0); face.addChildNode(glasses)
     }
 
     private func buildLimbs() {
@@ -193,13 +194,13 @@ import simd
     private func buildProps() {
         Self.add(book, SCNBox(width: 0.5, height: 0.34, length: 0.04, chamferRadius: 0.01), Self.matte(0.25, 0.36, 0.85), SCNVector3(0, -0.2, 0.95),
                  euler: SCNVector3(-0.55, 0, 0))
-        book.opacity = 0; body.addChildNode(book)
+        book.fade(to: 0); body.addChildNode(book)
         Self.add(umbrella, SCNCone(topRadius: 0.02, bottomRadius: 0.75, height: 0.32), Self.matte(0.36, 0.48, 0.95), SCNVector3(0.2, 1.55, 0))
         Self.add(umbrella, SCNCapsule(capRadius: 0.02, height: 0.9), Self.matte(0.3, 0.3, 0.35), SCNVector3(0.2, 1.1, 0.05))
-        umbrella.opacity = 0; addChildNode(umbrella)
+        umbrella.fade(to: 0); addChildNode(umbrella)
         let heartShape = SCNShape(path: Self.heartPath(), extrusionDepth: 0.06); heartShape.chamferRadius = 0.02
         Self.add(heart, heartShape, Self.gloss(0.95, 0.35, 0.45), SCNVector3(0, 0, 0))
-        heart.position = SCNVector3(0.85, 1.35, 0.3); heart.opacity = 0; addChildNode(heart)
+        heart.position = SCNVector3(0.85, 1.35, 0.3); heart.fade(to: 0); addChildNode(heart)
         var random = SeededRandom(seed: 9)
         let colours: [(CGFloat, CGFloat, CGFloat)] = [(1, 0.45, 0.55), (1, 0.75, 0.3), (0.45, 0.8, 1), (0.6, 0.5, 1), (0.4, 0.9, 0.6)]
         for i in 0..<20 {
@@ -208,12 +209,12 @@ import simd
                      SCNVector3(cos(a) * 1.3, 0.2 + Double.random(in: 0...1.1, using: &random), sin(a) * 0.6 + 0.3),
                      euler: SCNVector3(Double(i), Double(i) * 0.7, Double(i) * 1.3))
         }
-        confetti.opacity = 0; addChildNode(confetti)
+        confetti.fade(to: 0); addChildNode(confetti)
         for i in 0..<5 {
             let a = Double(i) / 5 * 2 * .pi
             Self.add(sparkles, SCNSphere(radius: 0.035), Self.constant(1, 0.92, 0.55), SCNVector3(cos(a) * 0.6, sin(a * 2) * 0.1, sin(a) * 0.5 + 0.2))
         }
-        sparkles.opacity = 0; body.addChildNode(sparkles)
+        sparkles.fade(to: 0); body.addChildNode(sparkles)
 
         // What each look brings along.
         let lightning = SCNNode(), bolt = Self.constant(0.95, 0.85, 1)
@@ -252,7 +253,7 @@ import simd
                      SCNVector3(Double.random(in: -1.5...1.5, using: &f), Double.random(in: -0.5...1.4, using: &f), Double.random(in: 0.3...0.9, using: &f)))
         }
         addChildNode(snow); extras[.snow] = snow
-        for (kind, node) in extras { node.opacity = kind == irisLook.extra ? 1 : 0 }
+        for (kind, node) in extras { node.fade(to: kind == irisLook.extra ? 1 : 0) }
     }
 
     // MARK: Materials and shapes
@@ -427,3 +428,12 @@ import simd
         return image.cgImage(forProposedRect: nil, context: nil, hints: nil)
     }
 }
+
+extension SCNNode {
+    /// SceneKit still handles a fully transparent part on every frame, so a part that is not seen is hidden as well.
+    func fade(to value: CGFloat) {
+        opacity = value
+        isHidden = value <= 0.001
+    }
+}
+
