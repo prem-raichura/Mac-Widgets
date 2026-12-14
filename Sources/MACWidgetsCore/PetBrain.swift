@@ -42,6 +42,24 @@ public struct PetPlan: Equatable, Sendable {
     }
 }
 
+/// Where Nimbus is, as far as choosing what to do goes.
+public struct PetPlace: Equatable, Sendable {
+    public var hold: PetHold
+    /// Near the end of its Ledge, on this side.
+    public var edge: Side?
+    /// How wide its Ledge is, times its size.
+    public var room: Double
+    /// On a Window or Widget rather than the floor.
+    public var raised: Bool
+    /// Somewhere reachable worth going to.
+    public var canExplore: Bool
+
+    public init(hold: PetHold, edge: Side?, room: Double, raised: Bool, canExplore: Bool) {
+        self.hold = hold; self.edge = edge; self.room = room; self.raised = raised; self.canExplore = canExplore
+    }
+    public static let floor = PetPlace(hold: .standing, edge: nil, room: 10, raised: false, canExplore: false)
+}
+
 /// Nimbus's own mind: what it does next is chosen at random from what fits the moment, never twice in a row and never in a fixed order.
 public struct PetBrain: Sendable {
     private var random: SeededRandom
@@ -51,13 +69,19 @@ public struct PetBrain: Sendable {
 
     public init(seed: UInt64) { random = SeededRandom(seed: seed) }
 
-    public mutating func next(_ s: PetSignals, quietFocus: Bool, reduceMotion: Bool, busy: Bool) -> PetPlan {
+    public mutating func next(_ s: PetSignals, quietFocus: Bool, reduceMotion: Bool, busy: Bool, place: PetPlace = .floor) -> PetPlan {
         if s.isFocusing && quietFocus { return remember(plan(.read)) }
         if let held = waiting { waiting = nil; return remember(held) }
         if s.isNight { return remember(plan(.sleep)) }
         var weights: [PetActivity: Double] = [.walk: 5, .run: 1.5, .float: 2, .jump: 1.5, .sit: 3, .lookAround: 2.5, .wave: 1, .yawn: 1,
                                             .nap: 1, .followPointer: 1.5, .peek: 1, .spin: 0.7, .puff: 0.8]
         if s.weather == .clear && (8..<19).contains(s.hour) { weights[.bask] = 1 }
+        // What the place allows: sitting on an edge, looking over it, lying on a wide Ledge, going somewhere.
+        weights[.crawl] = 0.6; weights[.tiptoe] = 0.6; weights[.sneak] = 0.5; weights[.lookUp] = 0.8
+        if place.raised { weights[.lookDown] = 0.8 }
+        if place.raised, place.edge != nil { weights[.edgeSit] = 2.5; weights[.lookOver] = 1.5 }
+        if place.room >= 1.4 { weights[.lieFlat] = 1 }
+        if place.canExplore { weights[.explore] = 2.5 }
         if s.hour >= 21 { weights[.yawn, default: 0] *= 3 }
         if s.songPlaying { weights[.dance] = 9 }
         if s.weather == .snow { weights[.catchSnow] = 2 }
