@@ -22,6 +22,8 @@ public struct PetSettings: Codable, Equatable, Sendable {
     /// A fixed look and shape; nil follows the situation.
     public var look: PetLook?
     public var shape: PetShape?
+    /// Nimbus sleeps on the screen saver and the lock screen.
+    public var sleepsOnSaver = true
 
     /// Never empty, never too long.
     public var name: String {
@@ -38,7 +40,7 @@ public struct PetSettings: Codable, Equatable, Sendable {
         roams && !locked && !fullScreen && (hiddenUntil.map { $0 <= date } ?? true)
     }
 
-    private enum CodingKeys: String, CodingKey { case name, roams, size, quietFocus, hiddenUntil, look, shape }
+    private enum CodingKeys: String, CodingKey { case name, roams, size, quietFocus, hiddenUntil, look, shape, sleepsOnSaver }
 
     public init(from decoder: any Decoder) throws {
         let values = try decoder.container(keyedBy: CodingKeys.self)
@@ -51,6 +53,7 @@ public struct PetSettings: Codable, Equatable, Sendable {
         hiddenUntil = try? values.decodeIfPresent(Date.self, forKey: .hiddenUntil)
         look = try? values.decodeIfPresent(PetLook.self, forKey: .look)
         shape = try? values.decodeIfPresent(PetShape.self, forKey: .shape)
+        sleepsOnSaver = values.value(.sleepsOnSaver, or: true)
     }
 
     public func encode(to encoder: any Encoder) throws {
@@ -62,6 +65,7 @@ public struct PetSettings: Codable, Equatable, Sendable {
         try values.encodeIfPresent(hiddenUntil, forKey: .hiddenUntil)
         try values.encodeIfPresent(look, forKey: .look)
         try values.encodeIfPresent(shape, forKey: .shape)
+        try values.encode(sleepsOnSaver, forKey: .sleepsOnSaver)
     }
 }
 
