@@ -293,9 +293,8 @@ struct PetSenses {
             if (body.support == nil && !body.floating) || held { waiting += events } else { tell(events) }
         }
         signals = new
-        // Pausing the round puts the book away at once; the night switch wakes Nimbus, or sends it to bed, at once.
+        // Pausing the round puts the book away at once. (The night switch acts through the bedtime and morning news.)
         if [.read, .glance].contains(plan.activity) && !new.isFocusing { nextPlan() }
-        else if (plan.activity == .sleep) != new.sleepsNow && (plan.activity == .sleep || !held) && trip == nil { nextPlan() }
     }
 
     /// macOS Focus turned on or off: the book comes out, or goes away, at once.
