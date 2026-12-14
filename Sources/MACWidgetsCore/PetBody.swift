@@ -57,6 +57,8 @@ public struct PetBody: Sendable {
     }
     /// The fastest Nimbus may fall, in points a second: a parachute while dropping from the Ceiling. Nil falls freely.
     public var fallCap: CGFloat?
+    /// Nimbus's size at the last step: where it hangs beside a Wall that moved.
+    private var lastSize: CGFloat = 88
     public private(set) var hold: PetHold = .falling
     /// Seconds left before a hanging or clinging Nimbus lets go.
     public private(set) var gripLeft = 0.0
@@ -78,6 +80,7 @@ public struct PetBody: Sendable {
 
     /// Long pauses are split into short steps, so Nimbus never passes through a Surface.
     public mutating func step(_ dt: Double, world: PetWorld, gravity: CGFloat = 2400, size: CGFloat = 88) {
+        lastSize = size
         var left = dt
         while left > 0 {
             let h = min(left, 1.0 / 60)
@@ -90,6 +93,7 @@ public struct PetBody: Sendable {
 
     /// Grabs a Ledge's edge or a Wall within reach while jumping or falling past it. True when it holds on.
     public mutating func grab(_ world: PetWorld, size: CGFloat, random: inout SeededRandom) -> Bool {
+        lastSize = size
         guard hold == .falling || hold == .floating else { return false }
         let reach = Self.reach * size, hands = position.y + Self.hangDepth * size
         let ledge = world.surfaces.filter {
@@ -247,6 +251,11 @@ public struct PetBody: Sendable {
             support = top
             hold = .standing
             position = CGPoint(x: inside, y: top.y)
+        } else {
+            // No top to stand on (a Window in front covers it, or it moved): let go rather than climb on the spot.
+            hold = .falling
+            velocity = .zero
+            climbing = 0
         }
     }
 
@@ -297,6 +306,18 @@ public struct PetBody: Sendable {
 
     /// The windows moved or changed: stay on the support that is still under Nimbus, ride along with it, or fall.
     public mutating func follow(_ world: PetWorld) {
+        // Clinging: the same side of the same Window, where it is now; gone, nothing to hold.
+        if case .clinging(let wall) = hold {
+            let same = world.walls.filter { $0.owner == wall.owner && $0.side == wall.side && $0.minY - 1 <= position.y && position.y <= $0.maxY + 1 }
+            if let new = same.min(by: { abs($0.x - wall.x) < abs($1.x - wall.x) }) {
+                hold = .clinging(new)
+                position.x = new.x + new.outward * lastSize * 0.3
+                position.y = min(max(position.y, new.minY), new.maxY)
+            } else {
+                hold = .falling; velocity = .zero; climbing = 0
+            }
+            return
+        }
         guard let old = support else { return }
         // Under the Ceiling, the new one is found among the Ceilings.
         let pool = hold == .upsideDown ? world.ceilings : world.surfaces
