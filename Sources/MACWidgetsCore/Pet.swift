@@ -26,6 +26,12 @@ public struct PetSettings: Codable, Equatable, Sendable {
     public var sleepsOnSaver = true
     /// "Let Nimbus see the Dock and text cursor": the only switch that asks macOS for a permission (Accessibility). Off unless switched on.
     public var seesSystem = false
+    /// Where Nimbus may go: Window tops, Widget tops, up Walls and under the Ceiling.
+    public var usesWindows = true
+    public var usesWidgets = true
+    public var climbs = true
+    /// "Show what Nimbus sees": its Room, Route and state drawn over the screen, for checking.
+    public var showsWhatItSees = false
 
     /// Never empty, never too long.
     public var name: String {
@@ -42,7 +48,7 @@ public struct PetSettings: Codable, Equatable, Sendable {
         roams && !locked && !fullScreen && (hiddenUntil.map { $0 <= date } ?? true)
     }
 
-    private enum CodingKeys: String, CodingKey { case name, roams, size, quietFocus, hiddenUntil, look, shape, sleepsOnSaver, seesSystem }
+    private enum CodingKeys: String, CodingKey { case name, roams, size, quietFocus, hiddenUntil, look, shape, sleepsOnSaver, seesSystem, usesWindows, usesWidgets, climbs, showsWhatItSees }
 
     public init(from decoder: any Decoder) throws {
         let values = try decoder.container(keyedBy: CodingKeys.self)
@@ -57,6 +63,10 @@ public struct PetSettings: Codable, Equatable, Sendable {
         shape = try? values.decodeIfPresent(PetShape.self, forKey: .shape)
         sleepsOnSaver = values.value(.sleepsOnSaver, or: true)
         seesSystem = values.value(.seesSystem, or: false)
+        usesWindows = values.value(.usesWindows, or: true)
+        usesWidgets = values.value(.usesWidgets, or: true)
+        climbs = values.value(.climbs, or: true)
+        showsWhatItSees = values.value(.showsWhatItSees, or: false)
     }
 
     public func encode(to encoder: any Encoder) throws {
@@ -70,6 +80,10 @@ public struct PetSettings: Codable, Equatable, Sendable {
         try values.encodeIfPresent(shape, forKey: .shape)
         try values.encode(sleepsOnSaver, forKey: .sleepsOnSaver)
         try values.encode(seesSystem, forKey: .seesSystem)
+        try values.encode(usesWindows, forKey: .usesWindows)
+        try values.encode(usesWidgets, forKey: .usesWidgets)
+        try values.encode(climbs, forKey: .climbs)
+        try values.encode(showsWhatItSees, forKey: .showsWhatItSees)
     }
 }
 

@@ -121,6 +121,21 @@ struct PetSenses {
     private(set) var visible = true
     /// The Display Nimbus is on.
     var display: UInt32 { world.display }
+    /// The Room as Nimbus sees it, and the Route it is on: for "Show what Nimbus sees".
+    var room: PetWorld { world }
+    var route: [CGPoint] { trip?.points(from: body.position) ?? [] }
+
+    /// The desktop as far as the owner lets Nimbus use it: without Windows or Widgets when those are switched off.
+    static func used(_ scan: DesktopScan, by settings: PetSettings) -> DesktopScan {
+        var used = scan
+        used.windows = scan.windows.filter { ($0.kind == .app && settings.usesWindows) || ($0.kind == .widget && settings.usesWidgets) }
+        return used
+    }
+
+    /// A Route Nimbus may take: no climbing when climbing is switched off.
+    private func allowed(_ moves: [PetMove]) -> Bool {
+        model.data.pet.climbs || !moves.contains { if case .climb = $0 { true } else { false } }
+    }
 
     private var brain: PetBrain
     private var random: SeededRandom
@@ -143,7 +158,7 @@ struct PetSenses {
         let scan = senses.scan()
         icons = senses.dockIcons(); iconsFloor = scan.displays.first?.visible.minY ?? .nan; iconsReadAt = 0
         world = scan.displays.isEmpty ? PetWorld(screen: CGRect(x: 0, y: 0, width: 1440, height: 900), windows: [])
-                                      : PetWorld(scan: scan, display: scan.displays[0].id, dockIcons: icons)
+                                      : PetWorld(scan: Self.used(scan, by: model.data.pet), display: scan.displays[0].id, dockIcons: icons)
         lastScan = scan
         let screen = world.screen
         body = PetBody(position: CGPoint(x: screen.midX + Double.random(in: -200...200, using: &random), y: screen.minY + screen.height * 0.3))
@@ -391,7 +406,7 @@ struct PetSenses {
         let edge = side == .right ? world.screen.maxX : world.screen.minX
         guard abs(body.position.x - edge) < 1, let id = PetWorld.neighbour(of: world.display, side: side, in: lastScan),
               let next = lastScan.displays.first(where: { $0.id == id }), next.frame.minY <= body.position.y, body.position.y < next.frame.maxY else { return }
-        world = PetWorld(scan: lastScan, display: id)
+        world = PetWorld(scan: Self.used(lastScan, by: model.data.pet), display: id)
         body.position.x = side == .right ? next.visible.minX + 1 : next.visible.maxX - 1
         body.support = nil       // Falls onto a lower floor; a higher one lifts it.
     }
@@ -418,7 +433,7 @@ struct PetSenses {
         let navigator = PetNavigator(world: world, size: size)
         let near = spots.sorted { hypot($0.point.x - body.position.x, $0.point.y - body.position.y) < hypot($1.point.x - body.position.x, $1.point.y - body.position.y) }
         for spot in near.prefix(6) {
-            if let moves = navigator.route(from: body.position, hold: body.hold, to: spot) { return moves.isEmpty ? [.walk(toX: spot.point.x)] : moves }
+            if let moves = navigator.route(from: body.position, hold: body.hold, to: spot), allowed(moves) { return moves.isEmpty ? [.walk(toX: spot.point.x)] : moves }
         }
         return nil
     }
@@ -438,11 +453,13 @@ struct PetSenses {
             world.walls.contains { abs($0.x - x) < size * 3 && $0.minY <= ledge.y + size * 0.5 && $0.maxY > ledge.y + size * 2 }
         } ?? false
         let canPeek = ledge.map { ($0.kind == .floor || $0.kind == .dock) && ($0.minX <= world.screen.minX + 1 || $0.maxX >= world.screen.maxX - 1) } ?? false
-        return PetPlace(hold: body.hold, edge: edge, room: Double((body.support?.width ?? 0) / size), raised: raised, canExplore: world.spots.count > 1,
+        var place = PetPlace(hold: body.hold, edge: edge, room: Double((body.support?.width ?? 0) / size), raised: raised, canExplore: world.spots.count > 1,
                         onWidget: body.support?.kind == .widget, widgets: Set(widgets.map(\.owner)).count,
                         nearGap: world.spots.contains { $0.kind == .gap }, hideSpot: !PetOcclusion.hideSpots(in: world, scan: lastScan, size: size).isEmpty,
                         atCorner: atCorner, nearWall: nearWall && body.hold == .standing, canPeek: canPeek, stillSeconds: stillFor,
                         onDock: ledge?.kind == .dock, notch: lastScan.displays.first { $0.id == world.display }?.notch != nil)
+        place.climbs = model.data.pet.climbs
+        return place
     }
 
     /// A Route to a Spot worth going to, at least twice its size away; nil when none can be reached.
@@ -451,7 +468,7 @@ struct PetSenses {
         let navigator = PetNavigator(world: world, size: size)
         let far = world.spots.filter { hypot($0.point.x - body.position.x, $0.point.y - body.position.y) > size * 2 }
         for spot in far.shuffled(using: &random).prefix(8) {
-            if let route = navigator.route(from: body.position, hold: body.hold, to: spot), !route.isEmpty { return route }
+            if let route = navigator.route(from: body.position, hold: body.hold, to: spot), !route.isEmpty, allowed(route) { return route }
         }
         return nil
     }
@@ -500,7 +517,7 @@ struct PetSenses {
         let here = inside ?? scan.displays.first { $0.id == world.display } ?? scan.displays[0]
         // The Dock's icons change rarely: read again every 5 s, or when the Dock grew or shrank.
         if time - iconsReadAt >= 5 || here.visible.minY != iconsFloor { icons = senses.dockIcons(); iconsReadAt = time; iconsFloor = here.visible.minY }
-        let fresh = PetWorld(scan: scan, display: here.id, dockIcons: icons)
+        let fresh = PetWorld(scan: Self.used(scan, by: model.data.pet), display: here.id, dockIcons: icons)
         let stood = body.support != nil
         let onFloor = body.support.map { $0.kind == .floor || $0.kind == .dock } ?? false, oldFloor = world.surfaces[0].y
         // While a lost Window is still being left (minimize ride, surprise), the old Support stays.

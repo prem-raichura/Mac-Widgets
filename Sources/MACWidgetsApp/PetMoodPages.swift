@@ -60,6 +60,23 @@ struct PetPage: View {
             Toggle(isOn: binding(\.sleepsOnSaver)) { Text("Sleeps on the screen saver and lock screen").frame(maxWidth: .infinity, alignment: .leading) }
                 .toggleStyle(.switch)
             Divider()
+            VStack(alignment: .leading, spacing: 10) {
+                Text("Where \(pet.name) goes").font(.headline)
+                Toggle(isOn: binding(\.usesWindows)) { Text("Walks on windows").frame(maxWidth: .infinity, alignment: .leading) }
+                Toggle(isOn: binding(\.usesWidgets)) { Text("Sits on desktop widgets").frame(maxWidth: .infinity, alignment: .leading) }
+                Toggle(isOn: binding(\.climbs)) { Text("Climbs walls and hangs from the top").frame(maxWidth: .infinity, alignment: .leading) }
+                Toggle(isOn: binding(\.seesSystem)) {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("Sees the Dock and text cursor")
+                        Text("macOS asks for Accessibility when you switch this on. Only positions are read, never any text.")
+                            .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                }
+                Toggle(isOn: binding(\.showsWhatItSees)) { Text("Show what \(pet.name) sees").frame(maxWidth: .infinity, alignment: .leading) }
+            }
+            .toggleStyle(.switch)
+            Divider()
             VStack(alignment: .leading, spacing: 6) {
                 Text("What \(pet.name) reacts to").font(.headline)
                 Text("Focus: glasses and a book, quietly in a corner. All habits done: a party with confetti.")

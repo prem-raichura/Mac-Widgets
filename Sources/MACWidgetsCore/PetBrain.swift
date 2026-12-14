@@ -74,6 +74,8 @@ public struct PetPlace: Equatable, Sendable {
     /// Standing on the Dock; the Display has a notch.
     public var onDock: Bool
     public var notch: Bool
+    /// The owner lets Nimbus climb Walls and hang from the Ceiling.
+    public var climbs = true
 
     public init(hold: PetHold, edge: Side?, room: Double, raised: Bool, canExplore: Bool,
                 onWidget: Bool = false, widgets: Int = 0, nearGap: Bool = false, hideSpot: Bool = false,
@@ -130,6 +132,14 @@ public struct PetBrain: Sendable {
         case .hanging: weights = [.hang: 1, .pullUp: 2]
         default: break
         }
+        // Climbing switched off: no Wall or Ceiling play, and anything caught up there comes down.
+        if !place.climbs {
+            switch place.hold {
+            case .upsideDown: weights = [.dropFromCeiling: 1]
+            case .clinging: weights = [.slideDown: 1]
+            default: for action in [PetActivity.wallLean, .wallCling, .cornerSit, .ceilingHang, .ceilingWalk, .swing, .dropFromCeiling, .sitUnderMenuBar, .notchPeek] { weights[action] = nil }
+            }
+        }
         if s.hour >= 21 { weights[.yawn, default: 0] *= 3 }
         if s.songPlaying { weights[.dance] = 9 }
         if s.weather == .snow { weights[.catchSnow] = 2 }
@@ -143,9 +153,11 @@ public struct PetBrain: Sendable {
             let rare: [PetActivity] = [.sneeze, .butterfly, .rainbow].filter { $0 != recent.last }
             return remember(plan(rare.randomElement(using: &random) ?? .sneeze))
         }
-        if let last = recent.last { weights[last] = nil }
+        // Not the same twice in a row, unless it is the only thing to do there.
+        if let last = recent.last, weights.count > 1 { weights[last] = nil }
         for action in recent.dropLast() { weights[action]? *= 0.35 }
         let total = weights.values.reduce(0, +)
+        guard total > 0 else { return remember(plan(place.hold == .upsideDown ? .dropFromCeiling : .sit)) }
         var pick = Double.random(in: 0..<total, using: &random)
         for (action, weight) in weights.sorted(by: { $0.key.rawValue < $1.key.rawValue }) {
             pick -= weight

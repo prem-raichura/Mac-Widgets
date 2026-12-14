@@ -20,6 +20,22 @@ public struct PetTrip: Sendable {
     public static let celebration = 0.8
 
     /// `pace` is walking speed in sizes a second; `walkAs` what Nimbus shows while walking.
+    /// The places still to go, from `start`: for drawing the Route.
+    public func points(from start: CGPoint) -> [CGPoint] {
+        guard !finished, !failed else { return [] }
+        var last = start, points = [start]
+        for move in moves[index...] {
+            switch move {
+            case .walk(let x), .traverse(let x): last = CGPoint(x: x, y: last.y)
+            case .jump(let to): last = to
+            case .climb(let wall, let toY): points.append(CGPoint(x: wall.x, y: last.y)); last = CGPoint(x: wall.x, y: toY)
+            case .drop(let x): last = CGPoint(x: x, y: last.y)
+            }
+            points.append(last)
+        }
+        return points
+    }
+
     public init(_ moves: [PetMove], pace: CGFloat = 1.1, walkAs: PetActivity = .explore) {
         self.moves = moves; self.pace = pace; self.walkAs = walkAs; finished = moves.isEmpty
     }

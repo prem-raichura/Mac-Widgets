@@ -13,6 +13,8 @@ import SceneKit
     /// One see-through panel per Display; Nimbus's view sits in the one of its Display.
     private var panels: [UInt32: NSPanel] = [:], view: PetSceneView?, stage: NimbusStage?, link: CADisplayLink?
     private var clockPanel: NSPanel?, shownOn: UInt32?
+    /// "Show what Nimbus sees", and the processor use it shows.
+    private var debug: PetDebugLayer?, debugAge = 0.0, cpuMark: (wall: Double, used: Double)?, cpu = 0.0
     private var last: CFTimeInterval = 0, time = 0.0
     /// Decides when a new picture is needed; and when the pose was last applied.
     private var gate = PetDrawGate(), appliedAt = 0.0
@@ -107,6 +109,7 @@ import SceneKit
         // The view shows about 1.75 times Nimbus's height; its feet sit a fifth of the way up.
         let side = controller.size * 1.75, feet = controller.body.position
         Self.place(view, at: CGRect(x: feet.x - side / 2 - panel.frame.minX, y: feet.y - side * NimbusStage.feetLine(for: shape, upsideDown: controller.body.hold == .upsideDown) - panel.frame.minY, width: side, height: side))
+        outline(on: panel, dt: dt)
         // Clicks reach Nimbus only where Nimbus is.
         let pointer = NSEvent.mouseLocation
         let body = Self.bodyRect(feet: feet, size: controller.size, hold: controller.held ? .held : controller.body.hold)
@@ -130,6 +133,28 @@ import SceneKit
         stage.nimbus.apply(frame.rig, blink: blink, look: look, dt: time - appliedAt, time: time)
         appliedAt = time
         view.draw(time: time)
+    }
+
+    /// The outline of what Nimbus sees, four times a second while switched on.
+    private func outline(on panel: NSPanel, dt: Double) {
+        guard model.data.pet.showsWhatItSees, let content = panel.contentView?.layer else {
+            debug?.layer.removeFromSuperlayer(); debug = nil; cpuMark = nil
+            return
+        }
+        let outline = debug ?? PetDebugLayer()
+        debug = outline
+        if outline.layer.superlayer !== content { content.addSublayer(outline.layer); outline.layer.frame = content.bounds; debugAge = 1 }
+        debugAge += dt
+        guard debugAge >= 0.25 else { return }
+        debugAge = 0
+        var usage = rusage()
+        getrusage(RUSAGE_SELF, &usage)
+        let used = Double(usage.ru_utime.tv_sec + usage.ru_stime.tv_sec) + Double(usage.ru_utime.tv_usec + usage.ru_stime.tv_usec) / 1_000_000
+        let wall = CACurrentMediaTime()
+        if let mark = cpuMark, wall > mark.wall { cpu = (used - mark.used) / (wall - mark.wall) * 100 }
+        cpuMark = (wall, used)
+        outline.show(world: controller.room, route: controller.route, hold: controller.body.hold, activity: controller.showing,
+                     fps: Double(controller.frameRate), cpu: cpu, origin: panel.frame.origin)
     }
 
     /// Nimbus's clock. It belongs to the window's content, which is never hidden: a hidden view's clock stops,
