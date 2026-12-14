@@ -34,7 +34,7 @@ public struct PetRig: Equatable, Sendable {
 
     public init() {}
 
-    nonisolated(unsafe) static let fields: [WritableKeyPath<PetRig, Double>] = [\.squash, \.tilt, \.turn, \.handLeft, \.handRight, \.hold, \.footLeft, \.footRight,
+    public nonisolated(unsafe) static let fields: [WritableKeyPath<PetRig, Double>] = [\.squash, \.tilt, \.turn, \.handLeft, \.handRight, \.hold, \.footLeft, \.footRight,
         \.eyeOpen, \.lookX, \.lookY, \.mouthOpen, \.mouthRound, \.brows, \.blush, \.glasses, \.book, \.umbrella, \.heart, \.confetti,
         \.sparkles, \.glow, \.bob, \.dizzy, \.armLeft, \.armRight, \.armAngleLeft, \.armAngleRight, \.legDangle, \.upsideDown, \.lean, \.airborne]
 
@@ -110,6 +110,52 @@ public struct PetRig: Equatable, Sendable {
             r.lookX = sin(t * 2); r.lookY = 0.5; r.handLeft = 0.5; r.handRight = 0.5; r.sparkles = 0.3
         case .rainbow:
             r.sparkles = 0.6; r.glow = 0.8; r.mouthOpen = 0.8
+        case .climb:
+            r.armLeft = 1; r.armRight = 1; r.armAngleLeft = 1.5 + 0.3 * sin(t * 6); r.armAngleRight = 1.5 - 0.3 * sin(t * 6)
+            r.legDangle = 0.4; r.footLeft = max(0, sin(t * 6)); r.footRight = max(0, -sin(t * 6)); r.lookY = 0.5
+        case .hang:
+            r.armLeft = 1; r.armRight = 1; r.armAngleLeft = 1.57; r.armAngleRight = 1.57; r.legDangle = 0.9
+            r.tilt = sin(t * 1.5) * 0.08; r.lookY = 0.3; r.eyeOpen = 0.9
+        case .pullUp:
+            r.armLeft = max(0.3, 1 - t / 1.2); r.armRight = r.armLeft; r.armAngleLeft = 1.57; r.armAngleRight = 1.57
+            r.squash = -0.1; r.mouthRound = 0.5; r.brows = 0.4; r.legDangle = max(0, 0.8 - t)
+        case .slideDown:
+            r.armLeft = 0.7; r.armRight = 0.7; r.armAngleLeft = 1.3; r.armAngleRight = 1.3; r.mouthRound = 0.8; r.brows = 0.6; r.legDangle = 0.5
+        case .edgeSit:
+            r.legDangle = 1; r.squash = 0.06; r.footLeft = 0.5 + 0.5 * sin(t * 3); r.footRight = 0.5 - 0.5 * sin(t * 3); r.lookY = -0.3; r.blush = 0.5
+        case .lieFlat:
+            r.squash = 0.35; r.eyeOpen = 0.5; r.blush = 0.5; r.lookY = -0.2
+        case .lookOver:
+            r.lean = 0.4; r.lookY = -0.8; r.brows = 0.4; r.handLeft = 0.3; r.handRight = 0.3
+        case .crawl:
+            r.squash = 0.2; r.tilt = 0.12; r.footLeft = max(0, sin(t * 10)) * 0.5; r.footRight = max(0, -sin(t * 10)) * 0.5
+            r.armLeft = 0.3; r.armRight = 0.3; r.armAngleLeft = -0.6 + 0.3 * sin(t * 10); r.armAngleRight = -0.6 - 0.3 * sin(t * 10)
+        case .tiptoe:
+            r.squash = -0.12; r.footLeft = max(0, sin(t * 14)) * 0.4; r.footRight = max(0, -sin(t * 14)) * 0.4
+            r.handLeft = 0.4; r.handRight = 0.4; r.mouthRound = 0.2; r.eyeOpen = 0.8
+        case .sneak:
+            r.squash = 0.15; r.lookX = sin(t * 1.5) * 0.8; r.eyeOpen = 0.5; r.brows = -0.4; r.hold = 0.4
+            r.footLeft = max(0, sin(t * 5)) * 0.3; r.footRight = max(0, -sin(t * 5)) * 0.3
+        case .reachTop:
+            r.armLeft = 1; r.armRight = 1; r.armAngleLeft = 1.2; r.armAngleRight = 1.2; r.squash = -0.1; r.mouthOpen = 0.7; r.blush = 0.7
+            r.glow = 0.3; r.sparkles = 0.3
+        case .rideWindow:
+            r.armLeft = 0.35; r.armRight = 0.35; r.armAngleLeft = 0.1; r.armAngleRight = 0.1; r.squash = 0.05; r.lookY = -0.2; r.mouthOpen = 0.2
+        case .balance:
+            r.armLeft = 0.8; r.armRight = 0.8; r.tilt = sin(t * 3) * 0.12; r.mouthRound = 0.4
+        case .tripRecover:
+            r.tilt = sin(t * 8) * 0.25 * exp(-t * 2); r.mouthRound = 0.7; r.armLeft = 0.6; r.armRight = 0.6
+            r.armAngleLeft = 1 + sin(t * 9); r.armAngleRight = 0.5
+        case .landPuff:
+            r.squash = 0.3 * exp(-t * 4); r.eyeOpen = 0.4; r.blush = 0.6
+        case .lookUp:
+            r.lookY = 0.9; r.brows = 0.35; r.mouthOpen = 0.1
+        case .lookDown:
+            r.lookY = -0.9; r.brows = -0.1; r.eyeOpen = 0.8
+        case .explore:
+            let pace = 8.0
+            r.footLeft = max(0, sin(t * pace)); r.footRight = max(0, -sin(t * pace))
+            r.handLeft = 0.2 + 0.15 * sin(t * pace); r.handRight = 0.2 - 0.15 * sin(t * pace); r.tilt = sin(t * pace) * 0.04
         }
         if signals.weather == .rain && [.walk, .sit].contains(action) { r.umbrella = 1 }
         return r

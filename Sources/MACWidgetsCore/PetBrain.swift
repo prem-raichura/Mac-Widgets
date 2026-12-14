@@ -19,9 +19,14 @@ public enum PetActivity: String, CaseIterable, Sendable {
     // Reactions and states.
     case read, glance, clap, stretch, party, cheer, hop, dance, comfort, sleep, dizzy, petted, surprised, held, thrown
     case shiver, fan, catchSnow, sneeze, butterfly, rainbow
+    // In the Room: on Windows, Widgets, Walls and the Ceiling.
+    case climb, hang, pullUp, slideDown, edgeSit, lieFlat, lookOver, crawl, tiptoe, sneak, reachTop, rideWindow, balance, tripRecover,
+         landPuff, lookUp, lookDown
+    /// Going somewhere along a Route.
+    case explore
 
     /// It goes somewhere while doing it.
-    public var moves: Bool { [.walk, .run, .float, .jump, .followPointer, .peek, .thrown].contains(self) }
+    public var moves: Bool { [.walk, .run, .float, .jump, .followPointer, .peek, .thrown, .crawl, .tiptoe, .sneak, .climb, .explore].contains(self) }
     public var isRare: Bool { [.sneeze, .butterfly, .rainbow].contains(self) }
 }
 
@@ -117,6 +122,11 @@ public struct PetBrain: Sendable {
         case .sleep: 60...120
         case .comfort: 5...8
         case .party: 2.5...3.5
+        case .edgeSit: 6...20
+        case .lieFlat: 8...25
+        case .hang: 3...8
+        case .crawl, .tiptoe, .sneak: 3...7
+        case .explore: 20...60
         default: 1.5...4
         }
         return PetPlan(activity: action, seconds: Double.random(in: range, using: &random), direction: Bool.random(using: &random) ? 1 : -1,
