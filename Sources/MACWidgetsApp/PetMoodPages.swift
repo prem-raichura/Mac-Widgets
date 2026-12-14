@@ -57,6 +57,8 @@ struct PetPage: View {
             }
             Toggle(isOn: binding(\.quietFocus)) { Text("Stay still while I focus").frame(maxWidth: .infinity, alignment: .leading) }
                 .toggleStyle(.switch)
+            Toggle(isOn: binding(\.sleepsOnSaver)) { Text("Sleeps on the screen saver and lock screen").frame(maxWidth: .infinity, alignment: .leading) }
+                .toggleStyle(.switch)
             Divider()
             VStack(alignment: .leading, spacing: 6) {
                 Text("What \(pet.name) reacts to").font(.headline)

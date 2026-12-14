@@ -21,7 +21,12 @@ final class SaverView: ScreenSaverView {
     private struct Screen: View {
         let model: SaverModel
         let motion: MotionWatcher
-        var body: some View { SaverPicture(data: model.data, rules: motion.rules) }
+        var body: some View {
+            ZStack {
+                SaverPicture(data: model.data, rules: motion.rules)
+                if model.data.pet.sleepsOnSaver { SleepingNimbus().allowsHitTesting(false) }
+            }
+        }
     }
 
     private var screen: NSView?
