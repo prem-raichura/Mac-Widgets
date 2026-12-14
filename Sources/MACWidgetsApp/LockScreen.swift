@@ -89,18 +89,21 @@ final class LockScreen: NSObject {
         var snow: Double?
         /// Part of the plan, so that everything is built again when the display wakes up.
         var isAsleep = false
+        /// Nimbus sleeps and drifts across the main display. It shows nothing about the person.
+        var hasSleepingPet = false
 
         /// Anybody can stand in front of a locked Mac, so nothing else reacts.
         func takesClicks(_ kind: StudioKind) -> Bool { kind == .song && hasMusicButtons }
     }
 
     /// Nil when there is nothing to show.
-    static func plan(_ settings: LockScreenSettings, _ vibe: VibeSettings, _ rules: MotionRules) -> Plan? {
-        guard rules.isLocked, settings.isOn,
-              !settings.items.isEmpty || settings.hasSnow else { return nil }
+    static func plan(_ settings: LockScreenSettings, _ vibe: VibeSettings, _ rules: MotionRules, sleepingPet: Bool = false) -> Plan? {
+        guard rules.isLocked, settings.isOn || sleepingPet,
+              !settings.items.isEmpty || settings.hasSnow || sleepingPet else { return nil }
         let rests = rules.forLockScreen.allowing(battery: vibe.movesOnBattery).isPaused
-        return Plan(items: settings.items, hasMusicButtons: settings.hasMusicButtons,
-                    snow: settings.hasSnow && !rests ? vibe.intensity : nil, isAsleep: rules.isAsleep)
+        // Widgets only with their own switch on: Nimbus alone shows nothing about the person.
+        return Plan(items: settings.isOn ? settings.items : [], hasMusicButtons: settings.isOn && settings.hasMusicButtons,
+                    snow: settings.isOn && settings.hasSnow && !rests ? vibe.intensity : nil, isAsleep: rules.isAsleep, hasSleepingPet: sleepingPet)
     }
 
     /// AppKit counts from the bottom of the main display.
@@ -252,6 +255,7 @@ final class LockScreen: NSObject {
             // In front of the clock. macOS draws the wallpaper and the clock in one window, so there is no place between them.
             if let snow = plan.snow, !saverRuns { windows.append(makeSnow(snow, on: screen.frame)) }
             windows += plan.items.map { makeCard($0, plan, on: screen.frame) }
+            if plan.hasSleepingPet && !saverRuns && screen == NSScreen.screens.first { windows.append(makeSleepingPet(on: screen.frame)) }
         }
         for window in windows {
             window.contentView?.wantsLayer = true
@@ -288,6 +292,13 @@ final class LockScreen: NSObject {
             if isOneButton { songs.perform(.playPause) }
         }))
         return panel
+    }
+
+    private func makeSleepingPet(on screen: CGRect) -> NSWindow {
+        let window = prepare(NSWindow(contentRect: screen, styleMask: .borderless, backing: .buffered, defer: false))
+        window.ignoresMouseEvents = true
+        window.contentView = NSHostingView(rootView: SleepingNimbus())
+        return window
     }
 
     private func makeSnow(_ intensity: Double, on screen: CGRect) -> NSWindow {

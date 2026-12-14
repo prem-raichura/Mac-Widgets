@@ -116,7 +116,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
 
     private func followLock() {
         withObservationTracking {
-            lockScreen.update(LockScreen.plan(model.data.lockScreen, model.data.studio.vibe, motion.rules))
+            lockScreen.update(LockScreen.plan(model.data.lockScreen, model.data.studio.vibe, motion.rules, sleepingPet: model.data.pet.sleepsOnSaver))
         } onChange: { [weak self] in
             Task { @MainActor in self?.followLock() }
         }
