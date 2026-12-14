@@ -1,6 +1,9 @@
 import CoreGraphics
 import Foundation
 
+/// What riding a moving Window did to Nimbus.
+public enum RideOutcome: Equatable, Sendable { case steady, wobble(Double), lost }
+
 /// How Nimbus is on its Support.
 public enum PetHold: Equatable, Sendable {
     case standing, edgeSitting(Side), lying
@@ -38,6 +41,8 @@ public struct PetBody: Sendable {
     /// Seconds a grip holds, picked at random each time.
     public static let grip: ClosedRange<Double> = 8...20
     public static let pullUpTime = 1.2
+    /// A Support speeding up faster than this (pt/s²) throws Nimbus off; above `wobbleAt` it wobbles.
+    public static let loseAt: CGFloat = 9000, wobbleAt: CGFloat = 1500
 
     /// The middle of its feet.
     public var position: CGPoint
@@ -54,6 +59,8 @@ public struct PetBody: Sendable {
     public private(set) var gripLeft = 0.0
 
     private var climbing: CGFloat = 0, crossing: CGFloat = 0, pullLeft: Double?
+    /// The Support's speed, smoothed over a tenth of a second.
+    private var supportVelocity = CGVector.zero
 
     public init(position: CGPoint) { self.position = position }
 
@@ -238,6 +245,38 @@ public struct PetBody: Sendable {
     }
 
     // MARK: The World changes
+
+    /// The Support moved by `delta` in `dt`: Nimbus moves with it, wobbles when it speeds up fast, and is thrown off by a jerk
+    /// or a jump of more than twice its size. The speed-up is measured on the speed smoothed over 0.1 s:
+    /// window positions arrive once a frame, and the start of a normal drag must not count as a jerk.
+    public mutating func ride(by delta: CGVector, dt: Double, size: CGFloat) -> RideOutcome {
+        guard let old = support, dt > 0 else { return .steady }
+        let speed = CGVector(dx: delta.dx / dt, dy: delta.dy / dt)
+        let k = 1 - exp(-dt / 0.1)
+        let smoothed = CGVector(dx: supportVelocity.dx + (speed.dx - supportVelocity.dx) * k, dy: supportVelocity.dy + (speed.dy - supportVelocity.dy) * k)
+        let speedUp = hypot(smoothed.dx - supportVelocity.dx, smoothed.dy - supportVelocity.dy) / dt
+        supportVelocity = smoothed
+        if hypot(delta.dx, delta.dy) > 2 * size || speedUp > Self.loseAt {
+            support = nil
+            supportVelocity = .zero
+            velocity = CGPoint(x: speed.dx * 0.5, y: max(0, speed.dy) * 0.5)     // Thrown off with some of the Window's speed.
+            return .lost
+        }
+        position.x += delta.dx; position.y += delta.dy
+        var moved = old
+        moved.y += delta.dy; moved.minX += delta.dx; moved.maxX += delta.dx
+        support = moved
+        return speedUp > Self.wobbleAt ? .wobble(min(1, Double(speedUp / Self.loseAt))) : .steady
+    }
+
+    /// The Support changed size: Nimbus keeps its place from the left edge, and is pushed only at the ends. No jumps.
+    public mutating func supportResized(to new: PetSurface) {
+        guard let old = support else { support = new; return }
+        position.x = min(max(position.x + new.minX - old.minX, new.minX), new.maxX)
+        position.y = new.y
+        support = new
+    }
+
 
     /// The windows moved or changed: stay on the support that is still under Nimbus, ride along with it, or fall.
     public mutating func follow(_ world: PetWorld) {

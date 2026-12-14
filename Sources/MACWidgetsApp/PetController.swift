@@ -11,6 +11,8 @@ struct PetSenses {
     var scan: () -> DesktopScan
     /// One Window's frame, while it is on screen; nil when it is gone or hidden.
     var window: (Int) -> CGRect?
+    /// Whether a Window still exists (shown, or minimized): tells a minimized Window from a closed one.
+    var exists: (Int) -> Bool
     var reduceMotion: () -> Bool
     /// Whether the front window of the given list (front first) is a full-screen app.
     var fullScreen: ([CGRect]) -> Bool
@@ -20,9 +22,10 @@ struct PetSenses {
          pointer: @escaping () -> CGPoint = { NSEvent.mouseLocation },
          scan: @escaping () -> DesktopScan = PetSenses.readScan,
          window: @escaping (Int) -> CGRect? = PetSenses.readWindow,
+         exists: @escaping (Int) -> Bool = PetSenses.readExists,
          reduceMotion: @escaping () -> Bool = { NSWorkspace.shared.accessibilityDisplayShouldReduceMotion },
          fullScreen: @escaping ([CGRect]) -> Bool = { PetSenses.fillsAScreen($0, screens: NSScreen.screens.map(\.frame)) }) {
-        self.awaySeconds = awaySeconds; self.battery = battery; self.pointer = pointer; self.scan = scan; self.window = window
+        self.awaySeconds = awaySeconds; self.battery = battery; self.pointer = pointer; self.scan = scan; self.window = window; self.exists = exists
         self.reduceMotion = reduceMotion; self.fullScreen = fullScreen
     }
 
@@ -37,7 +40,7 @@ struct PetSenses {
         }, window: { id in
             let list = windows()
             return list.indices.contains(id) ? list[id] : nil
-        }, reduceMotion: reduceMotion, fullScreen: fullScreen)
+        }, exists: { id in windows().indices.contains(id) }, reduceMotion: reduceMotion, fullScreen: fullScreen)
     }
 
     /// The desktop as macOS shows it now: on-screen windows only, so the list stays short.
@@ -55,6 +58,13 @@ struct PetSenses {
         return DesktopScan.read(info, displays: displays, own: ProcessInfo.processInfo.processIdentifier,
                                 widgetHost: pid("com.apple.notificationcenterui"), ignored: Set([pid("com.apple.WindowManager")].compactMap { $0 }),
                                 running: [])
+    }
+
+    /// Whether a Window still exists, shown or not.
+    static func readExists(_ id: Int) -> Bool {
+        var value = UnsafeRawPointer(bitPattern: UInt(id))
+        guard let array = CFArrayCreate(nil, &value, 1, nil) else { return false }
+        return !((CGWindowListCreateDescriptionFromArray(array) as? [[String: Any]]) ?? []).isEmpty
     }
 
     /// One Window's frame in AppKit coordinates, read on its own: cheap enough for every frame.
@@ -142,7 +152,8 @@ struct PetSenses {
             tell(news)
         }
         // The Window under Nimbus every frame; the whole desktop twice a second.
-        rideSupportWindow()
+        rideSupportWindow(dt)
+        loseSupport(dt)
         sinceWorld += dt
         if sinceWorld >= 0.5 { refreshWorld() }
         sinceRead += dt
@@ -159,6 +170,13 @@ struct PetSenses {
         look = model.data.pet.look ?? PetLook.automatic(s, action: plan.activity)
         shape = model.data.pet.shape ?? PetShape.automatic(s)
         var target = PetRig.target(for: plan.activity, phase: planAge, signals: s)
+        if var shake = wobble {
+            shake.age += dt
+            let fade = exp(-shake.age * 4)
+            target.tilt += shake.amount * 0.3 * sin(shake.age * 22) * fade
+            target.squash += shake.amount * 0.08 * sin(shake.age * 22 + 1) * fade
+            wobble = shake.age < 1.5 ? shake : nil
+        }
         lookAtPointer(&target)
         motion.step(toward: target, spring: [.hop, .party, .cheer, .surprised].contains(plan.activity) ? .snappy : .gentle, dt: dt)
         let blink = blinker.step(dt: dt, random: &random)
@@ -298,9 +316,10 @@ struct PetSenses {
         // The Room of the Display Nimbus is on.
         let here = scan.displays.first { $0.frame.insetBy(dx: -1, dy: -1).contains(body.position) } ?? scan.displays[0]
         let fresh = PetWorld(scan: scan, display: here.id)
-        let windows = scan.visible.filter { $0.kind == .app }.map(\.frame)
         let stood = body.support != nil
-        body.follow(fresh)
+        // While a lost Window is still being left (minimize ride, surprise), the old Support stays.
+        if losing == nil { body.follow(fresh) }
+        let windows = scan.visible.filter { $0.kind == .app }.map(\.frame)
         world = fresh
         fullScreen = senses.fullScreen(windows)
         visible = model.data.pet.isShown(at: clock(), locked: locked, fullScreen: fullScreen)
@@ -312,16 +331,61 @@ struct PetSenses {
     /// The Window Nimbus stands on, as it was last seen.
     private var ridden: (id: Int, frame: CGRect)?
 
+    /// A Support that went away: a minimized Window carries Nimbus down for a moment, a closed one leaves it surprised first.
+    private enum Loss { case minimized, closed }
+    private var losing: (kind: Loss, age: Double)?
+    /// A jerk of the Support: tilt and squash swing and settle.
+    private var wobble: (amount: Double, age: Double)?
+    /// The pose Nimbus has now.
+    var rig: PetRig { motion.rig }
+    var isWobbling: Bool { wobble != nil }
+
     /// While Nimbus stands on a Window, that Window is read every frame and Nimbus moves with it.
-    private func rideSupportWindow() {
-        guard !held, case .window(let id)? = body.support?.owner else { ridden = nil; return }
-        guard let frame = senses.window(id) else { return }      // Gone: the next scan notices.
-        if let last = ridden, last.id == id, last.frame != frame {
-            let dx = frame.minX - last.frame.minX, dy = frame.maxY - last.frame.maxY
-            body.position.x += dx; body.position.y += dy
-            if var support = body.support { support.y += dy; support.minX += dx; support.maxX += dx; body.support = support }
+    private func rideSupportWindow(_ dt: Double) {
+        guard !held, losing == nil, case .window(let id)? = body.support?.owner else { ridden = nil; return }
+        guard let frame = senses.window(id) else {
+            losing = (senses.exists(id) ? .minimized : .closed, 0)
+            ridden = nil
+            start(PetPlan(activity: .surprised, seconds: 1.0, direction: plan.direction, speed: 1))
+            return
+        }
+        if let last = ridden, last.id == id, last.frame != frame, var support = body.support {
+            if last.frame.size != frame.size {
+                // Resized: the parts of the top that reach the Window's ends grow and shrink with it.
+                let dx = frame.minX - last.frame.minX, dy = frame.maxY - last.frame.maxY
+                let reachesLeft = abs(support.minX - last.frame.minX) < 1, reachesRight = abs(support.maxX - last.frame.maxX) < 1
+                support.y += dy
+                support.minX = reachesLeft ? frame.minX : support.minX + dx
+                support.maxX = reachesRight ? frame.maxX : support.maxX + dx
+                body.supportResized(to: support)
+            } else {
+                switch body.ride(by: CGVector(dx: frame.minX - last.frame.minX, dy: frame.maxY - last.frame.maxY), dt: dt, size: size) {
+                case .steady: break
+                case .wobble(let amount): wobble = (max(amount, wobble?.amount ?? 0), 0)
+                case .lost: start(PetPlan(activity: .surprised, seconds: 1.0, direction: plan.direction, speed: 1))
+                }
+            }
         }
         ridden = (id, frame)
+    }
+
+    private func loseSupport(_ dt: Double) {
+        guard var lose = losing else { return }
+        lose.age += dt
+        switch lose.kind {
+        case .minimized where lose.age < 0.3:
+            // Down with the Window as it shrinks away.
+            if var support = body.support { support.y -= 700 * dt; body.support = support; body.position.y = support.y }
+        case .closed where lose.age < 0.25:
+            break
+        default:
+            body.support = nil
+            losing = nil
+            // The Window is gone now: read the desktop again, or Nimbus would land on its old top.
+            refreshWorld()
+            return
+        }
+        losing = lose
     }
 
     private var centre: CGPoint { CGPoint(x: body.position.x, y: body.position.y + size * 0.55) }
