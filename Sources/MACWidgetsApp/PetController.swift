@@ -182,11 +182,13 @@ struct PetSenses {
             if (body.support == nil && !body.floating) || held { waiting += events } else { tell(events) }
         }
         signals = new
+        // Pausing the round puts the book away at once.
+        if [.read, .glance].contains(plan.activity) && !new.isFocusing { nextPlan() }
     }
 
     /// The most important news shows now; up to two more follow instead of wiping it out.
     private func tell(_ events: [PetEvent]) {
-        let focusing = signals?.focus == .focus
+        let focusing = signals?.isFocusing ?? false
         let plans = events.compactMap { brain.react(to: $0, quietFocus: model.data.pet.quietFocus, focusing: focusing) }
         guard let first = plans.first else { return }
         start(first)

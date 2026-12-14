@@ -47,7 +47,7 @@ public struct PetBrain: Sendable {
     public init(seed: UInt64) { random = SeededRandom(seed: seed) }
 
     public mutating func next(_ s: PetSignals, quietFocus: Bool, reduceMotion: Bool, busy: Bool) -> PetPlan {
-        if s.focus == .focus && quietFocus { return remember(plan(.read)) }
+        if s.isFocusing && quietFocus { return remember(plan(.read)) }
         if let held = waiting { waiting = nil; return remember(held) }
         if s.isNight { return remember(plan(.sleep)) }
         var weights: [PetActivity: Double] = [.walk: 5, .run: 1.5, .float: 2, .jump: 1.5, .sit: 3, .lookAround: 2.5, .wave: 1, .yawn: 1,

@@ -4,6 +4,10 @@ All notable changes to MAC Widgets. Versions follow [Semantic Versioning](https:
 
 ## Unreleased
 
+### Fixed
+
+- Nimbus puts its book away when a focus round is paused. Before, it kept reading quietly and held back its reactions, such as dancing to a song.
+
 ## 2.9.0 (2026-12-14)
 
 ### Added
