@@ -12,6 +12,10 @@ All notable changes to MAC Widgets. Versions follow [Semantic Versioning](https:
 ### Removed
 
 - The Vibe Pet widget. Nimbus now lives on the screen instead. If it is still on your desktop, remove it in Edit Widgets.
+
+### Fixed
+
+- Now Playing keeps the song you played last when its player closes. Before, it could jump to an old paused tab or app that macOS handed "Now Playing" to.
 - Year in Pixels: one coloured square for each day's mood, in two sizes. Set today's mood with one click from the widget, and any past day in Vibe > Moods.
 
 ## 2.8.0 (2026-12-13)

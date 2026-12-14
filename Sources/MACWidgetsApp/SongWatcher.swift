@@ -136,6 +136,8 @@ final class SongWatcher {
     @ObservationIgnored private var unsettledSince: ContinuousClock.Instant?
     @ObservationIgnored private var settling: Task<Void, Never>?
     @ObservationIgnored private var waiting: (action: SongAction, since: ContinuousClock.Instant)?
+    /// After a skip, the next song may arrive paused. That one counts.
+    @ObservationIgnored private var skippedAt: ContinuousClock.Instant?
 
     init(model: AppModel, store: Store = Store(), source: any MediaSource = MediaBridgeProcess(),
          settle: Duration = .milliseconds(450), retry: Duration = .seconds(3),
@@ -178,6 +180,7 @@ final class SongWatcher {
     func perform(_ action: SongAction) {
         guard model.data.showsSongs, !isUnavailable else { return }
         // A click on the widget may have started the app just now. Then the player is not known yet.
+        if action != .playPause { skippedAt = .now }
         if song == nil { waiting = (action, .now) } else { source.send(action.rawValue) }
     }
 
@@ -221,6 +224,18 @@ final class SongWatcher {
         }
     }
 
+    /// The song stops where it was and stays.
+    private func rest(_ song: Song) {
+        guard song.isPlaying else { return }
+        var kept = song
+        kept.position = song.position(at: .now)
+        kept.measured = .now
+        kept.isPlaying = false
+        guard (try? store.saveSong(kept, cover: nil)) != nil else { return }
+        self.song = kept
+        reloadWidgets()
+    }
+
     private func clear() {
         // After a restart, the widget may still show the song from before.
         let hadSong = song != nil || store.loadSong() != nil
@@ -249,11 +264,16 @@ final class SongWatcher {
     private func accept(_ report: Report) {
         failures = 0
         unsettledSince = nil
-        guard let title = report.title, !title.isEmpty else { return clear() }
+        // When its player closes, the song played last stays, paused. A song from before a restart goes.
+        guard let title = report.title, !title.isEmpty else { return song.map(rest) ?? clear() }
         var new = Song(title: title, artist: report.artist, album: report.album, player: report.player.flatMap { playerName($0) },
                        isPlaying: report.playing ?? false, duration: report.duration.flatMap { $0 > 0 ? $0 : nil },
                        position: report.elapsed ?? 0, measured: report.measured.map(Date.init(timeIntervalSince1970:)) ?? .now)
         if let rate = report.rate, rate > 0 { new.rate = rate }
+        // Closing a player can hand macOS's "Now Playing" to an old paused tab or app. That song did not play,
+        // so the one played last stays. A skip may bring the next song paused, and that one counts.
+        let skipped = skippedAt.map { $0.duration(to: .now) < .seconds(10) } ?? false
+        if let song, !new.isPlaying, title != song.title || new.artist != song.artist, !skipped { return rest(song) }
         var cover: Data?
         let name = report.cover ?? ""
         // The same picture goes on, for example on an album. Between two reports it may be missing for a moment.
