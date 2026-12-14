@@ -31,11 +31,7 @@ import SceneKit
 
     private func makePanel() {
         let screen = NSScreen.screens.first?.frame ?? .zero
-        let panel = NSPanel(contentRect: screen, styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
-        panel.isOpaque = false; panel.backgroundColor = .clear; panel.hasShadow = false
-        panel.level = .statusBar
-        panel.collectionBehavior = [.canJoinAllSpaces, .stationary, .ignoresCycle, .fullScreenNone]
-        panel.ignoresMouseEvents = true; panel.hidesOnDeactivate = false; panel.isReleasedWhenClosed = false
+        let panel = Self.makeWindow(frame: screen)
         let content = NSView(frame: CGRect(origin: .zero, size: screen.size)); content.wantsLayer = true
         panel.contentView = content
         let stage = NimbusStage(shape: controller.shape, look: controller.look)
@@ -87,6 +83,18 @@ import SceneKit
         panel.ignoresMouseEvents = !body.contains(pointer) && !controller.held
         // Drawn after the move, so a new size is already in place.
         if needsPicture { view.draw(time: time); needsPicture = false }
+    }
+
+    /// The see-through window over the screen. It stays when the app is hidden: closing the app's window hides the app
+    /// so the next app gets the focus, and ⌘H or "Hide Others" in another app hide it too.
+    static func makeWindow(frame: CGRect) -> NSPanel {
+        let panel = NSPanel(contentRect: frame, styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
+        panel.isOpaque = false; panel.backgroundColor = .clear; panel.hasShadow = false
+        panel.level = .statusBar
+        panel.collectionBehavior = [.canJoinAllSpaces, .stationary, .ignoresCycle, .fullScreenNone]
+        panel.ignoresMouseEvents = true; panel.hidesOnDeactivate = false; panel.isReleasedWhenClosed = false
+        panel.canHide = false
+        return panel
     }
 
     /// Resizing the 3D view throws its drawing surfaces away: only a new size resizes it, a move only moves it.
