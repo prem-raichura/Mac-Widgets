@@ -1,5 +1,7 @@
 import MACWidgetsCards
 import MACWidgetsCore
+import MACWidgetsScenes
+import SceneKit
 import SwiftUI
 
 struct PetPage: View {
@@ -12,46 +14,122 @@ struct PetPage: View {
 
     var body: some View {
         HStack(alignment: .top, spacing: 36) {
-            VStack(alignment: .leading, spacing: 18) {
-                Text("Nimbus appears here soon.").foregroundStyle(.secondary)
+            VStack(alignment: .leading, spacing: 12) {
+                NimbusPreview(look: pet.look, shape: pet.shape)
+                    .frame(width: 344, height: 300)
+                    .background(.quaternary.opacity(0.4), in: RoundedRectangle(cornerRadius: 24))
+                    .accessibilityLabel("\(pet.name), your desktop pet")
+                Text("\(pet.name) walks on your windows, floats, and reacts to what happens. Click it, drag it, or double-click it to come here.")
+                    .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             }
             .frame(width: 344)
-            panel.frame(maxWidth: 380, alignment: .leading).vibePanel(model.data.studio.vibe)
+            panel.frame(maxWidth: 400, alignment: .leading).vibePanel(model.data.studio.vibe)
         }
         .onAppear { draft = pet.name }
     }
 
     private var panel: some View {
-        let day = model.data.petDay(at: .now, github: gitHub.activity)
-        return VStack(alignment: .leading, spacing: 14) {
-            HStack(spacing: 16) {
-                VStack(alignment: .leading, spacing: 4) {
-                    Text(pet.name).font(.title2.weight(.semibold))
-                    Text(day.line).foregroundStyle(.secondary)
+        VStack(alignment: .leading, spacing: 14) {
+            Toggle(isOn: binding(\.roams)) { Text("\(pet.name) walks on my screen").frame(maxWidth: .infinity, alignment: .leading) }
+                .toggleStyle(.switch)
+            if let until = pet.hiddenUntil, until > .now {
+                HStack {
+                    Text("Hidden until \(until.formatted(date: .omitted, time: .shortened))").foregroundStyle(.secondary)
+                    Button("Show now") { model.showPet() }
                 }
             }
-            Divider()
             LabeledContent("Name") {
                 TextField("Name", text: $draft, prompt: Text(PetSettings.standardName))
-                    .focused($editingName)
-                    .onSubmit(saveName)
-                    .frame(maxWidth: 200)
+                    .focused($editingName).onSubmit(saveName).frame(maxWidth: 200)
             }
             .onChange(of: editingName) { _, editing in if !editing { saveName() } }
+            Picker("Size", selection: binding(\.size)) {
+                Text("Small").tag(PetSize.small); Text("Medium").tag(PetSize.medium); Text("Large").tag(PetSize.large)
+            }
+            .pickerStyle(.segmented)
+            Picker("Shape", selection: binding(\.shape)) {
+                Text("Automatic").tag(PetShape?.none)
+                ForEach(PetShape.allCases) { shape in Text(shape.name).tag(Optional(shape)) }
+            }
+            Picker("Look", selection: binding(\.look)) {
+                Text("Automatic").tag(PetLook?.none)
+                ForEach(PetLook.allCases) { look in Text(look.name).tag(Optional(look)) }
+            }
+            Toggle(isOn: binding(\.quietFocus)) { Text("Stay still while I focus").frame(maxWidth: .infinity, alignment: .leading) }
+                .toggleStyle(.switch)
             Divider()
             VStack(alignment: .leading, spacing: 6) {
-                Text("What \(pet.name) feels").font(.headline)
-                Text("It celebrates when all your habits are done, your daily GitHub goal is reached, or you finish 4 focus rounds.")
-                Text("It is happy as soon as something has started, while you focus, or when you feel good.")
-                Text("It sleeps from 23:00 to 7:00. It is never sad: on a hard day it stays with you.")
+                Text("What \(pet.name) reacts to").font(.headline)
+                Text("Focus: glasses and a book, quietly in a corner. All habits done: a party with confetti.")
+                Text("New commits: a cheer. A song: a dance. A bad mood: it comes close with a heart.")
+                Text("Rain or snow in your city, the time of day, being away, a low battery, your pointer and windows that close.")
+                Text("Automatic shape: a snowball when it is cold or snowy. Automatic look: by mood and weather.")
+                Text("It sees window positions and how long ago you used the Mac, never what you type or what is on screen.")
             }
             .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
         }
     }
 
+    private func binding<Value>(_ path: WritableKeyPath<PetSettings, Value>) -> Binding<Value> {
+        Binding(get: { pet[keyPath: path] }, set: { value in model.update { $0.pet[keyPath: path] = value } })
+    }
+
     private func saveName() {
         model.update { $0.pet.name = draft }
         draft = model.data.pet.name
+    }
+}
+
+/// Nimbus alive in the page: its own small mind, staying in place.
+struct NimbusPreview: NSViewRepresentable {
+    let look: PetLook?
+    let shape: PetShape?
+
+    func makeCoordinator() -> Driver { Driver() }
+    func makeNSView(context: Context) -> SCNView {
+        let view = SCNView(); view.backgroundColor = .clear; view.antialiasingMode = .multisampling4X; view.rendersContinuously = false
+        context.coordinator.attach(view)
+        return view
+    }
+    func updateNSView(_ view: SCNView, context: Context) { context.coordinator.fixedLook = look; context.coordinator.fixedShape = shape }
+    static func dismantleNSView(_ view: SCNView, coordinator: Driver) { coordinator.stop() }
+
+    @MainActor final class Driver {
+        var fixedLook: PetLook?, fixedShape: PetShape?
+        private var stage: NimbusStage?, timer: Timer?
+        private var brain = PetBrain(seed: UInt64.random(in: 1...UInt64.max)), random = SeededRandom(seed: UInt64.random(in: 1...UInt64.max))
+        private var motion = PetMotion(rig: PetRig()), blinker = Blinker()
+        private var plan = PetPlan(action: .wave, seconds: 2, direction: 1, speed: 1), age = 0.0, time = 0.0
+
+        func attach(_ view: SCNView) {
+            Task {
+                await NimbusNode.prepare(PetShape.allCases)
+                let stage = NimbusStage(shape: fixedShape ?? .cloud, look: fixedLook ?? .pearl)
+                view.scene = stage.scene; view.pointOfView = stage.camera
+                self.stage = stage
+                timer = Timer.scheduledTimer(withTimeInterval: 1.0 / 30, repeats: true) { [weak self] _ in MainActor.assumeIsolated { self?.step(1.0 / 30) } }
+            }
+        }
+
+        func stop() { timer?.invalidate(); timer = nil }
+
+        private func step(_ dt: Double) {
+            guard let stage else { return }
+            time += dt; age += dt
+            let hour = Calendar.current.component(.hour, from: .now)
+            let calm = PetSignals(habitsDone: 0, habitsTotal: 0, goalsReached: 0, commitsToday: 0, songPlaying: false, focus: .idle, paused: false,
+                                  focusLeft: nil, feeling: nil, weather: .clear, temperature: nil, hour: hour, snowTheme: false, awaySeconds: 0,
+                                  battery: nil, charging: false)
+            if age >= plan.seconds {
+                // Stays in place: actions that travel are shown on the spot.
+                plan = brain.next(calm, quietFocus: true, reduceMotion: false, busy: false); age = 0
+                plan.seconds = min(plan.seconds, 6)
+            }
+            motion.step(toward: PetRig.target(for: plan.action, phase: age, signals: calm), spring: .gentle, dt: dt)
+            let look = fixedLook ?? PetLook.automatic(calm, action: plan.action)
+            stage.reshape(fixedShape ?? .cloud, look: look)
+            stage.nimbus.apply(motion.rig, blink: blinker.step(dt: dt, random: &random), look: look, dt: dt, time: time)
+        }
     }
 }
 

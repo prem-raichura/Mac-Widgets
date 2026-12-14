@@ -96,3 +96,20 @@ struct FocusLine: View {
         }
     }
 }
+
+/// The menu bar panel's line for Nimbus: hide it for an hour, or bring it back.
+struct PetLine: View {
+    let model: AppModel
+
+    var body: some View {
+        let pet = model.data.pet
+        if pet.roams {
+            if let until = pet.hiddenUntil, until > .now {
+                Button("Show \(pet.name)", systemImage: "cloud") { model.showPet() }.buttonStyle(.borderless)
+            } else {
+                Button("Hide \(pet.name) for 1 hour", systemImage: "cloud") { model.hidePet(for: 3600) }.buttonStyle(.borderless)
+            }
+        }
+    }
+}
+

@@ -19,6 +19,7 @@ struct MenuView: View {
                 Divider()
             }
             FocusLine(model: model)
+            PetLine(model: model)
             Divider()
             ScrollView {
                 VStack(alignment: .leading, spacing: 18) {
