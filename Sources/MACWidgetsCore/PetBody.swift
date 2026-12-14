@@ -160,7 +160,8 @@ public struct PetBody: Sendable {
             if gripLeft <= 0 { support = nil; velocity = .zero }    // Lets go.
             return
         case .clinging(let wall):
-            gripLeft -= Double(h)
+            // Holding still tires the grip; climbing renews it.
+            if climbing == 0 { gripLeft -= Double(h) }
             if gripLeft <= 0 { hold = .falling; velocity = .zero; return }     // Slides off.
             position.x = wall.x + wall.outward * size * 0.3
             position.y = min(max(position.y + climbing * Self.climbSpeed * size * h, wall.minY), wall.maxY)
@@ -169,7 +170,7 @@ public struct PetBody: Sendable {
             return
         case .upsideDown:
             guard let ceiling = support else { hold = .falling; return }
-            gripLeft -= Double(h)
+            if crossing == 0 { gripLeft -= Double(h) }
             if gripLeft <= 0 { support = nil; velocity = .zero; return }      // Drops.
             position.x = min(max(position.x + crossing * Self.ceilingSpeed * size * h, ceiling.minX), ceiling.maxX)
             position.y = ceiling.y

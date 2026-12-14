@@ -51,8 +51,9 @@ public struct PetNavigator: Sendable {
                 if to.y - from.y <= rise, to.y != from.y || gap > 0, gap <= across {
                     let depart: CGFloat, land: CGFloat
                     if gap <= 0 { depart = (max(from.minX, to.minX) + min(from.maxX, to.maxX)) / 2; land = depart }
-                    else if to.minX >= from.maxX { depart = from.maxX; land = to.minX }
-                    else { depart = from.minX; land = to.maxX }
+                    // Aimed a little inside the far Ledge, so a jump never lands just past its end.
+                    else if to.minX >= from.maxX { depart = from.maxX; land = to.minX + min(step, to.width / 2) }
+                    else { depart = from.minX; land = to.maxX - min(step, to.width / 2) }
                     links.append(Link(from: a, to: b, depart: depart, arrive: CGPoint(x: land, y: to.y), move: .jump(to: CGPoint(x: land, y: to.y)), cost: costs.jump))
                 }
             }

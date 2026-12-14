@@ -20,7 +20,7 @@ public struct PetSurface: Equatable, Sendable {
         self.y = y; self.minX = minX; self.maxX = maxX; self.kind = kind; self.owner = owner
     }
     public var width: CGFloat { maxX - minX }
-    func holds(_ x: CGFloat) -> Bool { x >= minX && x <= maxX }
+    public func holds(_ x: CGFloat) -> Bool { x >= minX && x <= maxX }
 
     public static func == (a: PetSurface, b: PetSurface) -> Bool { a.y == b.y && a.minX == b.minX && a.maxX == b.maxX }
 }
