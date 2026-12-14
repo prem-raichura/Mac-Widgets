@@ -25,13 +25,18 @@ public struct PetRig: Equatable, Sendable {
     public var glow = 0.0
     /// Up and down, as a share of Nimbus's height.
     public var bob = 0.0
+    /// Arms grown out of the body (0 tucked in, 1 full reach), and where they point (radians: 0 out to the side, π/2 up).
+    public var armLeft = 0.0, armRight = 0.0, armAngleLeft = 0.0, armAngleRight = 0.0
+    /// Legs hanging over an edge (0–1); upside down under the Ceiling (0–1); leaning to the side (−1…1);
+    /// how high above its Support (0 on it, 1 far up), for the shadow.
+    public var legDangle = 0.0, upsideDown = 0.0, lean = 0.0, airborne = 0.0
     public var dizzy = 0.0
 
     public init() {}
 
     nonisolated(unsafe) static let fields: [WritableKeyPath<PetRig, Double>] = [\.squash, \.tilt, \.turn, \.handLeft, \.handRight, \.hold, \.footLeft, \.footRight,
         \.eyeOpen, \.lookX, \.lookY, \.mouthOpen, \.mouthRound, \.brows, \.blush, \.glasses, \.book, \.umbrella, \.heart, \.confetti,
-        \.sparkles, \.glow, \.bob, \.dizzy]
+        \.sparkles, \.glow, \.bob, \.dizzy, \.armLeft, \.armRight, \.armAngleLeft, \.armAngleRight, \.legDangle, \.upsideDown, \.lean, \.airborne]
 
     /// The pose an action asks for at a moment. `phase` is seconds into the action.
     public static func target(for action: PetActivity, phase t: Double, signals: PetSignals) -> PetRig {

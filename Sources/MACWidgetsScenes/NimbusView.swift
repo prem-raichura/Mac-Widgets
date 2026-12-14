@@ -52,7 +52,9 @@ import SceneKit
         super.layout()
         CATransaction.begin(); CATransaction.setDisableActions(true)
         picture.bounds = CGRect(origin: .zero, size: bounds.size)
-        picture.position = CGPoint(x: bounds.width * 0.5, y: bounds.height * 0.22)
+        let line = NimbusStage.feetLine(for: stage.nimbus.shape)
+        picture.anchorPoint = CGPoint(x: 0.5, y: line)
+        picture.position = CGPoint(x: bounds.width * 0.5, y: bounds.height * line)
         picture.contentsScale = window?.backingScaleFactor ?? 2
         CATransaction.commit()
     }

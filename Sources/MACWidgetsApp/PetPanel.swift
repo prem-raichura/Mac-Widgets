@@ -61,7 +61,7 @@ import SceneKit
         guard controller.visible else { return }
         // The view shows about 1.75 times Nimbus's height; its feet sit a fifth of the way up.
         let side = controller.size * 1.75, feet = controller.body.position
-        Self.place(view, at: CGRect(x: feet.x - side / 2 - panel.frame.minX, y: feet.y - side * 0.22 - panel.frame.minY, width: side, height: side))
+        Self.place(view, at: CGRect(x: feet.x - side / 2 - panel.frame.minX, y: feet.y - side * NimbusStage.feetLine(for: shape) - panel.frame.minY, width: side, height: side))
         // Clicks reach Nimbus only where Nimbus is.
         let pointer = NSEvent.mouseLocation
         let body = CGRect(x: feet.x - controller.size * 0.65, y: feet.y, width: controller.size * 1.3, height: controller.size * 1.15)

@@ -16,7 +16,13 @@ import simd
     private var eyes: [SCNNode] = [], irises: [SCNNode] = [], closedEyes: [SCNNode] = []
     private var hands: [SCNNode] = [], feet: [SCNNode] = []
     private let smile = SCNNode(), openMouth = SCNNode(), roundMouth = SCNNode(), brows = SCNNode(), blush = SCNNode()
-    private let glasses = SCNNode(), book = SCNNode(), umbrella = SCNNode(), heart = SCNNode(), confetti = SCNNode(), sparkles = SCNNode()
+    private let glasses = SCNNode()
+    /// Props are made the first time they are needed.
+    private var props: [PropKind: SCNNode] = [:]
+    /// Arms and legs: a soft stem from inside the body to each hand and foot, shown only while grown out.
+    private var arms: [SCNNode] = [], legs: [SCNNode] = []
+    private var armRoots: [SIMD3<Float>] = [], legRoots: [SIMD3<Float>] = []
+    private let shadowNode = SCNNode()
     private var extras: [PetLook.Extra: SCNNode] = [:]
     private let baseHands: [SIMD3<Float>], baseFeet: [SIMD3<Float>]
 
@@ -33,6 +39,7 @@ import simd
         buildFace()
         buildLimbs()
         buildProps()
+        buildShadow()
         setColours()
     }
 
@@ -58,8 +65,9 @@ import simd
 
         let squash = CGFloat(rig.squash)
         body.scale = SCNVector3(1 + squash * 0.5, 1 - squash, 1 + squash * 0.3)
-        eulerAngles = SCNVector3(0, CGFloat(rig.turn), CGFloat(rig.tilt))
-        body.position.y = CGFloat(rig.bob * 1.8)
+        eulerAngles = SCNVector3(0, CGFloat(rig.turn), CGFloat(rig.tilt + rig.lean * 0.35 + rig.upsideDown * .pi))
+        // Squashed, the body's bottom stays down on the feet.
+        body.position.y = CGFloat(rig.bob * 1.8) - squash * 0.75
 
         let open = CGFloat(max(0, min(1, rig.eyeOpen * blink)))
         for eye in eyes { eye.scale = SCNVector3(1, max(0.06, open), 1) }
@@ -79,23 +87,75 @@ import simd
         for (i, hand) in hands.enumerated() {
             let side: Float = i == 0 ? -1 : 1, raise = Float(i == 0 ? rig.handLeft : rig.handRight), hold = Float(rig.hold), base = baseHands[i]
             // A raised hand goes out and forward too, or the fluffy body hides it.
-            hand.simdPosition = [base.x * (1 - hold * 0.62) + side * raise * 0.13, base.y + raise * 0.56 + hold * 0.18, base.z + hold * 0.42 + raise * 0.36]
+            var at: SIMD3<Float> = [base.x * (1 - hold * 0.62) + side * raise * 0.13, base.y + raise * 0.56 + hold * 0.18, base.z + hold * 0.42 + raise * 0.36]
+            // An arm grown out: the hand goes along its angle, joined to the body by a stem.
+            let reach = Float(i == 0 ? rig.armLeft : rig.armRight), angle = Float(i == 0 ? rig.armAngleLeft : rig.armAngleRight)
+            at += simd_normalize(SIMD3<Float>(side * cos(angle), sin(angle), 0.2)) * reach * 0.75
+            at.x = min(max(at.x, -1.4), 1.4)        // The hands stay inside the picture.
+            hand.simdPosition = at
+            Self.stretch(arms[i], from: armRoots[i], to: at, shown: reach > 0.02)
         }
         for (i, foot) in feet.enumerated() {
-            let lift = Float(i == 0 ? rig.footLeft : rig.footRight), base = baseFeet[i]
-            foot.simdPosition = [base.x, base.y + lift * 0.14, base.z + lift * 0.05]
+            let lift = Float(i == 0 ? rig.footLeft : rig.footRight), dangle = Float(rig.legDangle), base = baseFeet[i]
+            let at: SIMD3<Float> = [base.x, base.y + lift * 0.14 - dangle * 0.32, base.z + lift * 0.05 + dangle * 0.12]
+            foot.simdPosition = at
+            Self.stretch(legs[i], from: legRoots[i], to: at, shown: dangle > 0.02)
         }
+        // The shadow on the ground: smaller and fainter the higher Nimbus is.
+        let air = CGFloat(min(1, max(0, rig.airborne)))
+        shadowNode.scale = SCNVector3(1 - air * 0.6, 1 - air * 0.6, 1 - air * 0.6)
+        // Under the Ceiling there is no ground to shade.
+        shadowNode.opacity = 0.32 * (1 - air * 0.85) * CGFloat(max(0, 1 - rig.upsideDown * 2))
 
         glasses.fade(to: CGFloat(rig.glasses))
-        book.fade(to: CGFloat(rig.book))
-        umbrella.fade(to: CGFloat(rig.umbrella))
-        heart.fade(to: CGFloat(rig.heart))
-        heart.position.y = 1.35 + CGFloat(sin(time * 2)) * 0.05
-        confetti.fade(to: CGFloat(rig.confetti))
-        confetti.eulerAngles.y = CGFloat(time * 0.8)
-        sparkles.fade(to: CGFloat(max(rig.sparkles, rig.dizzy)))
-        sparkles.eulerAngles.y = CGFloat(time * (rig.dizzy > 0.5 ? 4 : 1))
-        sparkles.position.y = rig.dizzy > 0.5 ? CGFloat(shape.faceY) + 0.75 : 0.3
+        show(.book, rig.book)
+        show(.umbrella, rig.umbrella)
+        if let heart = show(.heart, rig.heart) { heart.position.y = 1.35 + CGFloat(sin(time * 2)) * 0.05 }
+        if let confetti = show(.confetti, rig.confetti) { confetti.eulerAngles.y = CGFloat(time * 0.8) }
+        if let sparkles = show(.sparkles, max(rig.sparkles, rig.dizzy)) {
+            sparkles.eulerAngles.y = CGFloat(time * (rig.dizzy > 0.5 ? 4 : 1))
+            sparkles.position.y = rig.dizzy > 0.5 ? CGFloat(shape.faceY) + 0.75 : 0.3
+        }
+    }
+
+    /// Shows a prop at `amount`, making it the first time it is needed. Nil while it was never needed.
+    @discardableResult private func show(_ kind: PropKind, _ amount: Double) -> SCNNode? {
+        guard amount > 0.001 || props[kind] != nil else { return nil }
+        let node = props[kind] ?? {
+            let made = NimbusProps.make(kind)
+            (NimbusProps.onBody(kind) ? body : self).addChildNode(made)
+            props[kind] = made
+            return made
+        }()
+        node.fade(to: CGFloat(amount))
+        return node
+    }
+
+    /// The props made so far.
+    public var builtProps: Set<PropKind> { Set(props.keys) }
+
+    /// The arms and legs shown now: the stem's root (inside the body), its end, and the hand or foot it holds. In body space.
+    public var limbs: [(root: SIMD3<Float>, end: SIMD3<Float>, hand: SIMD3<Float>)] {
+        let pairs = zip(arms, hands).map { ($0, $1, body) } + zip(legs, feet).map { ($0, $1, self as SCNNode) }
+        return pairs.compactMap { stem, end, space in
+            guard !stem.isHidden else { return nil }
+            let half = stem.simdOrientation.act(SIMD3<Float>(0, Float(stem.scale.y) / 2, 0))
+            let toBody = space === body ? SIMD3<Float>(0, 0, 0) : -body.simdPosition
+            return (stem.simdPosition - half + toBody, stem.simdPosition + half + toBody, end.simdPosition + toBody)
+        }
+    }
+
+    /// The shadow's size and strength now.
+    public var shadow: (scale: Double, opacity: Double) { (Double(shadowNode.scale.x), Double(shadowNode.opacity)) }
+
+    /// Places a stem from `a` to `b` (a cylinder 1 tall, stretched).
+    private static func stretch(_ stem: SCNNode, from a: SIMD3<Float>, to b: SIMD3<Float>, shown: Bool) {
+        stem.isHidden = !shown
+        guard shown else { return }
+        let d = b - a, length = max(simd_length(d), 0.001)
+        stem.simdPosition = (a + b) / 2
+        stem.simdOrientation = simd_quatf(from: SIMD3<Float>(0, 1, 0), to: d / length)
+        stem.scale.y = CGFloat(length)
     }
 
     // MARK: Building
@@ -179,7 +239,15 @@ import simd
             for k in [-1.0, 0.0, 1.0] as [CGFloat] {
                 Self.add(pad, SCNCapsule(capRadius: 0.006, height: 0.07), toe, SCNVector3(k * 0.06, -0.03, 0.18), euler: SCNVector3(0.4, 0, 0))
             }
-            body.addChildNode(foot); feet.append(foot)
+            // Feet stand on the ground: they do not rise when the body squashes or breathes.
+            addChildNode(foot); feet.append(foot)
+            // Stems: from inside the body out to each hand, and down to each foot.
+            let arm = SCNNode(geometry: SCNCylinder(radius: CGFloat(shape.handRadius) * 0.45, height: 1)); arm.geometry?.materials = [fur]
+            arm.isHidden = true; body.addChildNode(arm); arms.append(arm)
+            armRoots.append(Self.inside(shape, from: baseHands[i], toward: [0, baseHands[i].y, baseHands[i].z * 0.5]))
+            let leg = SCNNode(geometry: SCNCylinder(radius: 0.07, height: 1)); leg.geometry?.materials = [fur]
+            leg.isHidden = true; addChildNode(leg); legs.append(leg)
+            legRoots.append(Self.inside(shape, from: baseFeet[i], toward: [baseFeet[i].x * 0.8, 0, baseFeet[i].z * 0.6]))
         }
         if shape == .snowball {
             // Ear muffs: a band over the top and two soft pink pads.
@@ -191,30 +259,45 @@ import simd
         }
     }
 
+    /// A point just inside the body, found by walking from `from` toward `toward`.
+    private static func inside(_ shape: PetShape, from: SIMD3<Float>, toward: SIMD3<Float>) -> SIMD3<Float> {
+        for step in 0...40 {
+            let p = from + (toward - from) * Float(step) / 40
+            if CloudMesh.distance(puffs: shape.puffs, to: p) < -0.03 { return p }
+        }
+        return toward
+    }
+
+    /// A soft dark ellipse on the ground under the feet.
+    private func buildShadow() {
+        let side = 64
+        let image = NSImage(size: NSSize(width: side, height: side), flipped: false) { rect in
+            let colours = [NSColor(white: 0, alpha: 1).cgColor, NSColor(white: 0, alpha: 0).cgColor] as CFArray
+            guard let gradient = CGGradient(colorsSpace: CGColorSpaceCreateDeviceRGB(), colors: colours, locations: [0, 1]),
+                  let context = NSGraphicsContext.current?.cgContext else { return false }
+            context.drawRadialGradient(gradient, startCenter: CGPoint(x: rect.midX, y: rect.midY), startRadius: 0,
+                                       endCenter: CGPoint(x: rect.midX, y: rect.midY), endRadius: rect.width / 2, options: [])
+            return true
+        }
+        let material = SCNMaterial()
+        material.lightingModel = .constant
+        material.diffuse.contents = image
+        material.writesToDepthBuffer = false
+        material.blendMode = .alpha
+        let plane = SCNPlane(width: shape == .cloud ? 1.9 : 1.5, height: 0.55)
+        plane.materials = [material]
+        shadowNode.geometry = plane
+        shadowNode.eulerAngles.x = -.pi / 2
+        shadowNode.position = SCNVector3(0, CGFloat(Self.feetBottom(shape)) - 0.004, 0.15)
+        shadowNode.opacity = 0.32
+        shadowNode.renderingOrder = -1
+        addChildNode(shadowNode)
+    }
+
+    /// The lowest point of the feet, in Nimbus's own space.
+    static func feetBottom(_ shape: PetShape) -> Float { shape.feet[0].y - 0.18 * 0.8 }
+
     private func buildProps() {
-        Self.add(book, SCNBox(width: 0.5, height: 0.34, length: 0.04, chamferRadius: 0.01), Self.matte(0.25, 0.36, 0.85), SCNVector3(0, -0.2, 0.95),
-                 euler: SCNVector3(-0.55, 0, 0))
-        book.fade(to: 0); body.addChildNode(book)
-        Self.add(umbrella, SCNCone(topRadius: 0.02, bottomRadius: 0.75, height: 0.32), Self.matte(0.36, 0.48, 0.95), SCNVector3(0.2, 1.55, 0))
-        Self.add(umbrella, SCNCapsule(capRadius: 0.02, height: 0.9), Self.matte(0.3, 0.3, 0.35), SCNVector3(0.2, 1.1, 0.05))
-        umbrella.fade(to: 0); addChildNode(umbrella)
-        let heartShape = SCNShape(path: Self.heartPath(), extrusionDepth: 0.06); heartShape.chamferRadius = 0.02
-        Self.add(heart, heartShape, Self.gloss(0.95, 0.35, 0.45), SCNVector3(0, 0, 0))
-        heart.position = SCNVector3(0.85, 1.35, 0.3); heart.fade(to: 0); addChildNode(heart)
-        var random = SeededRandom(seed: 9)
-        let colours: [(CGFloat, CGFloat, CGFloat)] = [(1, 0.45, 0.55), (1, 0.75, 0.3), (0.45, 0.8, 1), (0.6, 0.5, 1), (0.4, 0.9, 0.6)]
-        for i in 0..<20 {
-            let c = colours[i % colours.count], a = Double(i) / 20 * 2 * .pi
-            Self.add(confetti, SCNBox(width: 0.05, height: 0.1, length: 0.01, chamferRadius: 0.005), Self.matte(c.0, c.1, c.2),
-                     SCNVector3(cos(a) * 1.3, 0.2 + Double.random(in: 0...1.1, using: &random), sin(a) * 0.6 + 0.3),
-                     euler: SCNVector3(Double(i), Double(i) * 0.7, Double(i) * 1.3))
-        }
-        confetti.fade(to: 0); addChildNode(confetti)
-        for i in 0..<5 {
-            let a = Double(i) / 5 * 2 * .pi
-            Self.add(sparkles, SCNSphere(radius: 0.035), Self.constant(1, 0.92, 0.55), SCNVector3(cos(a) * 0.6, sin(a * 2) * 0.1, sin(a) * 0.5 + 0.2))
-        }
-        sparkles.fade(to: 0); body.addChildNode(sparkles)
 
         // What each look brings along.
         let lightning = SCNNode(), bolt = Self.constant(0.95, 0.85, 1)
@@ -414,6 +497,29 @@ import simd
     }
 
     /// A still picture, once the shaders are ready (they compile in the background on first use).
+    /// How far up a square view (0 bottom, 1 top) the bottom of the feet is drawn, for each Shape: the Surface line.
+    /// Worked out from the camera, so Nimbus stands exactly on its Ledge.
+    public static func feetLine(for shape: PetShape) -> CGFloat {
+        if let known = feetLines[shape] { return known }
+        let eye = SIMD3<Float>(0, 0.4, 7.2), target = SIMD3<Float>(0, 0.1, 0)
+        let forward = simd_normalize(target - eye), right = simd_normalize(simd_cross(forward, SIMD3<Float>(0, 1, 0)))
+        let up = simd_cross(right, forward), spread = tan(Float(26) / 2 * .pi / 180)
+        let centre = shape.feet[0], radii = SIMD3<Float>(0.18 * 1.1, 0.18 * 0.8, 0.18 * 1.15)
+        var lowest = Float.infinity
+        for i in 0..<36 {
+            for j in 0...18 {
+                let around = Float(i) / 36 * 2 * .pi, down = Float(j) / 18 * .pi
+                let p = centre + radii * SIMD3<Float>(sin(down) * cos(around), -cos(down), sin(down) * sin(around))
+                let v = p - eye
+                lowest = min(lowest, simd_dot(v, up) / simd_dot(v, forward) / spread)
+            }
+        }
+        let line = CGFloat((lowest + 1) / 2)
+        feetLines[shape] = line
+        return line
+    }
+    private static var feetLines: [PetShape: CGFloat] = [:]
+
     public func snapshot(size: CGFloat) async -> CGImage? {
         let r = renderer ?? SCNRenderer(device: MTLCreateSystemDefaultDevice(), options: nil)
         r.scene = scene; r.pointOfView = camera; renderer = r
