@@ -4,6 +4,8 @@ All notable changes to MAC Widgets. Versions follow [Semantic Versioning](https:
 
 ## Unreleased
 
+## 2.9.0 (2026-12-14)
+
 ### Added
 
 - Nimbus: a fluffy 3D cloud that lives on your screen, above all windows. It walks on windows and the Dock, floats, and does what it likes, never in the same pattern. It reacts to focus (glasses and a book), habits, goals, commits, songs, moods, weather, the time of day, being away, the battery, your pointer and closing windows. Drag it, click it, or hide it for an hour. Choose its name, size, shape (cloud or snowball) and look in Vibe > Pet.
