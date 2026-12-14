@@ -71,11 +71,16 @@ import SceneKit
         stage.nimbus.apply(rig, blink: blink, look: look, dt: dt, time: time)
         // The view shows about 1.75 times Nimbus's height; its feet sit a fifth of the way up.
         let side = controller.size * 1.75, feet = controller.body.position
-        view.frame = CGRect(x: feet.x - side / 2 - panel.frame.minX, y: feet.y - side * 0.22 - panel.frame.minY, width: side, height: side)
+        Self.place(view, at: CGRect(x: feet.x - side / 2 - panel.frame.minX, y: feet.y - side * 0.22 - panel.frame.minY, width: side, height: side))
         // Clicks reach Nimbus only where Nimbus is.
         let pointer = NSEvent.mouseLocation
         let body = CGRect(x: feet.x - controller.size * 0.65, y: feet.y, width: controller.size * 1.3, height: controller.size * 1.15)
         panel.ignoresMouseEvents = !body.contains(pointer) && !controller.held
+    }
+
+    /// Resizing the 3D view throws its drawing surfaces away: only a new size resizes it, a move only moves it.
+    static func place(_ view: NSView, at frame: CGRect) {
+        if view.frame.size != frame.size { view.frame = frame } else if view.frame.origin != frame.origin { view.setFrameOrigin(frame.origin) }
     }
 
     private func listen() {
