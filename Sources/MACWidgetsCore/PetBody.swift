@@ -120,6 +120,15 @@ public struct PetBody: Sendable {
     /// From hanging, up onto the Ledge it holds.
     public mutating func pullUp() { if hold == .hanging { pullLeft = Self.pullUpTime } }
 
+    /// Back on its feet after sitting on an edge or lying down.
+    public mutating func standUp() { if support != nil, isEdgeSitting || hold == .lying { hold = .standing } }
+
+    /// Lets go of whatever it holds (picked up by the owner): from here it falls.
+    public mutating func letGo() {
+        if hold != .floating { support = nil; hold = .falling }
+        climbing = 0; crossing = 0; pullLeft = nil
+    }
+
     /// Sits at the end of its Ledge with its legs hanging over. Only near an end.
     public mutating func sitAtEdge(size: CGFloat) -> Bool {
         guard hold == .standing, let ledge = support else { return false }

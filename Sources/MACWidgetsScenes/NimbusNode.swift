@@ -499,26 +499,29 @@ import simd
     /// A still picture, once the shaders are ready (they compile in the background on first use).
     /// How far up a square view (0 bottom, 1 top) the bottom of the feet is drawn, for each Shape: the Surface line.
     /// Worked out from the camera, so Nimbus stands exactly on its Ledge.
-    public static func feetLine(for shape: PetShape) -> CGFloat {
-        if let known = feetLines[shape] { return known }
+    public static func feetLine(for shape: PetShape, upsideDown: Bool = false) -> CGFloat {
+        if let known = feetLines["\(shape)\(upsideDown)"] { return known }
         let eye = SIMD3<Float>(0, 0.4, 7.2), target = SIMD3<Float>(0, 0.1, 0)
         let forward = simd_normalize(target - eye), right = simd_normalize(simd_cross(forward, SIMD3<Float>(0, 1, 0)))
         let up = simd_cross(right, forward), spread = tan(Float(26) / 2 * .pi / 180)
-        let centre = shape.feet[0], radii = SIMD3<Float>(0.18 * 1.1, 0.18 * 0.8, 0.18 * 1.15)
-        var lowest = Float.infinity
+        // Upside down, Nimbus is turned half a turn: its feet are on top.
+        let foot = shape.feet[0], centre = upsideDown ? SIMD3<Float>(-foot.x, -foot.y, foot.z) : foot
+        let radii = SIMD3<Float>(0.18 * 1.1, 0.18 * 0.8, 0.18 * 1.15)
+        var lowest = Float.infinity, highest = -Float.infinity
         for i in 0..<36 {
             for j in 0...18 {
                 let around = Float(i) / 36 * 2 * .pi, down = Float(j) / 18 * .pi
                 let p = centre + radii * SIMD3<Float>(sin(down) * cos(around), -cos(down), sin(down) * sin(around))
                 let v = p - eye
-                lowest = min(lowest, simd_dot(v, up) / simd_dot(v, forward) / spread)
+                let y = simd_dot(v, up) / simd_dot(v, forward) / spread
+                lowest = min(lowest, y); highest = max(highest, y)
             }
         }
-        let line = CGFloat((lowest + 1) / 2)
-        feetLines[shape] = line
+        let line = CGFloat(((upsideDown ? highest : lowest) + 1) / 2)
+        feetLines["\(shape)\(upsideDown)"] = line
         return line
     }
-    private static var feetLines: [PetShape: CGFloat] = [:]
+    private static var feetLines: [String: CGFloat] = [:]
 
     public func snapshot(size: CGFloat) async -> CGImage? {
         let r = renderer ?? SCNRenderer(device: MTLCreateSystemDefaultDevice(), options: nil)

@@ -159,17 +159,24 @@ struct PetSenses {
         sinceRead += dt
         if sinceRead >= 1 { sinceRead = 0; readSignals() }
         sensePointer(dt)
-        if !held {
+        if !held, var current = trip {
+            showing = current.step(&body, world: world, size: size, dt: dt, random: &random)
+            trip = current
+            if current.finished || current.failed { trip = nil; nextPlan() }
+        } else if !held {
             let wasFlying = body.support == nil && !body.floating
             drive()
-            body.step(dt, world: world)
+            body.step(dt, world: world, size: size)
             if wasFlying && body.support != nil && plan.activity == .thrown { nextPlan() }
         }
-        if planAge >= plan.seconds && !held { nextPlan() }
+        // A trip runs to its end; a plan otherwise ends on time.
+        if planAge >= plan.seconds && !held && trip == nil { nextPlan() }
+        if trip == nil { showing = plan.activity }
         let s = signals ?? quiet
-        look = model.data.pet.look ?? PetLook.automatic(s, action: plan.activity)
+        look = model.data.pet.look ?? PetLook.automatic(s, action: showing)
         shape = model.data.pet.shape ?? PetShape.automatic(s)
-        var target = PetRig.target(for: plan.activity, phase: planAge, signals: s)
+        var target = PetRig.target(for: showing, phase: planAge, signals: s)
+        if body.hold == .upsideDown { target.upsideDown = 1 }
         if var shake = wobble {
             shake.age += dt
             let fade = exp(-shake.age * 4)
@@ -178,11 +185,11 @@ struct PetSenses {
             wobble = shake.age < 1.5 ? shake : nil
         }
         lookAtPointer(&target)
-        motion.step(toward: target, spring: [.hop, .party, .cheer, .surprised].contains(plan.activity) ? .snappy : .gentle, dt: dt)
+        motion.step(toward: target, spring: [.hop, .party, .cheer, .surprised].contains(showing) ? .snappy : .gentle, dt: dt)
         let blink = blinker.step(dt: dt, random: &random)
-        let still: Set<PetActivity> = [.sit, .sleep, .nap, .read, .glance, .bask, .comfort]
+        let still: Set<PetActivity> = [.sit, .sleep, .nap, .read, .glance, .bask, .comfort, .edgeSit, .lieFlat, .lookUp, .lookDown, .lookOver]
         let moving = body.support == nil || body.velocity != .zero || held
-        frameRate = visible ? (moving || !still.contains(plan.activity) ? 60 : 12) : 0
+        frameRate = visible ? (moving || trip != nil || !still.contains(showing) ? 60 : 12) : 0
         onFrame?(motion.rig, blink, look, shape, dt)
     }
 
@@ -204,7 +211,7 @@ struct PetSenses {
     // MARK: Picking Nimbus up
 
     func pickUp(at point: CGPoint) {
-        held = true; body.support = nil; body.floating = false; body.velocity = .zero
+        held = true; trip = nil; body.letGo(); body.floating = false; body.velocity = .zero
         grab = CGPoint(x: point.x - body.position.x, y: point.y - body.position.y)
         dragTrail = [(point, time)]
         start(PetPlan(activity: .held, seconds: .infinity, direction: plan.direction, speed: 1))
@@ -261,14 +268,21 @@ struct PetSenses {
 
     private func nextPlan() {
         if !followUps.isEmpty { start(followUps.removeFirst()); return }
-        start(brain.next(signals ?? quiet, quietFocus: model.data.pet.quietFocus, reduceMotion: senses.reduceMotion(), busy: busyFor >= 120))
+        start(brain.next(signals ?? quiet, quietFocus: model.data.pet.quietFocus, reduceMotion: senses.reduceMotion(), busy: busyFor >= 120,
+                         place: currentPlace()))
     }
 
     private func start(_ next: PetPlan) {
         plan = next; planAge = 0
         recent = Array((recent + [next.activity]).suffix(20))
         if next.activity != .float && body.floating { body.floating = false }
+        if next.activity != .explore { trip = nil }
+        if next.activity != .edgeSit && next.activity != .lieFlat { body.standUp() }
         switch next.activity {
+        case .explore:
+            if let moves = exploreRoute() { trip = PetTrip(moves) } else { plan.activity = .walk }
+        case .edgeSit:
+            if !body.sitAtEdge(size: size) { plan.activity = .sit }
         case .float:
             body.floating = true; body.support = nil
             body.velocity = CGPoint(x: Double(next.direction) * 50 * next.speed, y: 40)
@@ -277,6 +291,28 @@ struct PetSenses {
         default:
             if body.support != nil && !next.activity.moves { body.velocity.x = 0 }
         }
+    }
+
+    /// Where Nimbus is, for choosing what to do.
+    private func currentPlace() -> PetPlace {
+        let reach = PetBody.reach * size
+        var edge: Side?
+        if let ledge = body.support, ledge.kind != .ceiling {
+            if body.position.x - ledge.minX <= reach { edge = .left } else if ledge.maxX - body.position.x <= reach { edge = .right }
+        }
+        let raised = body.support.map { $0.kind == .window || $0.kind == .widget } ?? false
+        return PetPlace(hold: body.hold, edge: edge, room: Double((body.support?.width ?? 0) / size), raised: raised, canExplore: world.spots.count > 1)
+    }
+
+    /// A Route to a Spot worth going to, at least twice its size away; nil when none can be reached.
+    private func exploreRoute() -> [PetMove]? {
+        guard body.hold == .standing, body.support != nil else { return nil }
+        let navigator = PetNavigator(world: world, size: size)
+        let far = world.spots.filter { hypot($0.point.x - body.position.x, $0.point.y - body.position.y) > size * 2 }
+        for spot in far.shuffled(using: &random).prefix(8) {
+            if let route = navigator.route(from: body.position, hold: body.hold, to: spot), !route.isEmpty { return route }
+        }
+        return nil
     }
 
     /// Off to another window top within reach, on an arc.
@@ -293,9 +329,10 @@ struct PetSenses {
 
     private func drive() {
         guard let ground = body.support else { return }
-        let pace = size * (plan.activity == .run ? 2.4 : 1.1) * plan.speed * (senses.reduceMotion() ? 0.5 : 1)
+        let gait: CGFloat = switch plan.activity { case .run: 2.4; case .crawl: 0.5; case .tiptoe: 0.6; case .sneak: 0.45; default: 1.1 }
+        let pace = size * gait * plan.speed * (senses.reduceMotion() ? 0.5 : 1)
         switch plan.activity {
-        case .walk, .run, .peek:
+        case .walk, .run, .peek, .crawl, .tiptoe, .sneak:
             // Turn back at an edge instead of falling off.
             let ahead = body.position.x + Double(plan.direction) * size * 0.5
             if ahead < ground.minX || ahead > ground.maxX || ahead < world.screen.minX || ahead > world.screen.maxX { plan.direction *= -1 }
@@ -338,6 +375,11 @@ struct PetSenses {
     private var wobble: (amount: Double, age: Double)?
     /// The pose Nimbus has now.
     var rig: PetRig { motion.rig }
+    /// A Route being carried out, while exploring.
+    private var trip: PetTrip?
+    /// What Nimbus shows now: the plan, or what the trip is doing.
+    private(set) var showing = PetActivity.sit
+    var traveling: Bool { trip != nil }
     var isWobbling: Bool { wobble != nil }
 
     /// While Nimbus stands on a Window, that Window is read every frame and Nimbus moves with it.
@@ -345,6 +387,7 @@ struct PetSenses {
         guard !held, losing == nil, case .window(let id)? = body.support?.owner else { ridden = nil; return }
         guard let frame = senses.window(id) else {
             losing = (senses.exists(id) ? .minimized : .closed, 0)
+            trip = nil
             ridden = nil
             start(PetPlan(activity: .surprised, seconds: 1.0, direction: plan.direction, speed: 1))
             return

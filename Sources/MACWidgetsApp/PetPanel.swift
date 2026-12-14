@@ -61,10 +61,10 @@ import SceneKit
         guard controller.visible else { return }
         // The view shows about 1.75 times Nimbus's height; its feet sit a fifth of the way up.
         let side = controller.size * 1.75, feet = controller.body.position
-        Self.place(view, at: CGRect(x: feet.x - side / 2 - panel.frame.minX, y: feet.y - side * NimbusStage.feetLine(for: shape) - panel.frame.minY, width: side, height: side))
+        Self.place(view, at: CGRect(x: feet.x - side / 2 - panel.frame.minX, y: feet.y - side * NimbusStage.feetLine(for: shape, upsideDown: controller.body.hold == .upsideDown) - panel.frame.minY, width: side, height: side))
         // Clicks reach Nimbus only where Nimbus is.
         let pointer = NSEvent.mouseLocation
-        let body = CGRect(x: feet.x - controller.size * 0.65, y: feet.y, width: controller.size * 1.3, height: controller.size * 1.15)
+        let body = Self.bodyRect(feet: feet, size: controller.size, hold: controller.held ? .held : controller.body.hold)
         panel.ignoresMouseEvents = !body.contains(pointer) && !controller.held
         // A new picture only when something visible changed, after the move so a new size is in place.
         // Breathing while still is the layer's job.
@@ -101,6 +101,16 @@ import SceneKit
         if view.isHidden == visible { view.isHidden = !visible }
         if !visible { panel.ignoresMouseEvents = true }
         if !panel.isVisible { panel.orderFrontRegardless() }
+    }
+
+    /// Where Nimbus's body is on the screen, for clicks: above its feet, below them when upside down,
+    /// and reaching down over the edge while its legs hang.
+    static func bodyRect(feet: CGPoint, size: CGFloat, hold: PetHold) -> CGRect {
+        switch hold {
+        case .upsideDown: CGRect(x: feet.x - size * 0.65, y: feet.y - size * 1.15, width: size * 1.3, height: size * 1.15)
+        case .edgeSitting: CGRect(x: feet.x - size * 0.65, y: feet.y - size * 0.35, width: size * 1.3, height: size * 1.5)
+        default: CGRect(x: feet.x - size * 0.65, y: feet.y, width: size * 1.3, height: size * 1.15)
+        }
     }
 
     /// Resizing the 3D view throws its drawing surfaces away: only a new size resizes it, a move only moves it.
