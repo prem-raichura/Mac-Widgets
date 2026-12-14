@@ -138,6 +138,7 @@ struct PetSenses {
         let scan = senses.scan()
         world = scan.displays.isEmpty ? PetWorld(screen: CGRect(x: 0, y: 0, width: 1440, height: 900), windows: [])
                                       : PetWorld(scan: scan, display: scan.displays[0].id)
+        lastScan = scan
         let screen = world.screen
         body = PetBody(position: CGPoint(x: screen.midX + Double.random(in: -200...200, using: &random), y: screen.minY + screen.height * 0.3))
     }
@@ -161,8 +162,13 @@ struct PetSenses {
         sensePointer(dt)
         if !held, var current = trip {
             showing = current.step(&body, world: world, size: size, dt: dt, random: &random)
+            if plan.activity == .slideRoundEdge { showing = .slideRoundEdge }
             trip = current
-            if current.finished || current.failed { trip = nil; nextPlan() }
+            if current.finished || current.failed {
+                trip = nil
+                // Going somewhere ends at the arrival; resting, hopping or hiding starts there.
+                if current.failed || [.explore, .run, .slideRoundEdge].contains(plan.activity) { nextPlan() } else { planAge = 0; arrived() }
+            }
         } else if !held {
             let wasFlying = body.support == nil && !body.floating
             drive()
@@ -187,7 +193,8 @@ struct PetSenses {
         lookAtPointer(&target)
         motion.step(toward: target, spring: [.hop, .party, .cheer, .surprised].contains(showing) ? .snappy : .gentle, dt: dt)
         let blink = blinker.step(dt: dt, random: &random)
-        let still: Set<PetActivity> = [.sit, .sleep, .nap, .read, .glance, .bask, .comfort, .edgeSit, .lieFlat, .lookUp, .lookDown, .lookOver]
+        let still: Set<PetActivity> = [.sit, .sleep, .nap, .read, .glance, .bask, .comfort, .edgeSit, .lieFlat, .lookUp, .lookDown, .lookOver,
+                                       .restBetweenWidgets, .hideBehind]
         let moving = body.support == nil || body.velocity != .zero || held
         frameRate = visible ? (moving || trip != nil || !still.contains(showing) ? 60 : 12) : 0
         onFrame?(motion.rig, blink, look, shape, dt)
@@ -281,6 +288,25 @@ struct PetSenses {
         switch next.activity {
         case .explore:
             if let moves = exploreRoute() { trip = PetTrip(moves) } else { plan.activity = .walk }
+        case .widgetHop:
+            let here = body.support?.owner
+            let others = world.surfaces.filter { $0.kind == .widget && $0.owner != here }
+            if let moves = route(toAny: others.map { PetSpot(point: CGPoint(x: ($0.minX + $0.maxX) / 2, y: $0.y), kind: .favourite, surface: $0) }) {
+                trip = PetTrip(moves)
+            } else { plan.activity = .hop }
+        case .restBetweenWidgets:
+            // In the gap Nimbus lies across both Widgets, its feet on the left one's end.
+            let gaps = world.spots.filter { $0.kind == .gap }.map { PetSpot(point: CGPoint(x: $0.surface.maxX - 1, y: $0.surface.y), kind: .gap, surface: $0.surface) }
+            if gaps.contains(where: { abs($0.point.x - body.position.x) < 1 && $0.surface == body.support }) { arrived() }
+            else if let moves = route(toAny: gaps) { trip = PetTrip(moves) } else { plan.activity = .sit }
+        case .hideBehind:
+            let spots = PetOcclusion.hideSpots(in: world, scan: lastScan, size: size)
+            if spots.contains(where: { abs($0.point.x - body.position.x) < size && $0.surface == body.support }) || !cover.isEmpty { arrived() }
+            else if let moves = route(toAny: spots) { trip = PetTrip(moves) } else { plan.activity = .sit }
+        case .slideRoundEdge:
+            guard let ledge = body.support else { plan.activity = .sit; break }
+            let left = body.position.x - ledge.minX < ledge.maxX - body.position.x
+            trip = PetTrip([.drop(atX: left ? ledge.minX - size * 0.3 : ledge.maxX + size * 0.3)])
         case .edgeSit:
             if !body.sitAtEdge(size: size) { plan.activity = .sit }
         case .float:
@@ -293,6 +319,22 @@ struct PetSenses {
         }
     }
 
+    /// At the place a plan went to: what happens there.
+    private func arrived() {
+        if plan.activity == .hideBehind { followUps.insert(PetPlan(activity: .peekSide, seconds: 3, direction: plan.direction, speed: 1), at: 0) }
+    }
+
+    /// A Route to the nearest of `spots` that can be reached.
+    private func route(toAny spots: [PetSpot]) -> [PetMove]? {
+        guard body.hold == .standing, body.support != nil else { return nil }
+        let navigator = PetNavigator(world: world, size: size)
+        let near = spots.sorted { hypot($0.point.x - body.position.x, $0.point.y - body.position.y) < hypot($1.point.x - body.position.x, $1.point.y - body.position.y) }
+        for spot in near.prefix(6) {
+            if let moves = navigator.route(from: body.position, hold: body.hold, to: spot) { return moves.isEmpty ? [.walk(toX: spot.point.x)] : moves }
+        }
+        return nil
+    }
+
     /// Where Nimbus is, for choosing what to do.
     private func currentPlace() -> PetPlace {
         let reach = PetBody.reach * size
@@ -301,7 +343,10 @@ struct PetSenses {
             if body.position.x - ledge.minX <= reach { edge = .left } else if ledge.maxX - body.position.x <= reach { edge = .right }
         }
         let raised = body.support.map { $0.kind == .window || $0.kind == .widget } ?? false
-        return PetPlace(hold: body.hold, edge: edge, room: Double((body.support?.width ?? 0) / size), raised: raised, canExplore: world.spots.count > 1)
+        let widgets = world.surfaces.filter { $0.kind == .widget }
+        return PetPlace(hold: body.hold, edge: edge, room: Double((body.support?.width ?? 0) / size), raised: raised, canExplore: world.spots.count > 1,
+                        onWidget: body.support?.kind == .widget, widgets: Set(widgets.map(\.owner)).count,
+                        nearGap: world.spots.contains { $0.kind == .gap }, hideSpot: !PetOcclusion.hideSpots(in: world, scan: lastScan, size: size).isEmpty)
     }
 
     /// A Route to a Spot worth going to, at least twice its size away; nil when none can be reached.
@@ -358,11 +403,35 @@ struct PetSenses {
         if losing == nil { body.follow(fresh) }
         let windows = scan.visible.filter { $0.kind == .app }.map(\.frame)
         world = fresh
+        lastScan = scan
         fullScreen = senses.fullScreen(windows)
         visible = model.data.pet.isShown(at: clock(), locked: locked, fullScreen: fullScreen)
         if stood && body.support == nil && !held && !body.floating {
             start(PetPlan(activity: .surprised, seconds: 1.0, direction: plan.direction, speed: 1))
         }
+        comeOutOfHiding()
+    }
+
+    /// Windows in front of what Nimbus stands on hide it there.
+    var cover: [CGRect] { PetOcclusion.cover(for: body.support, scan: lastScan) }
+    private var lastScan = DesktopScan(displays: [], windows: [])
+
+    /// Hidden by a Window in front without meaning to be: run to the nearest part of the Ledge where it can be seen.
+    private func comeOutOfHiding() {
+        let sitting: Bool = if case .edgeSitting = body.hold { true } else { false }
+        guard trip == nil, !held, visible, let ledge = body.support, [.standing, .lying].contains(body.hold) || sitting,
+              ![.hideBehind, .peekSide].contains(plan.activity) else { return }
+        let cover = self.cover
+        func hidden(at x: CGFloat) -> Double {
+            PetOcclusion.hidden(PetScreen.bodyRect(feet: CGPoint(x: x, y: ledge.y), size: size, hold: .standing), by: cover)
+        }
+        guard hidden(at: body.position.x) > 0.5 else { return }
+        let step = size / 4
+        let open = stride(from: ledge.minX, through: ledge.maxX, by: step).filter { hidden(at: $0) <= 0.25 }
+        guard let x = open.min(by: { abs($0 - body.position.x) < abs($1 - body.position.x) }) else { start(PetPlan(activity: .explore, seconds: 30, direction: 1, speed: 1)); return }
+        body.standUp()
+        plan = PetPlan(activity: .run, seconds: 10, direction: x > body.position.x ? 1 : -1, speed: 1); planAge = 0
+        trip = PetTrip([.walk(toX: x)], pace: 2.4, walkAs: .run)
     }
 
     /// The Window Nimbus stands on, as it was last seen.

@@ -24,6 +24,8 @@ public enum PetActivity: String, CaseIterable, Sendable {
          landPuff, lookUp, lookDown
     /// Going somewhere along a Route.
     case explore
+    // Widgets as furniture, and hiding behind Windows.
+    case widgetHop, restBetweenWidgets, hideBehind, peekSide, slideRoundEdge
 
     /// It goes somewhere while doing it.
     public var moves: Bool { [.walk, .run, .float, .jump, .followPointer, .peek, .thrown, .crawl, .tiptoe, .sneak, .climb, .explore].contains(self) }
@@ -53,9 +55,17 @@ public struct PetPlace: Equatable, Sendable {
     public var raised: Bool
     /// Somewhere reachable worth going to.
     public var canExplore: Bool
+    /// Standing on a Widget; how many Widgets the Room has.
+    public var onWidget: Bool
+    public var widgets: Int
+    /// A gap between two Widgets to rest in; a Window in front to hide behind.
+    public var nearGap: Bool
+    public var hideSpot: Bool
 
-    public init(hold: PetHold, edge: Side?, room: Double, raised: Bool, canExplore: Bool) {
+    public init(hold: PetHold, edge: Side?, room: Double, raised: Bool, canExplore: Bool,
+                onWidget: Bool = false, widgets: Int = 0, nearGap: Bool = false, hideSpot: Bool = false) {
         self.hold = hold; self.edge = edge; self.room = room; self.raised = raised; self.canExplore = canExplore
+        self.onWidget = onWidget; self.widgets = widgets; self.nearGap = nearGap; self.hideSpot = hideSpot
     }
     public static let floor = PetPlace(hold: .standing, edge: nil, room: 10, raised: false, canExplore: false)
 }
@@ -82,6 +92,11 @@ public struct PetBrain: Sendable {
         if place.raised, place.edge != nil { weights[.edgeSit] = 2.5; weights[.lookOver] = 1.5 }
         if place.room >= 1.4 { weights[.lieFlat] = 1 }
         if place.canExplore { weights[.explore] = 2.5 }
+        // Widgets are furniture.
+        if place.onWidget && place.widgets >= 2 { weights[.widgetHop] = 2 }
+        if place.nearGap { weights[.restBetweenWidgets] = 1.5 }
+        if place.onWidget && place.edge != nil { weights[.slideRoundEdge] = 1.2; weights[.peekSide] = 0.8 }
+        if place.hideSpot { weights[.hideBehind] = 1 }
         if s.hour >= 21 { weights[.yawn, default: 0] *= 3 }
         if s.songPlaying { weights[.dance] = 9 }
         if s.weather == .snow { weights[.catchSnow] = 2 }
@@ -151,6 +166,11 @@ public struct PetBrain: Sendable {
         case .hang: 3...8
         case .crawl, .tiptoe, .sneak: 3...7
         case .explore: 20...60
+        case .widgetHop: 1.2...2
+        case .restBetweenWidgets: 8...20
+        case .hideBehind: 3...6
+        case .peekSide: 2...4
+        case .slideRoundEdge: 3...5
         default: 1.5...4
         }
         return PetPlan(activity: action, seconds: Double.random(in: range, using: &random), direction: Bool.random(using: &random) ? 1 : -1,

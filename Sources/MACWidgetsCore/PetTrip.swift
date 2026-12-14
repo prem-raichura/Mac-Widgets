@@ -12,13 +12,17 @@ public struct PetTrip: Sendable {
     private let moves: [PetMove]
     private var index = 0, phase = Phase.begin, elapsed = 0.0, celebrating = 0.0
     private var from: PetSurface?
+    private let pace: CGFloat, walkAs: PetActivity
 
     /// A trip that has not arrived after this long has gone wrong.
     public static let longest = 60.0
     /// The small celebration on reaching a top.
     public static let celebration = 0.8
 
-    public init(_ moves: [PetMove]) { self.moves = moves; finished = moves.isEmpty }
+    /// `pace` is walking speed in sizes a second; `walkAs` what Nimbus shows while walking.
+    public init(_ moves: [PetMove], pace: CGFloat = 1.1, walkAs: PetActivity = .explore) {
+        self.moves = moves; self.pace = pace; self.walkAs = walkAs; finished = moves.isEmpty
+    }
 
     /// One step of the trip, the body moved along; the Activity to show now.
     public mutating func step(_ body: inout PetBody, world: PetWorld, size: CGFloat, dt: Double, random: inout SeededRandom) -> PetActivity {
@@ -65,7 +69,7 @@ public struct PetTrip: Sendable {
             body.position.x = x
             if under { body.traverse(0) } else { body.velocity.x = 0 }
             advance()
-            return under ? .hang : .explore
+            return under ? .hang : walkAs
         }
         if under {
             body.traverse(gap > 0 ? 1 : -1)
@@ -74,11 +78,11 @@ public struct PetTrip: Sendable {
             return .hang
         }
         // Never past the target in one step.
-        let speed = min(size * 1.1, abs(gap) / dt)
+        let speed = min(size * pace, abs(gap) / dt)
         body.velocity.x = gap > 0 ? speed : -speed
         body.step(dt, world: world, size: size)
         if body.hold != .standing { failed = true }
-        return .explore
+        return walkAs
     }
 
     private mutating func climb(_ wall: PetWall, _ body: inout PetBody, world: PetWorld, size: CGFloat, dt: Double, random: inout SeededRandom) -> PetActivity {

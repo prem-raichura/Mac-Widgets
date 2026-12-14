@@ -14,6 +14,8 @@ import SceneKit
     private var last: CFTimeInterval = 0, time = 0.0
     /// Decides when a new picture is needed; and when the pose was last applied.
     private var gate = PetDrawGate(), appliedAt = 0.0
+    /// The Windows Nimbus is masked by now.
+    private var shownCover: [CGRect] = []
 
     init(model: AppModel, controller: PetController, openPetPage: @escaping () -> Void) {
         self.model = model; self.controller = controller; self.openPetPage = openPetPage
@@ -65,7 +67,17 @@ import SceneKit
         // Clicks reach Nimbus only where Nimbus is.
         let pointer = NSEvent.mouseLocation
         let body = Self.bodyRect(feet: feet, size: controller.size, hold: controller.held ? .held : controller.body.hold)
-        panel.ignoresMouseEvents = !body.contains(pointer) && !controller.held
+        let cover = controller.held ? [] : controller.cover
+        panel.ignoresMouseEvents = !Self.takesClick(at: pointer, body: body, cover: cover) && !controller.held
+        // Behind a Window in front of its Support, Nimbus is hidden.
+        if cover != shownCover, let content = panel.contentView {
+            shownCover = cover
+            if cover.isEmpty { content.layer?.mask = nil } else {
+                let mask = (content.layer?.mask as? CAShapeLayer) ?? CAShapeLayer()
+                mask.path = Self.maskPath(bounds: content.bounds, cover: cover, panelOrigin: panel.frame.origin)
+                content.layer?.mask = mask
+            }
+        }
         // A new picture only when something visible changed, after the move so a new size is in place.
         // Breathing while still is the layer's job.
         let frame = PetFrame(rig: rig, blink: blink, look: look, shape: shape, size: controller.size, still: controller.frameRate < 60)
@@ -101,6 +113,19 @@ import SceneKit
         if view.isHidden == visible { view.isHidden = !visible }
         if !visible { panel.ignoresMouseEvents = true }
         if !panel.isVisible { panel.orderFrontRegardless() }
+    }
+
+    /// What Nimbus's panel shows, in its own coordinates: everything except the Windows in front (screen coordinates).
+    static func maskPath(bounds: CGRect, cover: [CGRect], panelOrigin: CGPoint) -> CGPath {
+        let hidden = CGMutablePath()
+        for rect in cover { hidden.addRect(rect.offsetBy(dx: -panelOrigin.x, dy: -panelOrigin.y)) }
+        // Overlapping Windows stay hidden: subtracting fills by winding, so an overlap is not shown again.
+        return CGPath(rect: bounds, transform: nil).subtracting(hidden)
+    }
+
+    /// A click belongs to Nimbus only on its body, and not where a Window in front hides it.
+    static func takesClick(at point: CGPoint, body: CGRect, cover: [CGRect]) -> Bool {
+        body.contains(point) && !cover.contains { $0.contains(point) }
     }
 
     /// Where Nimbus's body is on the screen, for clicks: above its feet, below them when upside down,
