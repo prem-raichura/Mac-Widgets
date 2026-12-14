@@ -70,6 +70,8 @@ struct PetPage: View {
             }
             Toggle(isOn: binding(\.sleepsOnSaver)) { Text("Sleeps on the screen saver and lock screen").frame(maxWidth: .infinity, alignment: .leading) }
                 .toggleStyle(.switch)
+            Toggle(isOn: binding(\.sleepsAtNight)) { Text("Sleeps at night (23:00–7:00)").frame(maxWidth: .infinity, alignment: .leading) }
+                .toggleStyle(.switch)
             Divider()
             VStack(alignment: .leading, spacing: 10) {
                 Text("Where \(pet.name) goes").font(.headline)
@@ -84,19 +86,8 @@ struct PetPage: View {
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
                 }
-                Toggle(isOn: binding(\.showsWhatItSees)) { Text("Show what \(pet.name) sees").frame(maxWidth: .infinity, alignment: .leading) }
             }
             .toggleStyle(.switch)
-            Divider()
-            VStack(alignment: .leading, spacing: 6) {
-                Text("What \(pet.name) reacts to").font(.headline)
-                Text("Focus: glasses and a book, quietly in a corner. All habits done: a party with confetti.")
-                Text("New commits: a cheer. A song: a dance. A bad mood: it comes close with a heart.")
-                Text("Rain or snow in your city, the time of day, being away, a low battery, your pointer and windows that close.")
-                Text("Automatic shape: a snowball when it is cold or snowy. Automatic look: by mood and weather.")
-                Text("It sees window positions and how long ago you used the Mac, never what you type or what is on screen.")
-            }
-            .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
         }
     }
 

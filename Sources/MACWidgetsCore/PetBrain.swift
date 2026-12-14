@@ -101,7 +101,7 @@ public struct PetBrain: Sendable {
     public mutating func next(_ s: PetSignals, quietFocus: Bool, reduceMotion: Bool, busy: Bool, place: PetPlace = .floor) -> PetPlan {
         if s.isFocusing && quietFocus { return remember(plan(.read)) }
         if let held = waiting { waiting = nil; return remember(held) }
-        if s.isNight { return remember(plan(.sleep)) }
+        if s.sleepsNow { return remember(plan(.sleep)) }
         var weights: [PetActivity: Double] = [.walk: 5, .run: 1.5, .float: 2, .jump: 1.5, .sit: 3, .lookAround: 2.5, .wave: 1, .yawn: 1,
                                             .nap: 1, .followPointer: 1.5, .peek: 1, .spin: 0.7, .puff: 0.8]
         if s.weather == .clear && (8..<19).contains(s.hour) { weights[.bask] = 1 }

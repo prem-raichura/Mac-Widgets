@@ -45,6 +45,10 @@ public struct PetSignals: Equatable, Sendable {
 
     public static let awayAfter: Double = 300
     public var isNight: Bool { hour >= 23 || hour < 7 }
+    /// The owner lets Nimbus sleep at night (Vibe › Pet). Not part of what is read; the app sets it.
+    public var nightSleep = true
+    /// Night, and sleeping at night is on.
+    public var sleepsNow: Bool { isNight && nightSleep }
     /// A focus round that runs. A paused round is not focusing: Nimbus puts the book away.
     /// macOS Focus is on (told by the owner's Shortcuts automation). Not saved: a fresh start assumes it is off.
     public var macFocus = false
@@ -67,8 +71,8 @@ public struct PetSignals: Equatable, Sendable {
         if old.songPlaying && !new.songPlaying { events.append(.songStopped) }
         if old.awaySeconds < awayAfter && new.awaySeconds >= awayAfter { events.append(.wentAway) }
         if old.awaySeconds >= awayAfter && new.awaySeconds < 5 { events.append(.welcomeBack) }
-        if !old.isNight && new.isNight { events.append(.bedtime) }
-        if old.isNight && !new.isNight { events.append(.morning) }
+        if !old.sleepsNow && new.sleepsNow { events.append(.bedtime) }
+        if old.sleepsNow && !new.sleepsNow { events.append(.morning) }
         if old.hour < 21 && new.hour >= 21 && !new.isNight { events.append(.evening) }
         if (old.battery ?? 1) >= 0.2, let level = new.battery, level < 0.2, !new.charging { events.append(.lowBattery) }
         if !old.charging && new.charging { events.append(.charging) }

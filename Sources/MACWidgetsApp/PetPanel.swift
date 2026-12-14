@@ -241,13 +241,18 @@ import SceneKit
     }
     fileprivate func released(dragged: Bool) { if dragged { controller.drop() } else { controller.poke() } }
 
-    fileprivate func menu() -> NSMenu {
+    func menu() -> NSMenu {
         let menu = NSMenu()
         let hide = NSMenuItem(title: "Hide \(model.data.pet.name) for 1 hour", action: #selector(hideForAnHour), keyEquivalent: ""); hide.target = self
         let settings = NSMenuItem(title: "Pet settings…", action: #selector(showSettings), keyEquivalent: ""); settings.target = self
-        menu.items = [hide, settings]
+        // A checking tool, not a setting: it shows in place of "Pet settings…" while Option is held.
+        let outline = NSMenuItem(title: "Show what \(model.data.pet.name) sees", action: #selector(toggleOutline), keyEquivalent: "")
+        outline.target = self; outline.isAlternate = true; outline.keyEquivalentModifierMask = .option
+        outline.state = model.data.pet.showsWhatItSees ? .on : .off
+        menu.items = [hide, settings, outline]
         return menu
     }
+    @objc private func toggleOutline() { model.update { $0.pet.showsWhatItSees.toggle() } }
     @objc private func hideForAnHour() { model.hidePet(for: 3600) }
     @objc private func showSettings() { openPetPage() }
 }

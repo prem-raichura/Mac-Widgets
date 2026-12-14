@@ -286,14 +286,16 @@ struct PetSenses {
         let battery = senses.battery(), away = senses.awaySeconds()
         var new = read(clock(), away, battery.level, battery.charging)
         new.macFocus = macFocus
+        new.nightSleep = model.data.pet.sleepsAtNight
         busyFor = away < 3 ? busyFor + 1 : 0
         if let old = signals {
             let events = PetSignals.events(from: old, to: new)
             if (body.support == nil && !body.floating) || held { waiting += events } else { tell(events) }
         }
         signals = new
-        // Pausing the round puts the book away at once.
+        // Pausing the round puts the book away at once; the night switch wakes Nimbus, or sends it to bed, at once.
         if [.read, .glance].contains(plan.activity) && !new.isFocusing { nextPlan() }
+        else if (plan.activity == .sleep) != new.sleepsNow && (plan.activity == .sleep || !held) && trip == nil { nextPlan() }
     }
 
     /// macOS Focus turned on or off: the book comes out, or goes away, at once.
