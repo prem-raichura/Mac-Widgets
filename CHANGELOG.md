@@ -8,6 +8,7 @@ All notable changes to MAC Widgets. Versions follow [Semantic Versioning](https:
 
 - Nimbus: a fluffy 3D cloud that lives on your screen, above all windows. It walks on windows and the Dock, floats, and does what it likes, never in the same pattern. It reacts to focus (glasses and a book), habits, goals, commits, songs, moods, weather, the time of day, being away, the battery, your pointer and closing windows. Drag it, click it, or hide it for an hour. Choose its name, size, shape (cloud or snowball) and look in Vibe > Pet.
 - Nimbus sleeps and drifts across the screen saver and the lock screen, with its own switch.
+- Year in Pixels: one coloured square for each day's mood, in two sizes. Set today's mood with one click from the widget, and any past day in Vibe > Moods.
 
 ### Removed
 
@@ -16,7 +17,6 @@ All notable changes to MAC Widgets. Versions follow [Semantic Versioning](https:
 ### Fixed
 
 - Now Playing keeps the song you played last when its player closes. Before, it could jump to an old paused tab or app that macOS handed "Now Playing" to.
-- Year in Pixels: one coloured square for each day's mood, in two sizes. Set today's mood with one click from the widget, and any past day in Vibe > Moods.
 
 ## 2.8.0 (2026-12-13)
 
