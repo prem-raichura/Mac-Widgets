@@ -138,6 +138,15 @@ final class AppModel {
         update { $0.setMood(level, on: day ?? today, today: today) }
     }
 
+    /// Hides Nimbus for a while, from its menu or the menu bar panel.
+    func hidePet(for seconds: Double) {
+        update { $0.pet.hiddenUntil = Date.now.addingTimeInterval(seconds) }
+    }
+
+    func showPet() {
+        update { $0.pet.hiddenUntil = nil }
+    }
+
     func toggle(_ id: Habit.ID, on day: Day) {
         refreshToday()
         update { $0.toggleHabit(id, on: day, through: today) }

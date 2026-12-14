@@ -1,0 +1,144 @@
+import AppKit
+import MACWidgetsCore
+import MACWidgetsScenes
+import QuartzCore
+import SceneKit
+
+/// Nimbus above all windows: a see-through panel over the screen with a small 3D view that moves.
+/// Clicks pass through everywhere except Nimbus itself, and the panel never takes focus from the app in front.
+@MainActor final class PetScreen: NSObject {
+    let controller: PetController
+    private let model: AppModel
+    private let openPetPage: () -> Void
+    private var panel: NSPanel?, view: PetSceneView?, stage: NimbusStage?, link: CADisplayLink?
+    private var last: CFTimeInterval = 0, time = 0.0
+
+    init(model: AppModel, controller: PetController, openPetPage: @escaping () -> Void) {
+        self.model = model; self.controller = controller; self.openPetPage = openPetPage
+    }
+
+    func start() {
+        Task {
+            // The smooth bodies are built off the main thread, so the app does not stall.
+            await NimbusNode.prepare(PetShape.allCases)
+            makePanel()
+            listen()
+        }
+    }
+
+    private func makePanel() {
+        let screen = NSScreen.screens.first?.frame ?? .zero
+        let panel = NSPanel(contentRect: screen, styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
+        panel.isOpaque = false; panel.backgroundColor = .clear; panel.hasShadow = false
+        panel.level = .statusBar
+        panel.collectionBehavior = [.canJoinAllSpaces, .stationary, .ignoresCycle, .fullScreenNone]
+        panel.ignoresMouseEvents = true; panel.hidesOnDeactivate = false; panel.isReleasedWhenClosed = false
+        let content = NSView(frame: CGRect(origin: .zero, size: screen.size)); content.wantsLayer = true
+        panel.contentView = content
+        let stage = NimbusStage(shape: controller.shape, look: controller.look)
+        let view = PetSceneView(frame: .zero, options: nil)
+        view.scene = stage.scene; view.pointOfView = stage.camera
+        view.backgroundColor = .clear; view.layer?.isOpaque = false
+        view.antialiasingMode = .multisampling4X; view.rendersContinuously = false
+        view.screen = self
+        content.addSubview(view)
+        self.panel = panel; self.view = view; self.stage = stage
+        controller.onFrame = { [weak self] rig, blink, look, shape, dt in self?.draw(rig, blink: blink, look: look, shape: shape, dt: dt) }
+        panel.orderFrontRegardless()
+        let link = view.displayLink(target: self, selector: #selector(frame(_:)))
+        link.add(to: .main, forMode: .common)
+        self.link = link
+    }
+
+    @objc private func frame(_ link: CADisplayLink) {
+        let now = link.timestamp
+        let dt = last == 0 ? 1.0 / 60 : min(0.1, now - last)
+        last = now
+        controller.tick(dt: dt)
+        let rate = Float(max(controller.frameRate, 2))
+        link.preferredFrameRateRange = CAFrameRateRange(minimum: rate / 2, maximum: rate, preferred: rate)
+    }
+
+    private func draw(_ rig: PetRig, blink: Double, look: PetLook, shape: PetShape, dt: Double) {
+        guard let panel, let view, let stage else { return }
+        time += dt
+        if !controller.visible {
+            if panel.isVisible { panel.orderOut(nil) }
+            return
+        }
+        if !panel.isVisible { panel.orderFrontRegardless() }
+        stage.reshape(shape, look: look)
+        stage.nimbus.apply(rig, blink: blink, look: look, dt: dt, time: time)
+        // The view shows about 1.75 times Nimbus's height; its feet sit a fifth of the way up.
+        let side = controller.size * 1.75, feet = controller.body.position
+        view.frame = CGRect(x: feet.x - side / 2 - panel.frame.minX, y: feet.y - side * 0.22 - panel.frame.minY, width: side, height: side)
+        // Clicks reach Nimbus only where Nimbus is.
+        let pointer = NSEvent.mouseLocation
+        let body = CGRect(x: feet.x - controller.size * 0.65, y: feet.y, width: controller.size * 1.3, height: controller.size * 1.15)
+        panel.ignoresMouseEvents = !body.contains(pointer) && !controller.held
+    }
+
+    private func listen() {
+        let distributed = DistributedNotificationCenter.default()
+        distributed.addObserver(self, selector: #selector(locked), name: .init("com.apple.screenIsLocked"), object: nil)
+        distributed.addObserver(self, selector: #selector(unlocked), name: .init("com.apple.screenIsUnlocked"), object: nil)
+        NotificationCenter.default.addObserver(self, selector: #selector(screensChanged), name: NSApplication.didChangeScreenParametersNotification, object: nil)
+        let workspace = NSWorkspace.shared.notificationCenter
+        workspace.addObserver(self, selector: #selector(sleep), name: NSWorkspace.screensDidSleepNotification, object: nil)
+        workspace.addObserver(self, selector: #selector(wake), name: NSWorkspace.screensDidWakeNotification, object: nil)
+    }
+
+    @objc private func locked() { controller.setLocked(true) }
+    @objc private func unlocked() { controller.setLocked(false); controller.force(.stretch, seconds: 2) }
+    @objc private func sleep() { link?.isPaused = true }
+    @objc private func wake() { last = 0; link?.isPaused = false; controller.screensChanged() }
+    @objc private func screensChanged() {
+        if let screen = NSScreen.screens.first?.frame { panel?.setFrame(screen, display: false); panel?.contentView?.frame = CGRect(origin: .zero, size: screen.size) }
+        controller.screensChanged()
+    }
+
+    // MARK: The mouse on Nimbus
+
+    fileprivate func pressed(_ event: NSEvent) {
+        if event.clickCount == 2 { openPetPage() }
+    }
+    fileprivate func dragged(from start: CGPoint, to point: CGPoint) {
+        if !controller.held { controller.pickUp(at: start) }
+        controller.drag(to: point)
+    }
+    fileprivate func released(dragged: Bool) { if dragged { controller.drop() } else { controller.poke() } }
+
+    fileprivate func menu() -> NSMenu {
+        let menu = NSMenu()
+        let hide = NSMenuItem(title: "Hide \(model.data.pet.name) for 1 hour", action: #selector(hideForAnHour), keyEquivalent: ""); hide.target = self
+        let settings = NSMenuItem(title: "Pet settings…", action: #selector(showSettings), keyEquivalent: ""); settings.target = self
+        menu.items = [hide, settings]
+        return menu
+    }
+    @objc private func hideForAnHour() { model.hidePet(for: 3600) }
+    @objc private func showSettings() { openPetPage() }
+}
+
+/// The 3D view: hands mouse presses, drags and right clicks to the screen.
+final class PetSceneView: SCNView {
+    fileprivate weak var screen: PetScreen?
+    private var start: CGPoint?, moved = false
+
+    override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
+    override func mouseDown(with event: NSEvent) { start = NSEvent.mouseLocation; moved = false; screen?.pressed(event) }
+    override func mouseDragged(with event: NSEvent) {
+        guard let start else { return }
+        let point = NSEvent.mouseLocation
+        if !moved && hypot(point.x - start.x, point.y - start.y) < 4 { return }
+        moved = true
+        screen?.dragged(from: start, to: point)
+    }
+    override func mouseUp(with event: NSEvent) {
+        if event.clickCount < 2 { screen?.released(dragged: moved) }
+        start = nil; moved = false
+    }
+    override func rightMouseDown(with event: NSEvent) {
+        guard let menu = screen?.menu() else { return }
+        NSMenu.popUpContextMenu(menu, with: event, for: self)
+    }
+}

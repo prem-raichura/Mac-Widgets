@@ -100,13 +100,24 @@ import simd
 
     private static var geometries: [PetShape: SCNGeometry] = [:]
 
+    /// Builds the smooth bodies off the main thread; afterwards, making a Nimbus is quick.
+    public static func prepare(_ shapes: [PetShape]) async {
+        for shape in shapes where geometries[shape] == nil {
+            let puffs = shape.puffs
+            let mesh = await Task.detached(priority: .utility) { CloudMesh.make(puffs: puffs) }.value
+            geometries[shape] = makeGeometry(mesh)
+        }
+    }
+
+    private static func makeGeometry(_ mesh: (vertices: [SIMD3<Float>], normals: [SIMD3<Float>])) -> SCNGeometry {
+        SCNGeometry(sources: [SCNGeometrySource(vertices: mesh.vertices.map { SCNVector3($0) }), SCNGeometrySource(normals: mesh.normals.map { SCNVector3($0) })],
+                    elements: [SCNGeometryElement(indices: Array(0..<UInt32(mesh.vertices.count)), primitiveType: .triangles)])
+    }
+
     /// The smooth body is cut into triangles once per shape and kept.
     public static func geometry(for shape: PetShape) -> SCNGeometry {
         if let made = geometries[shape] { return made.copy() as! SCNGeometry }
-        let mesh = CloudMesh.make(puffs: shape.puffs)
-        let geometry = SCNGeometry(sources: [SCNGeometrySource(vertices: mesh.vertices.map { SCNVector3($0) }),
-                                             SCNGeometrySource(normals: mesh.normals.map { SCNVector3($0) })],
-                                   elements: [SCNGeometryElement(indices: Array(0..<UInt32(mesh.vertices.count)), primitiveType: .triangles)])
+        let geometry = makeGeometry(CloudMesh.make(puffs: shape.puffs))
         geometries[shape] = geometry
         return geometry.copy() as! SCNGeometry
     }

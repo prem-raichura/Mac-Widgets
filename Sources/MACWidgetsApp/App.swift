@@ -71,6 +71,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
     private lazy var wallpaper = WallpaperKeeper(model: model)
     private(set) lazy var weather = WeatherService(model: model)
     private(set) lazy var focus = FocusController(model: model)
+    private(set) lazy var pet = PetController(model: model, read: { [unowned self] date, away, level, charging in
+        model.data.petSignals(at: date, github: gitHub.activity, songPlaying: songs.song?.isPlaying ?? false, weather: weather.weather,
+                              awaySeconds: away, battery: level, charging: charging)
+    })
+    private lazy var petScreen = PetScreen(model: model, controller: pet) { [unowned self] in
+        model.show(.vibe(.pet))
+        openEditor()
+    }
     private var editor: NSWindow?
 
     private var receivedLink = false
@@ -84,6 +92,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
         wallpaper.start()
         weather.start()
         focus.start()
+        petScreen.start()
         followDock()
         UNUserNotificationCenter.current().delegate = self
         updates.start()
