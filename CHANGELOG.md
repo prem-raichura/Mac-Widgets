@@ -6,7 +6,12 @@ All notable changes to MAC Widgets. Versions follow [Semantic Versioning](https:
 
 ### Added
 
-- Vibe Pet: a small pet in two sizes that celebrates when all your habits are done, your daily GitHub goal is reached or you finish 4 focus rounds. It sleeps at night and is never sad. Name it and choose its colour in Vibe > Pet.
+- Nimbus: a fluffy 3D cloud that lives on your screen, above all windows. It walks on windows and the Dock, floats, and does what it likes, never in the same pattern. It reacts to focus (glasses and a book), habits, goals, commits, songs, moods, weather, the time of day, being away, the battery, your pointer and closing windows. Drag it, click it, or hide it for an hour. Choose its name, size, shape (cloud or snowball) and look in Vibe > Pet.
+- Nimbus sleeps and drifts across the screen saver and the lock screen, with its own switch.
+
+### Removed
+
+- The Vibe Pet widget. Nimbus now lives on the screen instead. If it is still on your desktop, remove it in Edit Widgets.
 - Year in Pixels: one coloured square for each day's mood, in two sizes. Set today's mood with one click from the widget, and any past day in Vibe > Moods.
 
 ## 2.8.0 (2026-12-13)

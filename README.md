@@ -21,9 +21,9 @@ A free and native macOS app. No account needed, no ads, no tracking.
 
 ## Features
 
-- **23 widgets** for countdowns, habits, number goals, milestones, GitHub activity, music, weather, focus and moods
+- **22 widgets** for countdowns, habits, number goals, milestones, GitHub activity, music, weather, focus and moods
 - **Weather, moon and focus timer**: the weather of your city, the phase of the moon, and focus rounds with rests that count toward a goal
-- **Vibe Pet**: a small pet that cheers when your habits, commits and focus go well, and is never sad
+- **Nimbus**: a fluffy 3D cloud that lives on your screen. It walks on your windows and the Dock, floats, reads during focus, cheers for habits and commits, dances to music, and sleeps on the screen saver and lock screen
 - **Year in Pixels**: one coloured square for each day's mood, set with one click from the widget
 - **Now Playing** for every player: Apple Music, Spotify, YouTube Music, videos and podcasts, in an app or in the browser
 - **Widget Studio** to change fonts, colours and photo backgrounds with a live preview
@@ -92,7 +92,6 @@ For the lock screen, open **Vibe > Lock Screen**, choose your widgets and drag t
 | **Weather** | S, M | Your city's weather now, in the next hours and the next days |
 | **Moon** | S | The phase of the moon and the next full or new moon |
 | **Focus** | S, M | A focus timer with rests, with buttons on the desktop |
-| **Vibe Pet** | S, M | Your pet and how your day is going |
 | **Year in Pixels** | M, L | Your mood for each day of the month or year, with buttons for today |
 
 ## Update
@@ -112,6 +111,7 @@ The app looks for a new version once a day and tells you when there is one. In t
 - If you switch on songs, the app sees what is playing. It keeps only the current title and cover, on your Mac, and deletes them when you switch it off.
 - If you choose a city for the weather, the app sends only its position to Open-Meteo, about once an hour, and nothing before. [Weather data by Open-Meteo.com](https://open-meteo.com/) under CC BY 4.0, location data based on [GeoNames](https://www.geonames.org/).
 - Your moods stay on your Mac and are never sent anywhere.
+- Nimbus sees where windows are and how long ago you used the Mac. It never sees what you type or what is on your screen, and needs no permission.
 - The lock screen shows no widgets until you choose some, because everybody near your Mac can read them.
 
 ## Troubleshooting
