@@ -12,9 +12,8 @@ import SceneKit
     private let openPetPage: () -> Void
     private var panel: NSPanel?, view: PetSceneView?, stage: NimbusStage?, link: CADisplayLink?
     private var last: CFTimeInterval = 0, time = 0.0
-    /// What the last picture showed, when the pose was last applied, and how long a colour change still blends.
-    /// SceneKit finishes its shaders in the background, so the first seconds are drawn in full.
-    private var drawn: PetFrame?, appliedAt = 0.0, blendsUntil = 4.0, needsPicture = false
+    /// Decides when a new picture is needed; and when the pose was last applied.
+    private var gate = PetDrawGate(), appliedAt = 0.0
 
     init(model: AppModel, controller: PetController, openPetPage: @escaping () -> Void) {
         self.model = model; self.controller = controller; self.openPetPage = openPetPage
@@ -41,7 +40,7 @@ import SceneKit
         self.panel = panel; self.view = view; self.stage = stage
         controller.onFrame = { [weak self] rig, blink, look, shape, dt in self?.draw(rig, blink: blink, look: look, shape: shape, dt: dt) }
         panel.orderFrontRegardless()
-        let link = view.displayLink(target: self, selector: #selector(frame(_:)))
+        let link = Self.makeClock(on: panel, target: self, selector: #selector(frame(_:)))
         link.add(to: .main, forMode: .common)
         self.link = link
     }
@@ -60,17 +59,6 @@ import SceneKit
         time += dt
         Self.show(controller.visible, panel: panel, view: view)
         guard controller.visible else { return }
-        // A new picture only when something visible changed; breathing while still is the layer's job.
-        let frame = PetFrame(rig: rig, blink: blink, look: look, shape: shape, size: controller.size, still: controller.frameRate < 60)
-        if frame.look != drawn?.look || frame.shape != drawn?.shape { blendsUntil = time + 1.5 }
-        view.breathe(frame.breathing)
-        if frame.needsDraw(after: drawn) || frame.movesOnItsOwn || time < blendsUntil {
-            stage.reshape(shape, look: look)
-            stage.nimbus.apply(frame.rig, blink: blink, look: look, dt: time - appliedAt, time: time)
-            appliedAt = time
-            drawn = frame
-            needsPicture = true
-        }
         // The view shows about 1.75 times Nimbus's height; its feet sit a fifth of the way up.
         let side = controller.size * 1.75, feet = controller.body.position
         Self.place(view, at: CGRect(x: feet.x - side / 2 - panel.frame.minX, y: feet.y - side * 0.22 - panel.frame.minY, width: side, height: side))
@@ -78,8 +66,21 @@ import SceneKit
         let pointer = NSEvent.mouseLocation
         let body = CGRect(x: feet.x - controller.size * 0.65, y: feet.y, width: controller.size * 1.3, height: controller.size * 1.15)
         panel.ignoresMouseEvents = !body.contains(pointer) && !controller.held
-        // Drawn after the move, so a new size is already in place.
-        if needsPicture { view.draw(time: time); needsPicture = false }
+        // A new picture only when something visible changed, after the move so a new size is in place.
+        // Breathing while still is the layer's job.
+        let frame = PetFrame(rig: rig, blink: blink, look: look, shape: shape, size: controller.size, still: controller.frameRate < 60)
+        view.breathe(frame.breathing)
+        guard gate.shouldDraw(frame, dt: dt, visible: true, surfaceChanged: view.wantsPicture) else { return }
+        stage.reshape(shape, look: look)
+        stage.nimbus.apply(frame.rig, blink: blink, look: look, dt: time - appliedAt, time: time)
+        appliedAt = time
+        view.draw(time: time)
+    }
+
+    /// Nimbus's clock. It belongs to the window's content, which is never hidden: a hidden view's clock stops,
+    /// and then nothing could bring Nimbus back.
+    static func makeClock(on panel: NSPanel, target: Any, selector: Selector) -> CADisplayLink {
+        (panel.contentView ?? NSView()).displayLink(target: target, selector: selector)
     }
 
     /// The see-through window over the screen. It stays when the app is hidden: closing the app's window hides the app

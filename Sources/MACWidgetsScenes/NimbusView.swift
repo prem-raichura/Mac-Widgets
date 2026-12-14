@@ -12,6 +12,11 @@ import SceneKit
     public private(set) var draws = 0
     public private(set) var breathing: PetFrame.Breathing?
     public var isBreathingAnimated: Bool { picture.animation(forKey: "breathing") != nil }
+    /// True when the last picture no longer fits: a new size, or a screen with another scale.
+    public var wantsPicture: Bool {
+        let scale = window?.backingScaleFactor ?? 2
+        return picture.drawableSize != CGSize(width: (bounds.width * scale).rounded(), height: (bounds.height * scale).rounded())
+    }
     /// The size the picture is shown at.
     public var shownSize: CGSize { picture.bounds.size }
     /// Seconds for one breath in and out, as the layer animates it.

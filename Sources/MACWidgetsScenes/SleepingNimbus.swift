@@ -56,7 +56,7 @@ public struct SleepingNimbus: NSViewRepresentable {
             if view.frame.size != frame.size { view.frame = frame } else { view.setFrameOrigin(frame.origin) }
             // Asleep, the pose never changes: one picture, and the layer breathes.
             // SceneKit finishes its shaders in the background, so the first seconds are drawn in full.
-            if drawnSide != side || time - drawnAt < 4 {
+            if drawnSide != side || time - drawnAt < 4 || view.wantsPicture {
                 let calm = PetSignals(habitsDone: 0, habitsTotal: 0, goalsReached: 0, commitsToday: 0, songPlaying: false, focus: .idle, paused: false,
                                       focusLeft: nil, feeling: nil, weather: .clear, temperature: nil, hour: 2, snowTheme: false, awaySeconds: 0,
                                       battery: nil, charging: false)

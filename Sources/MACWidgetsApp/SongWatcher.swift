@@ -136,8 +136,6 @@ final class SongWatcher {
     @ObservationIgnored private var unsettledSince: ContinuousClock.Instant?
     @ObservationIgnored private var settling: Task<Void, Never>?
     @ObservationIgnored private var waiting: (action: SongAction, since: ContinuousClock.Instant)?
-    /// After a skip, the next song may arrive paused. That one counts.
-    @ObservationIgnored private var skippedAt: ContinuousClock.Instant?
 
     init(model: AppModel, store: Store = Store(), source: any MediaSource = MediaBridgeProcess(),
          settle: Duration = .milliseconds(450), retry: Duration = .seconds(3),
@@ -180,7 +178,6 @@ final class SongWatcher {
     func perform(_ action: SongAction) {
         guard model.data.showsSongs, !isUnavailable else { return }
         // A click on the widget may have started the app just now. Then the player is not known yet.
-        if action != .playPause { skippedAt = .now }
         if song == nil { waiting = (action, .now) } else { source.send(action.rawValue) }
     }
 
@@ -271,9 +268,8 @@ final class SongWatcher {
                        position: report.elapsed ?? 0, measured: report.measured.map(Date.init(timeIntervalSince1970:)) ?? .now)
         if let rate = report.rate, rate > 0 { new.rate = rate }
         // Closing a player can hand macOS's "Now Playing" to an old paused tab or app. That song did not play,
-        // so the one played last stays. A skip may bring the next song paused, and that one counts.
-        let skipped = skippedAt.map { $0.duration(to: .now) < .seconds(10) } ?? false
-        if let song, !new.isPlaying, title != song.title || new.artist != song.artist, !skipped { return rest(song) }
+        // so the one played last stays. In the same player, a new paused song is a skip, and it counts.
+        if let song, !new.isPlaying, new.player != song.player { return rest(song) }
         var cover: Data?
         let name = report.cover ?? ""
         // The same picture goes on, for example on an album. Between two reports it may be missing for a moment.

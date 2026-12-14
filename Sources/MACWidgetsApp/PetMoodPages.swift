@@ -104,7 +104,7 @@ struct NimbusPreview: NSViewRepresentable {
         private var motion = PetMotion(rig: PetRig()), blinker = Blinker()
         private var plan = PetPlan(action: .wave, seconds: 2, direction: 1, speed: 1), age = 0.0, time = 0.0
         /// SceneKit finishes its shaders in the background, so the first seconds are drawn in full.
-        private var drawn: PetFrame?, appliedAt = 0.0, blendsUntil = 4.0
+        private var gate = PetDrawGate(), appliedAt = 0.0
 
         func attach(_ host: NSView) {
             Task {
@@ -136,13 +136,11 @@ struct NimbusPreview: NSViewRepresentable {
             let look = fixedLook ?? PetLook.automatic(calm, action: plan.action), shape = fixedShape ?? .cloud
             let frame = PetFrame(rig: motion.rig, blink: blinker.step(dt: dt, random: &random), look: look, shape: shape,
                                  size: view.bounds.height, still: !plan.action.moves)
-            if frame.look != drawn?.look || frame.shape != drawn?.shape { blendsUntil = time + 1.5 }
             view.breathe(frame.breathing)
-            guard frame.needsDraw(after: drawn) || frame.movesOnItsOwn || time < blendsUntil else { return }
+            guard gate.shouldDraw(frame, dt: dt, visible: true, surfaceChanged: view.wantsPicture) else { return }
             view.stage.reshape(shape, look: look)
             view.stage.nimbus.apply(frame.rig, blink: frame.blink, look: look, dt: time - appliedAt, time: time)
             appliedAt = time
-            drawn = frame
             view.draw(time: time)
         }
     }
