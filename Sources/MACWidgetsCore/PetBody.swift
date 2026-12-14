@@ -1,0 +1,258 @@
+import CoreGraphics
+import Foundation
+
+/// How Nimbus is on its Support.
+public enum PetHold: Equatable, Sendable {
+    case standing, edgeSitting(Side), lying
+    /// Hands on a Ledge, body below it.
+    case hanging
+    /// Against an upright Wall.
+    case clinging(PetWall)
+    /// Under the Ceiling, feet up.
+    case upsideDown
+    case floating, falling
+    /// In the owner's hands (kept by the controller).
+    case held
+}
+
+extension PetWall {
+    /// Which way Nimbus hangs off this Wall: into the Room for a Display side, out of the Window for a Window side.
+    var outward: CGFloat {
+        switch (owner, side) {
+        case (.display, .left): 1
+        case (.display, .right): -1
+        case (_, .left): -1
+        case (_, .right): 1
+        }
+    }
+}
+
+/// Where Nimbus is and how it moves: walking, falling and jumping on exact arcs, floating, and holding on to edges and Walls.
+public struct PetBody: Sendable {
+    /// Hands reach this far (times its size) to grab an edge or a Wall.
+    public static let reach: CGFloat = 0.35
+    /// Climbing and walking under the Ceiling, times its size per second.
+    public static let climbSpeed: CGFloat = 0.5, ceilingSpeed: CGFloat = 0.4
+    /// Hanging, the feet are this far (times its size) below the hands.
+    public static let hangDepth: CGFloat = 0.9
+    /// Seconds a grip holds, picked at random each time.
+    public static let grip: ClosedRange<Double> = 8...20
+    public static let pullUpTime = 1.2
+
+    /// The middle of its feet.
+    public var position: CGPoint
+    public var velocity = CGPoint.zero
+    /// The Surface Nimbus is on: the Ledge it stands, sits or lies on or hangs from, or the Ceiling it walks under.
+    public var support: PetSurface? {
+        didSet {
+            if support == nil, [.standing, .lying, .hanging, .upsideDown].contains(hold) || isEdgeSitting { hold = .falling }
+            if support != nil, hold == .falling { hold = .standing }
+        }
+    }
+    public private(set) var hold: PetHold = .falling
+    /// Seconds left before a hanging or clinging Nimbus lets go.
+    public private(set) var gripLeft = 0.0
+
+    private var climbing: CGFloat = 0, crossing: CGFloat = 0, pullLeft: Double?
+
+    public init(position: CGPoint) { self.position = position }
+
+    public var floating: Bool {
+        get { hold == .floating }
+        set {
+            if newValue { hold = .floating } else if hold == .floating { hold = support == nil ? .falling : .standing }
+        }
+    }
+
+    private var isEdgeSitting: Bool { if case .edgeSitting = hold { true } else { false } }
+
+    /// Long pauses are split into short steps, so Nimbus never passes through a Surface.
+    public mutating func step(_ dt: Double, world: PetWorld, gravity: CGFloat = 2400, size: CGFloat = 88) {
+        var left = dt
+        while left > 0 {
+            let h = min(left, 1.0 / 60)
+            left -= h
+            substep(CGFloat(h), world: world, gravity: gravity, size: size)
+        }
+    }
+
+    // MARK: Holding on
+
+    /// Grabs a Ledge's edge or a Wall within reach while jumping or falling past it. True when it holds on.
+    public mutating func grab(_ world: PetWorld, size: CGFloat, random: inout SeededRandom) -> Bool {
+        guard hold == .falling || hold == .floating else { return false }
+        let reach = Self.reach * size, hands = position.y + Self.hangDepth * size
+        let ledge = world.surfaces.filter {
+            $0.kind != .floor && $0.kind != .dock && abs($0.y - hands) <= reach && position.x >= $0.minX - reach && position.x <= $0.maxX + reach
+        }.min { abs($0.y - hands) < abs($1.y - hands) }
+        if let ledge {
+            support = ledge
+            hold = .hanging
+            position = CGPoint(x: min(max(position.x, ledge.minX), ledge.maxX), y: ledge.y - Self.hangDepth * size)
+        } else if let wall = world.walls.filter({
+            abs($0.x + $0.outward * size * 0.3 - position.x) <= reach && position.y >= $0.minY && position.y <= $0.maxY
+        }).min(by: { abs($0.x - position.x) < abs($1.x - position.x) }) {
+            support = nil
+            hold = .clinging(wall)
+            position.x = wall.x + wall.outward * size * 0.3
+        } else {
+            return false
+        }
+        velocity = .zero
+        gripLeft = Double.random(in: Self.grip, using: &random)
+        climbing = 0; crossing = 0; pullLeft = nil
+        return true
+    }
+
+    /// Up (1), down (-1) or still (0) along the Wall it clings to.
+    public mutating func climb(_ direction: Int) { climbing = CGFloat(direction.signum()) }
+
+    /// Right (1), left (-1) or still (0) under the Ceiling.
+    public mutating func traverse(_ direction: Int) { crossing = CGFloat(direction.signum()) }
+
+    /// From hanging, up onto the Ledge it holds.
+    public mutating func pullUp() { if hold == .hanging { pullLeft = Self.pullUpTime } }
+
+    /// Sits at the end of its Ledge with its legs hanging over. Only near an end.
+    public mutating func sitAtEdge(size: CGFloat) -> Bool {
+        guard hold == .standing, let ledge = support else { return false }
+        let reach = Self.reach * size
+        if position.x - ledge.minX <= reach { hold = .edgeSitting(.left) } else if ledge.maxX - position.x <= reach { hold = .edgeSitting(.right) } else { return false }
+        velocity = .zero
+        return true
+    }
+
+    // MARK: Moving
+
+    private mutating func substep(_ h: CGFloat, world: PetWorld, gravity: CGFloat, size: CGFloat) {
+        let screen = world.screen
+        switch hold {
+        case .held:
+            return
+        case .floating:
+            velocity.x *= exp(-0.5 * h); velocity.y *= exp(-0.5 * h)
+            position.x += velocity.x * h; position.y += velocity.y * h
+            if position.x < screen.minX { position.x = screen.minX; velocity.x = abs(velocity.x) }
+            if position.x > screen.maxX { position.x = screen.maxX; velocity.x = -abs(velocity.x) }
+            if position.y < screen.minY { position.y = screen.minY; velocity.y = abs(velocity.y) }
+            if position.y > screen.maxY { position.y = screen.maxY; velocity.y = -abs(velocity.y) }
+            return
+        case .hanging:
+            guard let ledge = support else { hold = .falling; return }
+            gripLeft -= Double(h)
+            if let pull = pullLeft {
+                pullLeft = pull - Double(h)
+                if pull - Double(h) <= 0 {
+                    pullLeft = nil
+                    let inset = min(size * 0.3, ledge.width / 2)
+                    position = CGPoint(x: min(max(position.x, ledge.minX + inset), ledge.maxX - inset), y: ledge.y)
+                    hold = .standing
+                }
+                return
+            }
+            if gripLeft <= 0 { support = nil; velocity = .zero }    // Lets go.
+            return
+        case .clinging(let wall):
+            gripLeft -= Double(h)
+            if gripLeft <= 0 { hold = .falling; velocity = .zero; return }     // Slides off.
+            position.x = wall.x + wall.outward * size * 0.3
+            position.y = min(max(position.y + climbing * Self.climbSpeed * size * h, wall.minY), wall.maxY)
+            if climbing > 0, position.y >= wall.maxY - 0.5 { reachTop(of: wall, world: world, size: size) }
+            else if climbing < 0, position.y <= wall.minY + 0.5 { reachBottom(of: wall, world: world) }
+            return
+        case .upsideDown:
+            guard let ceiling = support else { hold = .falling; return }
+            gripLeft -= Double(h)
+            if gripLeft <= 0 { support = nil; velocity = .zero; return }      // Drops.
+            position.x = min(max(position.x + crossing * Self.ceilingSpeed * size * h, ceiling.minX), ceiling.maxX)
+            position.y = ceiling.y
+            return
+        case .standing, .edgeSitting, .lying:
+            if let ground = support {
+                if velocity.y > 0 {
+                    support = nil
+                } else {
+                    velocity.y = 0
+                    position.y = ground.y
+                    if hold != .standing { velocity.x = 0 }
+                    position.x = min(max(position.x + velocity.x * h, screen.minX), screen.maxX)
+                    if !ground.holds(position.x) { support = nil }      // Walked off the edge.
+                    return
+                }
+            }
+        case .falling:
+            break
+        }
+        // Below the floor (dropped over the Dock, or the Dock grew): back up onto it.
+        let floor = world.surfaces[0]
+        if position.y < floor.y {
+            position = CGPoint(x: min(max(position.x, screen.minX), screen.maxX), y: floor.y)
+            velocity = .zero
+            support = floor
+            return
+        }
+        // Exact for constant gravity, so arcs land where they were aimed.
+        let start = position, rise = velocity.y
+        position.y += rise * h - gravity * h * h / 2
+        velocity.y -= gravity * h
+        let x = position.x + velocity.x * h
+        position.x = min(max(x, screen.minX), screen.maxX)
+        if position.x != x { velocity.x = 0 }
+        guard velocity.y <= 0 else { return }
+        let crossed = world.surfaces.filter { $0.y <= start.y + 0.001 && $0.y >= position.y }
+        for ground in crossed.sorted(by: { $0.y > $1.y }) {
+            // Where the path met this line within the step.
+            let part = start.y == position.y ? 1 : (start.y - ground.y) / (start.y - position.y)
+            let meetX = min(max(start.x + (position.x - start.x) * part, screen.minX), screen.maxX)
+            guard ground.holds(meetX) else { continue }
+            position = CGPoint(x: meetX, y: ground.y)
+            velocity = .zero
+            support = ground
+            return
+        }
+    }
+
+    /// At the top of a Window's side: up onto its top. At the top of a Display's side: under the Ceiling.
+    private mutating func reachTop(of wall: PetWall, world: PetWorld, size: CGFloat) {
+        let inside = wall.x - wall.outward * size * 0.3
+        if case .display = wall.owner, let ceiling = world.ceilings.first(where: { $0.holds(position.x) }) ?? world.ceilings.first {
+            support = ceiling
+            hold = .upsideDown
+            position = CGPoint(x: min(max(position.x, ceiling.minX), ceiling.maxX), y: ceiling.y)
+        } else if let top = world.surfaces.first(where: { $0.owner == wall.owner && abs($0.y - wall.maxY) < 2 && $0.holds(inside) }) {
+            support = top
+            hold = .standing
+            position = CGPoint(x: inside, y: top.y)
+        }
+    }
+
+    /// At the bottom of a Wall: onto the Ledge there, or down.
+    private mutating func reachBottom(of wall: PetWall, world: PetWorld) {
+        if let ground = world.surfaces.first(where: { abs($0.y - wall.minY) < 2 && $0.holds(position.x) }) {
+            support = ground
+            hold = .standing
+            position.y = ground.y
+        } else {
+            hold = .falling
+        }
+    }
+
+    // MARK: The World changes
+
+    /// The windows moved or changed: stay on the support that is still under Nimbus, ride along with it, or fall.
+    public mutating func follow(_ world: PetWorld) {
+        guard let old = support else { return }
+        let near = world.surfaces.filter { abs($0.y - old.y) <= 30 && $0.holds(position.x) }.min { abs($0.y - old.y) < abs($1.y - old.y) }
+        guard let new = near else { support = nil; return }
+        if abs(new.width - old.width) <= 1 { position.x += new.minX - old.minX }
+        position.y = new.y
+        support = new
+    }
+
+    /// The start speed for a jump from `from` to `to` that rises `apex` points above the higher of the two.
+    public static func jumpVelocity(from: CGPoint, to: CGPoint, apex: CGFloat, gravity: CGFloat) -> CGPoint {
+        let peak = max(from.y, to.y) + apex
+        let up = sqrt(2 * gravity * (peak - from.y)), rising = up / gravity, falling = sqrt(2 * (peak - to.y) / gravity)
+        return CGPoint(x: (to.x - from.x) / (rising + falling), y: up)
+    }
+}
