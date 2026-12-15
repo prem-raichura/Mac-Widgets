@@ -164,7 +164,10 @@ import simd
     }
 
     /// The triangles of each Shape's plain body, for building its Forms.
-    static var meshes: [PetShape: (vertices: [SIMD3<Float>], normals: [SIMD3<Float>])] = [:]
+    static var meshes: [PetShape: NimbusForms.Mesh] = [:]
+
+    /// How many Forms' blend shapes are kept for `shape` (at most six).
+    public static func cachedForms(_ shape: PetShape) -> Int { NimbusForms.cached(shape) }
 
     /// How many points the body and a Form have (they must be the same for a blend shape).
     public static func vertexCounts(_ form: PetForm, shape: PetShape) -> (body: Int, form: Int) {
@@ -222,21 +225,21 @@ import simd
     public static func prepare(_ shapes: [PetShape]) async {
         for shape in shapes where geometries[shape] == nil {
             let puffs = shape.puffs
-            let mesh = await Task.detached(priority: .utility) { CloudMesh.make(puffs: puffs) }.value
+            let mesh = await Task.detached(priority: .utility) { CloudMesh.weld(CloudMesh.make(puffs: puffs)) }.value
             geometries[shape] = makeGeometry(mesh)
             meshes[shape] = mesh
         }
     }
 
-    private static func makeGeometry(_ mesh: (vertices: [SIMD3<Float>], normals: [SIMD3<Float>])) -> SCNGeometry {
+    private static func makeGeometry(_ mesh: NimbusForms.Mesh) -> SCNGeometry {
         SCNGeometry(sources: [SCNGeometrySource(vertices: mesh.vertices.map { SCNVector3($0) }), SCNGeometrySource(normals: mesh.normals.map { SCNVector3($0) })],
-                    elements: [SCNGeometryElement(indices: Array(0..<UInt32(mesh.vertices.count)), primitiveType: .triangles)])
+                    elements: [SCNGeometryElement(indices: mesh.indices, primitiveType: .triangles)])
     }
 
     /// The smooth body is cut into triangles once per shape and kept.
     public static func geometry(for shape: PetShape) -> SCNGeometry {
         if let made = geometries[shape] { return made.copy() as! SCNGeometry }
-        let mesh = CloudMesh.make(puffs: shape.puffs)
+        let mesh = CloudMesh.weld(CloudMesh.make(puffs: shape.puffs))
         let geometry = makeGeometry(mesh)
         geometries[shape] = geometry
         meshes[shape] = mesh

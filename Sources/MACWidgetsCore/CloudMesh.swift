@@ -15,6 +15,29 @@ public enum CloudMesh {
         return d
     }
 
+    /// The same surface with each point stored once: triangles index shared points (about six times fewer points).
+    /// Points closer than 1/8000 are one point; triangles that collapse are dropped.
+    public static func weld(_ mesh: (vertices: [SIMD3<Float>], normals: [SIMD3<Float>]))
+        -> (vertices: [SIMD3<Float>], normals: [SIMD3<Float>], indices: [UInt32]) {
+        var index: [SIMD3<Int32>: UInt32] = [:]
+        index.reserveCapacity(mesh.vertices.count / 4)
+        var vertices: [SIMD3<Float>] = [], normals: [SIMD3<Float>] = [], indices: [UInt32] = []
+        indices.reserveCapacity(mesh.vertices.count)
+        func id(_ i: Int) -> UInt32 {
+            let key = SIMD3<Int32>((mesh.vertices[i] * 8000).rounded(.toNearestOrEven))
+            if let known = index[key] { normals[Int(known)] += mesh.normals[i]; return known }
+            let new = UInt32(vertices.count)
+            index[key] = new; vertices.append(mesh.vertices[i]); normals.append(mesh.normals[i])
+            return new
+        }
+        for t in stride(from: 0, to: mesh.vertices.count - 2, by: 3) {
+            let a = id(t), b = id(t + 1), c = id(t + 2)
+            if a != b && b != c && a != c { indices += [a, b, c] }
+        }
+        normals = normals.map { simd_length($0) > 1e-9 ? simd_normalize($0) : SIMD3<Float>(0, 1, 0) }
+        return (vertices, normals, indices)
+    }
+
     /// Triangles (three vertices each) with outward normals, from marching tetrahedra on a grid.
     public static func make(puffs: [(SIMD3<Float>, Float)], smoothness k: Float = smoothness, cell: Float = 0.035)
         -> (vertices: [SIMD3<Float>], normals: [SIMD3<Float>]) {

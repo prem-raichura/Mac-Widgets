@@ -6,38 +6,44 @@ import simd
 /// it is needed and kept per Shape. At most two are on the body at once (the one it leaves and the one it takes).
 @MainActor enum NimbusForms {
     private static var targets: [PetShape: [PetForm: SCNGeometry]] = [:]
+    /// Newest last. Kept to six Forms per Shape: a target still on a body lives on with it.
+    private static var order: [PetShape: [PetForm]] = [:]
+    static let kept = 6
 
-    /// The blend shape for `form` on `shape`'s body (`mesh` is that body's triangles, three points each).
-    static func target(_ form: PetForm, shape: PetShape, mesh: (vertices: [SIMD3<Float>], normals: [SIMD3<Float>])) -> SCNGeometry {
-        if let made = targets[shape]?[form] { return made }
+    typealias Mesh = (vertices: [SIMD3<Float>], normals: [SIMD3<Float>], indices: [UInt32])
+
+    /// How many Forms are kept for `shape`.
+    static func cached(_ shape: PetShape) -> Int { targets[shape]?.count ?? 0 }
+
+    /// The blend shape for `form` on `shape`'s body (`mesh` is that body: shared points and their triangles).
+    static func target(_ form: PetForm, shape: PetShape, mesh: Mesh) -> SCNGeometry {
+        if let made = targets[shape]?[form] {
+            order[shape]?.removeAll { $0 == form }; order[shape, default: []].append(form)
+            return made
+        }
         let moved = place(form, shape: shape, mesh: mesh)
         let geometry = SCNGeometry(sources: [SCNGeometrySource(vertices: moved.vertices.map { SCNVector3($0) }),
                                              SCNGeometrySource(normals: moved.normals.map { SCNVector3($0) })],
-                                   elements: [SCNGeometryElement(indices: Array(0..<UInt32(moved.vertices.count)), primitiveType: .triangles)])
+                                   elements: [SCNGeometryElement(indices: mesh.indices, primitiveType: .triangles)])
         targets[shape, default: [:]][form] = geometry
+        order[shape, default: []].append(form)
+        while let oldest = order[shape]?.first, (order[shape]?.count ?? 0) > kept {
+            order[shape]?.removeFirst(); targets[shape]?[oldest] = nil
+        }
         return geometry
     }
 
-    /// The moved points, with smooth normals: points that were one point on the body share one normal.
-    nonisolated static func place(_ form: PetForm, shape: PetShape, mesh: (vertices: [SIMD3<Float>], normals: [SIMD3<Float>]))
-        -> (vertices: [SIMD3<Float>], normals: [SIMD3<Float>]) {
+    /// The moved points, with smooth normals from the moved triangles around each shared point.
+    nonisolated static func place(_ form: PetForm, shape: PetShape, mesh: Mesh) -> (vertices: [SIMD3<Float>], normals: [SIMD3<Float>]) {
         let frame = PetFormFrame(shape)
         let vertices = zip(mesh.vertices, mesh.normals).map { form.place($0, normal: $1, in: frame) }
-        func key(_ v: SIMD3<Float>) -> SIMD3<Int32> { SIMD3<Int32>((v * 8000).rounded(.toNearestOrEven)) }
-        var sums: [SIMD3<Int32>: SIMD3<Float>] = [:]
-        sums.reserveCapacity(vertices.count / 3)
-        var faces: [SIMD3<Float>] = []
-        faces.reserveCapacity(vertices.count / 3)
-        for t in stride(from: 0, to: vertices.count - 2, by: 3) {
-            let n = simd_cross(vertices[t + 1] - vertices[t], vertices[t + 2] - vertices[t])
-            faces.append(n)
-            for i in t..<(t + 3) { sums[key(mesh.vertices[i]), default: .zero] += n }
+        var sums = [SIMD3<Float>](repeating: .zero, count: vertices.count)
+        for t in stride(from: 0, to: mesh.indices.count - 2, by: 3) {
+            let a = Int(mesh.indices[t]), b = Int(mesh.indices[t + 1]), c = Int(mesh.indices[t + 2])
+            let n = simd_cross(vertices[b] - vertices[a], vertices[c] - vertices[a])
+            sums[a] += n; sums[b] += n; sums[c] += n
         }
-        let normals = mesh.vertices.enumerated().map { i, v -> SIMD3<Float> in
-            let n = sums[key(v)] ?? faces[i / 3]
-            let length = simd_length(n)
-            return length > 1e-9 ? n / length : mesh.normals[i]
-        }
+        let normals = sums.enumerated().map { i, n in simd_length(n) > 1e-9 ? simd_normalize(n) : mesh.normals[i] }
         return (vertices, normals)
     }
 
