@@ -32,6 +32,11 @@ public enum PetActivity: String, CaseIterable, Sendable {
     case dockSkate, dockRest, sitUnderMenuBar, notchPeek
 
     /// It goes somewhere while doing it.
+    /// Keeps still: drawn only now and then (a blink), not many times a second.
+    public var isStill: Bool {
+        [.sit, .sleep, .nap, .read, .glance, .bask, .comfort, .edgeSit, .lieFlat, .lookUp, .lookDown, .lookOver,
+         .restBetweenWidgets, .hideBehind, .wallLean, .cornerSit, .ceilingHang, .peekEdge, .dockRest, .sitUnderMenuBar].contains(self)
+    }
     public var moves: Bool { [.walk, .run, .float, .jump, .followPointer, .peek, .thrown, .crawl, .tiptoe, .sneak, .climb, .explore, .rollFloor, .dockSkate].contains(self) }
     public var isRare: Bool { [.sneeze, .butterfly, .rainbow].contains(self) }
 }
@@ -76,6 +81,8 @@ public struct PetPlace: Equatable, Sendable {
     public var notch: Bool
     /// The owner lets Nimbus climb Walls and hang from the Ceiling.
     public var climbs = true
+    /// With Calm on: the share of the last ten minutes Nimbus spent lively (moving or gesturing). 0 with Calm off.
+    public var movedShare = 0.0
 
     public init(hold: PetHold, edge: Side?, room: Double, raised: Bool, canExplore: Bool,
                 onWidget: Bool = false, widgets: Int = 0, nearGap: Bool = false, hideSpot: Bool = false,
@@ -98,11 +105,16 @@ public struct PetBrain: Sendable {
 
     public init(seed: UInt64) { random = SeededRandom(seed: seed) }
 
+    /// Activities that are drawn many times a second.
+    public static let lively = Set(PetActivity.allCases.filter { !$0.isStill })
+    /// With Calm on, the most of any ten minutes Nimbus spends lively.
+    public static let livelyBudget = 0.2
+
     public mutating func next(_ s: PetSignals, quietFocus: Bool, reduceMotion: Bool, busy: Bool, place: PetPlace = .floor) -> PetPlan {
         if s.isFocusing && quietFocus { return remember(plan(.read)) }
         if let held = waiting { waiting = nil; return remember(held) }
         if s.sleepsNow { return remember(plan(.sleep)) }
-        var weights: [PetActivity: Double] = [.walk: 5, .run: 1.5, .float: 2, .jump: 1.5, .sit: 3, .lookAround: 2.5, .wave: 1, .yawn: 1,
+        var weights: [PetActivity: Double] = [.walk: 5, .run: 1.5, .float: 2, .jump: 3, .sit: 3, .lookAround: 2.5, .wave: 1, .yawn: 1,
                                             .nap: 1, .followPointer: 1.5, .peek: 1, .spin: 0.7, .puff: 0.8]
         if s.weather == .clear && (8..<19).contains(s.hour) { weights[.bask] = 1 }
         // What the place allows: sitting on an edge, looking over it, lying on a wide Ledge, going somewhere.
@@ -110,7 +122,8 @@ public struct PetBrain: Sendable {
         if place.raised { weights[.lookDown] = 0.8 }
         if place.raised, place.edge != nil { weights[.edgeSit] = 2.5; weights[.lookOver] = 1.5 }
         if place.room >= 1.4 { weights[.lieFlat] = 1 }
-        if place.canExplore { weights[.explore] = 2.5 }
+        // Going places, up Walls and over gaps, is what the owner wants to see most.
+        if place.canExplore { weights[.explore] = 7 }
         // Widgets are furniture.
         if place.onWidget && place.widgets >= 2 { weights[.widgetHop] = 2 }
         if place.nearGap { weights[.restBetweenWidgets] = 1.5 }
@@ -118,7 +131,7 @@ public struct PetBrain: Sendable {
         if place.hideSpot { weights[.hideBehind] = 1 }
         // The screen as a room.
         if place.atCorner { weights[.wallLean] = 1.2; weights[.cornerSit] = 1.2 }
-        if place.nearWall { weights[.wallCling] = 0.8 }
+        if place.nearWall { weights[.wallCling] = 2 }
         if place.canPeek { weights[.peekEdge] = 1 }
         if !place.raised { weights[.rollFloor] = 0.6 }
         if place.stillSeconds >= 600 { weights[.stretchLong] = 40 }
@@ -148,6 +161,8 @@ public struct PetBrain: Sendable {
             }
         }
         if reduceMotion { for action in [PetActivity.jump, .spin, .run, .float, .puff, .rollFloor, .swing] { weights[action] = nil } }
+        // Calm: lively for a fifth of the last ten minutes, then mostly still until the share drops.
+        if place.movedShare >= Self.livelyBudget { for action in weights.keys where !action.isStill { weights[action]! *= 0.01 } }
         let holdingOn: Bool = switch place.hold { case .upsideDown, .clinging, .hanging: true; default: false }
         if !holdingOn, sinceRare >= 20 * 60, Double.random(in: 0..<1, using: &random) < 0.02 {
             let rare: [PetActivity] = [.sneeze, .butterfly, .rainbow].filter { $0 != recent.last }

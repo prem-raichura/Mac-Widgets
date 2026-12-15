@@ -228,10 +228,12 @@ struct PetSenses {
         lookAtPointer(&target)
         motion.step(toward: target, spring: [.hop, .party, .cheer, .surprised].contains(showing) ? .snappy : .gentle, dt: dt)
         let blink = blinker.step(dt: dt, random: &random)
-        let still: Set<PetActivity> = [.sit, .sleep, .nap, .read, .glance, .bask, .comfort, .edgeSit, .lieFlat, .lookUp, .lookDown, .lookOver,
-                                       .restBetweenWidgets, .hideBehind, .wallLean, .cornerSit, .ceilingHang, .peekEdge, .dockRest, .sitUnderMenuBar]
         let moving = body.support == nil || body.velocity != .zero || held
-        frameRate = visible ? (moving || trip != nil || !still.contains(showing) ? 60 : 12) : 0
+        frameRate = visible ? (moving || trip != nil || !showing.isStill ? 60 : 12) : 0
+        // How lively the last ten minutes were, in ten-second buckets.
+        let bucket = Int(time / 10) % lively.count
+        if bucket != livelyBucket { lively[bucket] = 0; livelyBucket = bucket }
+        if frameRate == 60 { lively[bucket] += dt }
         onFrame?(motion.rig, blink, look, shape, dt)
     }
 
@@ -484,6 +486,7 @@ struct PetSenses {
                         atCorner: atCorner, nearWall: nearWall && body.hold == .standing, canPeek: canPeek, stillSeconds: stillFor,
                         onDock: ledge?.kind == .dock, notch: lastScan.displays.first { $0.id == world.display }?.notch != nil)
         place.climbs = model.data.pet.climbs
+        place.movedShare = model.data.pet.calm ? livelyShare : 0
         return place
     }
 
@@ -504,8 +507,17 @@ struct PetSenses {
         let reach = world.surfaces.filter {
             $0 != here && abs($0.y - here.y) < 350 && abs(($0.minX + $0.maxX) / 2 - body.position.x) < 700 && $0.width > size
         }
-        guard let target = reach.randomElement(using: &random) else { plan.activity = .walk; return }
-        let x = Double.random(in: (target.minX + size / 2)...(target.maxX - size / 2), using: &random)
+        let x: CGFloat, target: PetSurface
+        if let other = reach.randomElement(using: &random) {
+            target = other
+            x = Double.random(in: (other.minX + size / 2)...(other.maxX - size / 2), using: &random)
+        } else {
+            // Nothing in reach: a hop along its own Ledge, two to four sizes ahead (back if the edge is near).
+            let ahead = CGFloat(plan.direction) * size * CGFloat.random(in: 2...4, using: &random)
+            let forward = body.position.x + ahead, backward = body.position.x - ahead
+            guard let land = [forward, backward].first(where: { $0 > here.minX + size / 2 && $0 < here.maxX - size / 2 }) else { plan.activity = .walk; return }
+            target = here; x = land
+        }
         body.velocity = PetBody.jumpVelocity(from: body.position, to: CGPoint(x: x, y: target.y), apex: size * 1.2, gravity: 2400)
         body.support = nil
     }
@@ -607,6 +619,9 @@ struct PetSenses {
     /// A Route being carried out, while exploring.
     private var trip: PetTrip?
     private var stillFor = 0.0
+    private var lively = [Double](repeating: 0, count: 60), livelyBucket = 0
+    /// The share of the last ten minutes (at least one) Nimbus was lively.
+    var livelyShare: Double { lively.reduce(0, +) / min(600, max(60, time)) }
     private static let ceilingPlay: Set<PetActivity> = [.ceilingHang, .ceilingWalk, .swing, .sitUnderMenuBar, .notchPeek]
     /// The Dock's icons, as last read.
     private var icons: [CGRect] = [], iconsReadAt = -100.0, iconsFloor = CGFloat.nan

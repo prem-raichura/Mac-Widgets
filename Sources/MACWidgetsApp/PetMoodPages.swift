@@ -72,6 +72,15 @@ struct PetPage: View {
                 .toggleStyle(.switch)
             Toggle(isOn: binding(\.sleepsAtNight)) { Text("Sleeps at night (23:00–7:00)").frame(maxWidth: .infinity, alignment: .leading) }
                 .toggleStyle(.switch)
+            Toggle(isOn: binding(\.calm)) {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("Calm")
+                    Text("Moves about two minutes in every ten, and keeps still the rest. Saves battery.")
+                        .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+            }
+            .toggleStyle(.switch)
             Divider()
             VStack(alignment: .leading, spacing: 10) {
                 Text("Where \(pet.name) goes").font(.headline)

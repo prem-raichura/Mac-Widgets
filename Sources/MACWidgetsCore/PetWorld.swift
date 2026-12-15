@@ -83,7 +83,10 @@ public struct PetWorld: Sendable {
             let frame = window.frame, y = frame.maxY
             // A top at the very top of the screen leaves no room to stand.
             guard y > screen.minY, y < screen.maxY - Self.narrowest else { continue }
-            let parts = Self.cut((max(frame.minX, screen.minX), min(frame.maxX, screen.maxX)), by: windows[..<index].map(\.frame),
+            // Cut where a Window in front covers the top; a Widget's top also where another Widget sits on it.
+            var over = windows[..<index].map(\.frame)
+            if window.kind == .widget { over += windows.enumerated().filter { $0.offset > index && $0.element.kind == .widget }.map(\.element.frame) }
+            let parts = Self.cut((max(frame.minX, screen.minX), min(frame.maxX, screen.maxX)), by: over,
                                  at: y, across: { ($0.minX, $0.maxX) }, along: { ($0.minY, $0.maxY) })
             let kind: SurfaceKind = window.kind == .widget ? .widget : .window
             let owner: SurfaceOwner = window.kind == .widget ? .widget(window.id) : .window(window.id)
