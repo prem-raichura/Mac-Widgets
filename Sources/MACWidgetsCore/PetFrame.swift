@@ -5,10 +5,16 @@ import Foundation
 public struct PetFrame: Equatable, Sendable {
     /// Breathing while still is done by the view's layer, not by drawing.
     public enum Breathing: Equatable, Sendable {
-        case calm, slow
+        case calm, slow, quick
 
         /// Seconds for one breath in and out.
-        public var period: Double { self == .slow ? 5.2 : 3.0 }
+        public var period: Double {
+            switch self {
+            case .calm: 3.0
+            case .slow: 5.2
+            case .quick: 2.0
+            }
+        }
     }
 
     public var rig: PetRig
@@ -19,11 +25,12 @@ public struct PetFrame: Equatable, Sendable {
     /// Nil while Nimbus moves: then the breathing is part of the pose.
     public let breathing: Breathing?
 
-    public init(rig: PetRig, blink: Double, look: PetLook, shape: PetShape, size: Double, still: Bool) {
+    public init(rig: PetRig, blink: Double, look: PetLook, shape: PetShape, size: Double, still: Bool, feeling: PetFeeling? = nil) {
         var rig = rig
         if still { rig.bob = 0 }
         self.rig = rig; self.blink = blink; self.look = look; self.shape = shape; self.size = size
-        breathing = still ? (rig.eyeOpen < 0.05 ? .slow : .calm) : nil
+        // Asleep or tired, slow breaths; excited, quick ones.
+        breathing = still ? (rig.eyeOpen < 0.05 || feeling == .tired ? .slow : (feeling == .excited ? .quick : .calm)) : nil
     }
 
     /// Lightning flickers, snow falls, confetti spins, the heart floats and sparkles turn, even in a still pose.

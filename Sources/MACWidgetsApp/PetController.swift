@@ -243,8 +243,10 @@ struct PetSenses {
             wobble = shake.age < 1.5 ? shake : nil
         }
         lookAtPointer(&target)
+        target.express(mind.feeling)
         motion.reduceMotion = senses.reduceMotion()
         motion.step(toward: target, spring: [.hop, .party, .cheer, .surprised].contains(showing) ? .snappy : .gentle, dt: dt)
+        blinker.pace = mind.feeling.blinkPace
         let blink = blinker.step(dt: dt, random: &random)
         let moving = body.support == nil || body.velocity != .zero || held
         isLively = moving || trip != nil || arriving != nil || !showing.isStill
@@ -541,6 +543,8 @@ struct PetSenses {
         // Off the Wall unless still clinging to it.
         if case .clinging = body.hold, next.activity != .wallCling { body.letGo() }
         switch next.activity {
+        case let rest where Self.movableRests.contains(rest) && body.hold == .standing:
+            if let moves = favouriteRoute() { trip = PetTrip(moves) } else { noteRest() }
         case .explore:
             if let moves = exploreRoute() { trip = PetTrip(moves) } else { plan.activity = .walk }
         case .widgetHop:
@@ -621,6 +625,8 @@ struct PetSenses {
         default:
             break
         }
+        // Other rests start where Nimbus is (the gap rest counts on arrival).
+        if trip == nil, Self.rests.contains(plan.activity), !Self.movableRests.contains(plan.activity), plan.activity != .restBetweenWidgets { noteRest() }
     }
 
     /// A point is on a Display inside its frame, or above it while Nimbus flies (thrown up, it comes back down).
@@ -654,6 +660,7 @@ struct PetSenses {
 
     /// At the place a plan went to: what happens there.
     private func arrived() {
+        if Self.rests.contains(plan.activity) { noteRest() }
         if plan.activity == .hideBehind { followUps.insert(PetPlan(activity: .peekSide, seconds: 3, direction: plan.direction, speed: 1), at: 0) }
         if plan.activity == .wallCling { followUps.insert(PetPlan(activity: .slideDown, seconds: 2, direction: plan.direction, speed: 1), at: 0) }
     }
@@ -696,6 +703,30 @@ struct PetSenses {
     }
 
     /// A Route to a Spot worth going to, at least twice its size away; nil when none can be reached.
+    /// A rest counts for its spot.
+    private func noteRest() {
+        guard body.support != nil, !held else { return }
+        model.noteRest(at: CGRect(x: body.position.x - size / 2, y: body.position.y, width: size, height: size), display: world.display)
+    }
+
+    /// Rests that may first walk to a favourite place.
+    static let movableRests: Set<PetActivity> = [.sit, .nap, .lieFlat, .bask, .meditate, .dream]
+
+    /// Now and then (about one rest in three), a Route to a favourite place a little way off.
+    private func favouriteRoute() -> [PetMove]? {
+        let places = model.favourites.places(display: world.display).filter { hypot($0.rect.midX - body.position.x, $0.rect.minY - body.position.y) > size * 2 }
+        guard !places.isEmpty, Double.random(in: 0..<1, using: &random) < 0.35 else { return nil }
+        let spots = places.prefix(3).compactMap { place -> PetSpot? in
+            guard let surface = world.surfaces.first(where: { $0.y >= place.rect.minY - 1 && $0.y < place.rect.minY + FavouriteSpots.grid && $0.holds(place.rect.midX) })
+            else { return nil }
+            return PetSpot(point: CGPoint(x: place.rect.midX, y: surface.y), kind: .favourite, surface: surface)
+        }
+        return route(toAny: spots)
+    }
+
+    /// Activities that count as a rest at a spot.
+    static let rests: Set<PetActivity> = [.sit, .nap, .lieFlat, .edgeSit, .cornerSit, .dockRest, .restBetweenWidgets, .sleep, .dream, .meditate, .bask, .wallLean]
+
     private func exploreRoute() -> [PetMove]? {
         guard body.hold == .standing, body.support != nil else { return nil }
         let navigator = PetNavigator(world: world, size: size)

@@ -34,12 +34,16 @@ public enum PetActivity: String, CaseIterable, Sendable {
     case curlUp
     /// The charger is in: a short glow. Dark mode: sitting by a little lamp.
     case charge, nightLamp
+    /// From how Nimbus feels: dreaming when tired, hugging itself when affectionate, laughing when happy,
+    /// meditating when relaxed, a puzzled look when confused.
+    case dream, hugSelf, laugh, meditate, confusedLook
 
     /// It goes somewhere while doing it.
     /// Keeps still: drawn only now and then (a blink), not many times a second.
     public var isStill: Bool {
         [.sit, .sleep, .nap, .read, .glance, .bask, .comfort, .edgeSit, .lieFlat, .lookUp, .lookDown, .lookOver,
-         .restBetweenWidgets, .hideBehind, .wallLean, .cornerSit, .ceilingHang, .peekEdge, .dockRest, .sitUnderMenuBar, .curlUp, .nightLamp].contains(self)
+         .restBetweenWidgets, .hideBehind, .wallLean, .cornerSit, .ceilingHang, .peekEdge, .dockRest, .sitUnderMenuBar, .curlUp, .nightLamp,
+         .dream, .meditate].contains(self)
     }
     public var moves: Bool { [.walk, .run, .float, .jump, .followPointer, .peek, .thrown, .crawl, .tiptoe, .sneak, .climb, .explore, .rollFloor, .dockSkate].contains(self) }
     public var isRare: Bool { [.sneeze, .butterfly, .rainbow].contains(self) }
@@ -149,6 +153,17 @@ public struct PetBrain: Sendable {
         if let t = s.temperature, t > 30 { weights[.fan] = 1.5 }
         if (s.battery ?? 1) < 0.2 && !s.charging { weights[.nap, default: 0] *= 3; weights[.yawn, default: 0] *= 2 }
         if busy { for action in [PetActivity.run, .jump, .spin, .followPointer] { weights[action]? *= 0.25 } }
+        // How Nimbus feels brings its own Activities.
+        if let mind {
+            switch mind.feeling {
+            case .tired: weights[.dream] = 1.2
+            case .affectionate: weights[.hugSelf] = 1.5
+            case .happy, .excited: weights[.laugh] = 1.2
+            case .relaxed: weights[.meditate] = 0.8
+            case .confused: weights[.confusedLook] = 3
+            default: break
+            }
+        }
         // Holding on, only what can be done from there, whatever the music, weather or time add.
         switch place.hold {
         case .upsideDown:

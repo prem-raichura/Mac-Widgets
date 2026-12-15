@@ -8,6 +8,8 @@ All notable changes to MAC Widgets. Versions follow [Semantic Versioning](https:
 
 - Nimbus changes shape for what it does, smoothly and back: it rolls as a ball, sleeps as a flat cloud, floats down under a parachute, slides down walls as a droplet, rests between widgets as a hammock, charges as a little capsule, stretches tall to climb, spreads wings when flung, bounces like a spring, puffs up into a balloon, spins as a small saucer, sneaks like a ghost and shivers in a shell. With Reduce Motion the shapes simply cross-fade.
 - Nimbus has moods that drift back over about twenty minutes and are lifted by what happens: commits and habits make it happier, music more playful, the night sleepier. Pick its personality in Vibe › Pet: Calm, Curious (the default), Playful, Sleepy, Explorer or Minimal, which barely moves and only reacts quietly. It never asks to be cared for.
+- How Nimbus feels shows: it blinks and breathes slowly when tired and quickly when excited, tilts its head when curious or puzzled, blushes when happy, and looks down while it concentrates. New moves come from its feelings: dreaming, hugging itself, laughing, meditating and a puzzled look.
+- Nimbus remembers where it likes to rest (on this Mac only) and now and then walks back there for a rest. Clear them with Forget favourite places in Vibe › Pet.
 
 ## 2.11.1 (2026-12-15)
 

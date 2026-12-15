@@ -43,6 +43,21 @@ public struct PetRig: Equatable, Sendable {
         \.eyeOpen, \.lookX, \.lookY, \.mouthOpen, \.mouthRound, \.brows, \.blush, \.glasses, \.book, \.umbrella, \.heart, \.confetti,
         \.sparkles, \.glow, \.bob, \.dizzy, \.armLeft, \.armRight, \.armAngleLeft, \.armAngleRight, \.legDangle, \.upsideDown, \.lean, \.airborne, \.blanket, \.lamp]
 
+    /// How Nimbus feels, laid over any pose: head tilt, eyes, brows, blush and posture. Relaxed changes nothing.
+    public mutating func express(_ feeling: PetFeeling) {
+        switch feeling {
+        case .relaxed: break
+        case .curious: tilt += 0.1; lookY += 0.15
+        case .confused: tilt -= 0.1; brows += 0.3
+        case .tired: eyeOpen = max(0, eyeOpen - 0.25); squash += 0.04
+        case .happy: blush += 0.15
+        case .affectionate: blush += 0.35
+        case .excited: blush += 0.2; bob *= 1.6
+        case .surprised: brows += 0.5; eyeOpen = min(1.2, eyeOpen + 0.1)
+        case .concentrating: lookY -= 0.2; brows -= 0.1
+        }
+    }
+
     /// The pose an action asks for at a moment. `phase` is seconds into the action.
     public static func target(for action: PetActivity, phase t: Double, signals: PetSignals) -> PetRig {
         var r = PetRig()
@@ -206,6 +221,18 @@ public struct PetRig: Equatable, Sendable {
             r.upsideDown = 1; r.squash = 0.15; r.eyeOpen = 0.55; r.lookY = -0.6; r.blush = 0.5; r.handLeft = 0.7; r.handRight = 0.7
         case .notchPeek:
             r.upsideDown = 1; r.lean = 0.4; r.lookX = 0.8 * sin(t * 1.6); r.eyeOpen = 1; r.brows = 0.5; r.armLeft = 0.6; r.armAngleLeft = 1.57
+        case .dream:
+            // Asleep, with little sparkles of a dream.
+            r.eyeOpen = 0; r.squash = 0.06; r.sparkles = 0.6; r.blush = 0.5; r.mouthRound = 0.15 + 0.1 * sin(t * 1.3)
+        case .hugSelf:
+            r.hold = 1; r.handLeft = 0.25; r.handRight = 0.25; r.eyeOpen = 0.35; r.blush = 1; r.tilt = sin(t * 1.4) * 0.08
+        case .laugh:
+            r.mouthOpen = 0.55 + 0.25 * abs(sin(t * 9)); r.eyeOpen = 0.25; r.squash = 0.05 * abs(sin(t * 9)); r.blush = 0.8
+            r.handLeft = 0.3; r.handRight = 0.3
+        case .meditate:
+            r.eyeOpen = 0.05; r.handLeft = 0.35; r.handRight = 0.35; r.bob = sin(t * 1.2) * 0.03; r.glow = 0.25 + 0.15 * sin(t * 1.2)
+        case .confusedLook:
+            r.tilt = 0.18 * sin(t * 1.5 + 0.6); r.brows = 0.55; r.lookX = 0.6 * sin(t * 1.1); r.mouthRound = 0.3
         case .explore:
             let pace = 8.0
             r.footLeft = max(0, sin(t * pace)); r.footRight = max(0, -sin(t * pace))
@@ -220,7 +247,7 @@ public struct PetRig: Equatable, Sendable {
     public static func form(for action: PetActivity) -> PetForm {
         switch action {
         case .rollFloor: .ball
-        case .sleep, .curlUp, .nap: .sleepingCloud
+        case .sleep, .curlUp, .nap, .dream: .sleepingCloud
         case .dropFromCeiling: .parachute
         case .slideDown, .slideRoundEdge: .droplet
         case .restBetweenWidgets: .hammock
@@ -304,15 +331,18 @@ public struct PetMotion: Sendable {
 /// Blinks at random, now and then twice.
 public struct Blinker: Sendable {
     private var wait = 3.0, closing = -1.0, again = false
+    /// 1 as usual; lower blinks less often and more slowly (tired), higher more often (excited).
+    public var pace = 1.0
     public init() {}
 
     /// 1 open, 0 closed.
     public mutating func step(dt: Double, random: inout SeededRandom) -> Double {
         if closing >= 0 {
             closing += dt
-            if closing < 0.12 { return abs(closing - 0.06) / 0.06 }
+            let length = 0.12 / pace
+            if closing < length { return abs(closing - length / 2) / (length / 2) }
             closing = -1
-            if again { again = false; wait = 0.15 } else { wait = Double.random(in: 2...6, using: &random); again = Double.random(in: 0..<1, using: &random) < 0.2 }
+            if again { again = false; wait = 0.15 } else { wait = Double.random(in: 2...6, using: &random) / pace; again = Double.random(in: 0..<1, using: &random) < 0.2 }
             return 1
         }
         wait -= dt

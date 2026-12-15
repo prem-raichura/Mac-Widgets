@@ -108,7 +108,35 @@ final class AppModel {
     /// `quietly` is for changes that nobody made by hand. They must not interrupt anyone when they fail.
     /// Where Nimbus was at the last lock or sleep. Its own file: saving it reloads no widgets.
     var petMemory: PetMemory? { store.loadPetMemory() }
-    func keepPetMemory(_ memory: PetMemory) { try? store.savePetMemory(memory) }
+    func keepPetMemory(_ memory: PetMemory) { try? store.savePetMemory(memory); saveFavourites() }
+
+    /// Where Nimbus likes to rest. Its own file, saved at most once a minute: saving it reloads no widgets.
+    @ObservationIgnored private var loadedFavourites: FavouriteSpots?
+    @ObservationIgnored private var favouritesSavedAt = Date.distantPast
+    var favourites: FavouriteSpots {
+        if let loaded = loadedFavourites { return loaded }
+        let loaded = store.loadFavourites()
+        loadedFavourites = loaded
+        return loaded
+    }
+    func noteRest(at rect: CGRect, display: UInt32) {
+        var changed = favourites
+        changed.rest(at: rect, display: display)
+        loadedFavourites = changed
+        if Date().timeIntervalSince(favouritesSavedAt) >= 60 { saveFavourites() }
+    }
+    /// "Forget favourite places" in Vibe › Pet.
+    func forgetFavourites() {
+        var changed = favourites
+        changed.forget()
+        loadedFavourites = changed
+        saveFavourites()
+    }
+    private func saveFavourites() {
+        guard let loaded = loadedFavourites else { return }
+        favouritesSavedAt = Date()
+        try? store.saveFavourites(loaded)
+    }
 
     @discardableResult
     func update(quietly: Bool = false, _ change: (inout AppData) -> Void) -> Bool {

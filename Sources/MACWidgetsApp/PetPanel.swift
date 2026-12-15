@@ -137,7 +137,8 @@ import SceneKit
         }
         // A new picture only when something visible changed, after the move so a new size is in place.
         // Breathing while still is the layer's job.
-        let frame = PetFrame(rig: rig, blink: blink, look: look, shape: shape, size: controller.size, still: !controller.isLively)
+        let frame = PetFrame(rig: rig, blink: blink, look: look, shape: shape, size: controller.size, still: !controller.isLively,
+                             feeling: controller.mind.feeling)
         view.breathe(frame.breathing)
         let entering = controller.entranceFrame
         guard gate.shouldDraw(frame, dt: dt, visible: true, surfaceChanged: view.wantsPicture || entering != nil || wasEntering) else { return }

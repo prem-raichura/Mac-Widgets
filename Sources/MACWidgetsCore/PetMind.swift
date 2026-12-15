@@ -59,6 +59,17 @@ public enum PetPersonality: String, CaseIterable, Codable, Sendable {
 /// What Nimbus shows it feels, from its levels and what just happened.
 public enum PetFeeling: String, CaseIterable, Sendable {
     case happy, curious, surprised, relaxed, excited, tired, confused, affectionate, concentrating
+
+    /// How fast Nimbus blinks feeling this way (1 as usual).
+    public var blinkPace: Double {
+        switch self {
+        case .tired: 0.5
+        case .concentrating: 0.75
+        case .excited: 1.4
+        case .surprised: 1.2
+        default: 1
+        }
+    }
 }
 
 /// Nimbus's mind: levels drifting back to the Personality with a 20-minute half-life, nudged by Events.
@@ -114,11 +125,11 @@ public struct PetMind: Sendable {
         if sinceSurprise < 5 { return .surprised }
         if sinceConfusion < 5 { return .confused }
         if l.sleepiness > 0.6 || l.energy < 0.15 { return .tired }
-        if l.focus > 0.7 { return .concentrating }
+        if l.focus > 0.65 { return .concentrating }
         if l.happiness > 0.8 && l.energy > 0.6 { return .excited }
         if l.sociability > 0.75 { return .affectionate }
         if l.happiness > 0.75 { return .happy }
-        if l.curiosity > 0.7 { return .curious }
+        if l.curiosity > 0.9 { return .curious }
         return .relaxed
     }
 

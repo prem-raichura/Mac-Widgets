@@ -79,6 +79,11 @@ struct PetPage: View {
                 }
                 Text(pet.personality.blurb).font(.caption).foregroundStyle(.secondary)
             }
+            HStack {
+                Text("Nimbus remembers where it likes to rest, on this Mac only.").font(.caption).foregroundStyle(.secondary)
+                Spacer()
+                Button("Forget favourite places") { model.forgetFavourites() }
+            }
             Picker("Arrives on another desktop", selection: binding(\.entrance)) {
                 Text("Random").tag(PetEntrance?.none)
                 ForEach(PetEntrance.allCases, id: \.self) { entrance in Text(entrance.name).tag(Optional(entrance)) }
