@@ -247,7 +247,8 @@ public struct PetRig: Equatable, Sendable {
     public static func form(for action: PetActivity) -> PetForm {
         switch action {
         case .rollFloor: .ball
-        case .sleep, .curlUp, .nap, .dream: .sleepingCloud
+        // Sleep and curl-up keep the round body: their blanket would cover the flat cloud's face (the lock-screen look).
+        case .nap, .dream: .sleepingCloud
         case .dropFromCeiling: .parachute
         case .slideDown, .slideRoundEdge: .droplet
         case .restBetweenWidgets: .hammock
