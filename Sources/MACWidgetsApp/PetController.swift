@@ -151,6 +151,10 @@ struct PetSenses {
     private var time = 0.0, planAge = 0.0, sinceRead = 0.0, sinceWorld = 0.0, hover = 0.0, busyFor = 0.0
     private var waiting: [PetEvent] = []
     private var trail: [(point: CGPoint, time: Double)] = [], dragTrail: [(point: CGPoint, time: Double)] = []
+    /// Where the owner last put Nimbus down; forgotten once it walks away on its own.
+    private(set) var putDownAt: CGPoint?
+    /// Arrived in the air on its own (its Window is not on this desktop): it lets go once the Entrance ends.
+    private var comeDownAfterArrival = false
     private var followUps: [PetPlan] = []
     private var grab = CGPoint.zero, fullScreen = false
 
@@ -181,7 +185,10 @@ struct PetSenses {
         // The Window under Nimbus every frame; the whole desktop twice a second.
         rideSupportWindow(dt)
         loseSupport(dt)
+        // Walked away from where the owner put it: no longer "put there".
+        if let spot = putDownAt, !held, abs(body.position.x - spot.x) > size * 0.5 || body.position.y < spot.y - size * 0.5 { putDownAt = nil }
         if var a = arriving { a.age += dt; arriving = a.age >= a.duration ? nil : a }
+        if arriving == nil && comeDownAfterArrival { comeDownAfterArrival = false; body.letGo() }
         sinceWorld += dt
         // Off the Display it was on (carried, flung, placed): the new Display's Room at once, not at the next look.
         let room = lastScan.displays.first { $0.id == world.display }?.frame
@@ -285,6 +292,7 @@ struct PetSenses {
 
     func pickUp(at point: CGPoint) {
         held = true; trip = nil; body.letGo(); body.floating = false; body.velocity = .zero
+        comeDownAfterArrival = false
         grab = CGPoint(x: point.x - body.position.x, y: point.y - body.position.y)
         dragTrail = [(point, time)]
         start(PetPlan(activity: .held, seconds: .infinity, direction: plan.direction, speed: 1))
@@ -307,6 +315,7 @@ struct PetSenses {
         // Put down gently (no throw): on the edge just below, or right here in the air.
         if hypot(body.velocity.x, body.velocity.y) < Self.gentle {
             body.velocity = .zero
+            defer { putDownAt = body.position }
             if let edge = world.surfaces.first(where: { $0.holds(body.position.x) && body.position.y >= $0.y - 2 && body.position.y - $0.y <= size * 0.5 }) {
                 body.position.y = edge.y
                 body.support = edge
@@ -359,15 +368,22 @@ struct PetSenses {
 
     /// Another desktop (Space) is showing. macOS tells only after the switch: Nimbus is hidden at once, set down on the
     /// floor below where it was, and arrives with an Entrance (a fade with Reduce Motion). Carried, it simply comes along.
+    /// Another desktop: Nimbus stays exactly where it is; only the Entrance plays, right there.
     func spaceChanged() {
         guard !held else { return }
-        let x = body.position.x
+        let spot = body.position, hovering = body.pinned != nil
+        let put = putDownAt.map { abs($0.x - spot.x) <= 1 && abs($0.y - spot.y) <= 1 } ?? false
         refreshWorld()
         trip = nil; losing = nil; wobble = nil
-        let floor = world.surfaces[0]
-        body.letGo(); body.velocity = .zero
-        body.position = CGPoint(x: min(max(x, floor.minX + size / 2), floor.maxX - size / 2), y: floor.y)
-        body.support = floor
+        body.velocity = .zero
+        if hovering || (body.support == nil && put) {
+            // Put here by the owner (in the air, or on a Window not on this desktop): it stays, hovering.
+            body.hover(at: spot)
+        } else if body.support == nil {
+            // What it stood on is not on this desktop: it holds still here through the Entrance, then comes down.
+            body.hover(at: spot)
+            comeDownAfterArrival = true
+        }
         if senses.reduceMotion() {
             arriving = (.fade, 0, PetEntranceFrame.fadeDuration)
         } else {
@@ -375,7 +391,8 @@ struct PetSenses {
             lastEntrance = kind
             arriving = (.entrance(kind), 0, kind.duration)
         }
-        start(PetPlan(activity: .lookAround, seconds: (arriving?.duration ?? 1) + 0.6, direction: plan.direction, speed: 1))
+        let still = body.pinned != nil ? PetActivity.float : .lookAround
+        start(PetPlan(activity: still, seconds: (arriving?.duration ?? 1) + 0.6, direction: plan.direction, speed: 1))
     }
     private(set) var lastEntrance: PetEntrance?
     private enum Arrival { case entrance(PetEntrance), fade, wake }
