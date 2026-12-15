@@ -4,9 +4,13 @@ All notable changes to MAC Widgets. Versions follow [Semantic Versioning](https:
 
 ## Unreleased
 
+### Added
+
 - Nimbus reacts to the Mac itself: it glows when the charger goes in, stretches when the battery is full, gets sleepy and saves energy in Low Power Mode or on a low battery, sits by a little lamp in dark mode, looks round when an app opens, is surprised when one quits, explores a new display and rolls over when its display goes, walks over when Vibe > Pet opens, and cheers once after an update. New switches in Vibe > Pet: a break reminder after 90 minutes of work, and Hide while I share my screen (both off).
 - When the Mac locks, Nimbus remembers where it was. Before the Mac sleeps it curls up under a blanket, and after you unlock it wakes there from a small dot, stretches, looks round, and waves if you were away half an hour or more. On the lock screen and screen saver it sleeps under its blanket.
 - Switching to another desktop, Nimbus arrives through a door, a portal, an elevator, a cloud, a tunnel, a fold, a curtain, as a rolling ball or as a paper plane: chosen in Vibe > Pet, or at random and never the same twice in a row. With Reduce Motion it simply fades in.
+
+## 2.10.0 (2026-12-15)
 
 ### Added
 
