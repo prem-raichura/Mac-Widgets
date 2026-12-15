@@ -9,6 +9,7 @@ All notable changes to MAC Widgets. Versions follow [Semantic Versioning](https:
 - Nimbus treats your Mac as its room. It climbs the sides of windows and the screen, hangs and swings from the top of the screen, sits on window edges with its legs dangling, lies down on wide windows, and rides a window you drag. When a window under it closes or is minimized, it falls and lands on the next thing below.
 - Desktop widgets are furniture: Nimbus hops between them, rests in the gap between two, slides off their rounded edges, and hides behind windows in front, peeking out.
 - Nimbus leans on the screen's sides, sits in corners, peeks in from outside the screen edge, rolls on the floor, skates along the Dock, rests under the menu bar and peeks round the notch. When the Dock shows under it, it steps off.
+- Put Nimbus down anywhere and it stays there, hovering. Let go just above a window or widget, and it stands on it. A fast fling still throws it.
 - Small round arms and legs come out of Nimbus when it climbs, hangs or sits on an edge, and go back in afterwards. It casts a soft shadow on what it stands on.
 - With more than one display, Nimbus walks across from one to the other, and hides only on the display where an app is full screen.
 - Nimbus reads during macOS Focus too, through two Shortcuts automations. Vibe > Pet explains them and copies the links.

@@ -81,6 +81,8 @@ public struct PetPlace: Equatable, Sendable {
     public var notch: Bool
     /// The owner lets Nimbus climb Walls and hang from the Ceiling.
     public var climbs = true
+    /// Put down in the air by the owner: it stays there.
+    public var hovering = false
     /// With Calm on: the share of the last ten minutes Nimbus spent lively (moving or gesturing). 0 with Calm off.
     public var movedShare = 0.0
 
@@ -150,6 +152,9 @@ public struct PetBrain: Sendable {
             if place.notch { weights[.notchPeek] = 1.5 }
         case .clinging: weights = [.wallCling: 1, .slideDown: 1]
         case .hanging: weights = [.hang: 1, .pullUp: 2]
+        case .floating where place.hovering:
+            weights = [.float: 3, .lookAround: 2, .wave: 1, .yawn: 1, .lookDown: 1, .spin: 0.5]
+            if s.songPlaying { weights[.dance] = 6 }
         default: break
         }
         // Climbing switched off: no Wall or Ceiling play, and anything caught up there comes down.

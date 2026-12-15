@@ -275,8 +275,23 @@ struct PetSenses {
             let t = last.time - first.time
             body.velocity = CGPoint(x: max(-3000, min(3000, (last.point.x - first.point.x) / t)), y: max(-3000, min(3000, (last.point.y - first.point.y) / t)))
         }
+        // Put down gently (no throw): on the edge just below, or right here in the air.
+        if hypot(body.velocity.x, body.velocity.y) < Self.gentle {
+            body.velocity = .zero
+            if let edge = world.surfaces.first(where: { $0.holds(body.position.x) && body.position.y >= $0.y - 2 && body.position.y - $0.y <= size * 0.5 }) {
+                body.position.y = edge.y
+                body.support = edge
+                start(PetPlan(activity: .landPuff, seconds: 0.6, direction: plan.direction, speed: 1))
+            } else {
+                body.hover(at: body.position)
+                start(PetPlan(activity: .float, seconds: 4, direction: plan.direction, speed: 1))
+            }
+            return
+        }
         start(PetPlan(activity: .thrown, seconds: 6, direction: body.velocity.x >= 0 ? 1 : -1, speed: 1))
     }
+    /// Let go slower than this, Nimbus is put down, not thrown (points a second).
+    static let gentle: CGFloat = 400
 
     /// A click on Nimbus: a giggle and a hop.
     func poke() { start(PetPlan(activity: .hop, seconds: 1.2, direction: plan.direction, speed: 1)) }
@@ -332,7 +347,8 @@ struct PetSenses {
     private func start(_ next: PetPlan) {
         plan = next; planAge = 0
         recent = Array((recent + [next.activity]).suffix(20))
-        if next.activity != .float && body.floating { body.floating = false }
+        // Floating ends with the plan, unless the owner put Nimbus there.
+        if next.activity != .float && body.floating && body.pinned == nil { body.floating = false }
         if next.activity != .explore { trip = nil }
         if next.activity != .edgeSit && next.activity != .lieFlat { body.standUp() }
         if body.hold == .upsideDown { body.traverse(0) }
@@ -408,8 +424,10 @@ struct PetSenses {
         case .edgeSit:
             if !body.sitAtEdge(size: size) { plan.activity = .sit }
         case .float:
-            body.floating = true; body.support = nil
-            body.velocity = CGPoint(x: Double(next.direction) * 50 * next.speed, y: 40)
+            if body.pinned == nil {
+                body.floating = true; body.support = nil
+                body.velocity = CGPoint(x: Double(next.direction) * 50 * next.speed, y: 40)
+            }
         case .jump:
             jump()
         case .pullUp:
@@ -486,6 +504,7 @@ struct PetSenses {
                         atCorner: atCorner, nearWall: nearWall && body.hold == .standing, canPeek: canPeek, stillSeconds: stillFor,
                         onDock: ledge?.kind == .dock, notch: lastScan.displays.first { $0.id == world.display }?.notch != nil)
         place.climbs = model.data.pet.climbs
+        place.hovering = body.pinned != nil
         place.movedShare = model.data.pet.calm ? livelyShare : 0
         return place
     }

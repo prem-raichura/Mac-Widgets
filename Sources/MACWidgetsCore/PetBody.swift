@@ -52,7 +52,7 @@ public struct PetBody: Sendable {
         didSet {
             if support == nil, [.standing, .lying, .hanging, .upsideDown].contains(hold) || isEdgeSitting { hold = .falling }
             if support != nil, hold == .falling { hold = .standing }
-            if support != nil { fallCap = nil }      // Landed: the parachute folds away.
+            if support != nil { fallCap = nil; pinned = nil }      // Landed: the parachute folds away.
         }
     }
     /// The fastest Nimbus may fall, in points a second: a parachute while dropping from the Ceiling. Nil falls freely.
@@ -74,7 +74,7 @@ public struct PetBody: Sendable {
     public var floating: Bool {
         get { hold == .floating }
         set {
-            if newValue { hold = .floating } else if hold == .floating { hold = support == nil ? .falling : .standing }
+            if newValue { hold = .floating } else if hold == .floating { hold = support == nil ? .falling : .standing; pinned = nil }
         }
     }
 
@@ -133,8 +133,22 @@ public struct PetBody: Sendable {
     public mutating func standUp() { if support != nil, isEdgeSitting || hold == .lying { hold = .standing } }
 
     /// Lets go of whatever it holds (picked up by the owner): from here it falls.
+    /// Where the owner put Nimbus down in the air: it hovers there until picked up again.
+    public private(set) var pinned: CGPoint?
+
+    /// Put down in the air: hover right here.
+    public mutating func hover(at point: CGPoint) {
+        support = nil
+        hold = .floating
+        velocity = .zero
+        position = point
+        pinned = point
+    }
+
     public mutating func letGo() {
-        if hold != .floating { support = nil; hold = .falling }
+        // Hovering where it was put, letting go means coming down; floating on its own, it floats on.
+        if hold != .floating || pinned != nil { support = nil; hold = .falling }
+        pinned = nil
         climbing = 0; crossing = 0; pullLeft = nil
     }
 
@@ -155,6 +169,7 @@ public struct PetBody: Sendable {
         case .held:
             return
         case .floating:
+            if let pin = pinned { position = pin; velocity = .zero; return }
             velocity.x *= exp(-0.5 * h); velocity.y *= exp(-0.5 * h)
             position.x += velocity.x * h; position.y += velocity.y * h
             if position.x < screen.minX { position.x = screen.minX; velocity.x = abs(velocity.x) }
