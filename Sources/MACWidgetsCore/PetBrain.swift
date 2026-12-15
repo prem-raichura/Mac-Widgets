@@ -269,6 +269,8 @@ public struct PetBrain: Sendable {
         case .walk: 3...9
         case .sit: 4...14
         case .nap: 10...30
+        case .dream: 12...30
+        case .meditate: 8...20
         case .float: 3...8
         case .dance: 4...10
         case .read: 20...45

@@ -122,13 +122,14 @@ public struct PetMind: Sendable {
 
     public var feeling: PetFeeling {
         let l = levels
+        // What just happened shows first; tiredness is the resting state underneath.
         if sinceSurprise < 5 { return .surprised }
         if sinceConfusion < 5 { return .confused }
-        if l.sleepiness > 0.6 || l.energy < 0.15 { return .tired }
         if l.focus > 0.65 { return .concentrating }
         if l.happiness > 0.8 && l.energy > 0.6 { return .excited }
         if l.sociability > 0.75 { return .affectionate }
         if l.happiness > 0.75 { return .happy }
+        if l.sleepiness > 0.6 || l.energy < 0.15 { return .tired }
         if l.curiosity > 0.9 { return .curious }
         return .relaxed
     }

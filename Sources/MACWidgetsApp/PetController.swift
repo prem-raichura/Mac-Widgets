@@ -258,7 +258,8 @@ struct PetSenses {
         onFrame?(motion.rig, blink, look, shape, dt)
     }
 
-    func force(_ action: PetActivity, seconds: Double) { start(PetPlan(activity: action, seconds: seconds, direction: 1, speed: 1)) }
+    /// `free`: as if Nimbus chose it itself (not a reaction).
+    func force(_ action: PetActivity, seconds: Double, free: Bool = false) { start(PetPlan(activity: action, seconds: seconds, direction: 1, speed: 1), free: free) }
 
     /// A display came or went, or changed size.
     func screensChanged() {
@@ -529,10 +530,11 @@ struct PetSenses {
     private func nextPlan() {
         if !followUps.isEmpty { start(followUps.removeFirst()); return }
         start(brain.next(signals ?? quiet, quietFocus: model.data.pet.quietFocus, reduceMotion: senses.reduceMotion(), busy: busyFor >= 120,
-                         place: currentPlace(), mind: mind))
+                         place: currentPlace(), mind: mind), free: true)
     }
 
-    private func start(_ next: PetPlan) {
+    /// `free`: Nimbus's own choice; a reaction or a reply to the owner is not.
+    private func start(_ next: PetPlan, free: Bool = false) {
         plan = next; planAge = 0
         recent = Array((recent + [next.activity]).suffix(20))
         // Floating ends with the plan, unless the owner put Nimbus there.
@@ -544,7 +546,7 @@ struct PetSenses {
         if case .clinging = body.hold, next.activity != .wallCling { body.letGo() }
         switch next.activity {
         case let rest where Self.movableRests.contains(rest) && body.hold == .standing:
-            if let moves = favouriteRoute() { trip = PetTrip(moves) } else { noteRest() }
+            if free, let moves = favouriteRoute() { trip = PetTrip(moves) } else { noteRest() }
         case .explore:
             if let moves = exploreRoute() { trip = PetTrip(moves) } else { plan.activity = .walk }
         case .widgetHop:
@@ -710,10 +712,13 @@ struct PetSenses {
     }
 
     /// Rests that may first walk to a favourite place.
-    static let movableRests: Set<PetActivity> = [.sit, .nap, .lieFlat, .bask, .meditate, .dream]
+    /// (Lying flat stays put: a favourite may be on a ledge too short to lie on.)
+    static let movableRests: Set<PetActivity> = [.sit, .nap, .bask, .meditate, .dream]
 
     /// Now and then (about one rest in three), a Route to a favourite place a little way off.
     private func favouriteRoute() -> [PetMove]? {
+        // Not when Calm's budget is spent, and not for a Minimal Nimbus: both keep still.
+        if model.data.pet.personality == .minimal || (model.data.pet.calm && livelyShare >= PetBrain.livelyBudget) { return nil }
         let places = model.favourites.places(display: world.display).filter { hypot($0.rect.midX - body.position.x, $0.rect.minY - body.position.y) > size * 2 }
         guard !places.isEmpty, Double.random(in: 0..<1, using: &random) < 0.35 else { return nil }
         let spots = places.prefix(3).compactMap { place -> PetSpot? in
