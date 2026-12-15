@@ -251,7 +251,17 @@ struct PetSenses {
     }
 
     /// The screen locked or unlocked.
-    func setLocked(_ value: Bool) { locked = value; refreshWorld() }
+    func setLocked(_ value: Bool) {
+        let was = locked
+        if value && !was {
+            remember()                     // At once: the session may become unreachable any moment.
+            lockedAt = clock()
+            arriving = nil                 // An Entrance cut short: it wakes in its own body.
+        }
+        locked = value
+        refreshWorld()
+        if !value && was { wakeUp() }
+    }
 
     // MARK: Picking Nimbus up
 
@@ -331,20 +341,79 @@ struct PetSenses {
         body.position = CGPoint(x: min(max(x, floor.minX + size / 2), floor.maxX - size / 2), y: floor.y)
         body.support = floor
         if senses.reduceMotion() {
-            arriving = (nil, 0, PetEntranceFrame.fadeDuration)
+            arriving = (.fade, 0, PetEntranceFrame.fadeDuration)
         } else {
             let kind = model.data.pet.entrance ?? PetEntrance.pick(previous: lastEntrance, random: &random)
             lastEntrance = kind
-            arriving = (kind, 0, kind.duration)
+            arriving = (.entrance(kind), 0, kind.duration)
         }
         start(PetPlan(activity: .lookAround, seconds: (arriving?.duration ?? 1) + 0.6, direction: plan.direction, speed: 1))
     }
     private(set) var lastEntrance: PetEntrance?
-    private var arriving: (kind: PetEntrance?, age: Double, duration: Double)?
-    /// The Entrance now playing, if any.
+    private enum Arrival { case entrance(PetEntrance), fade, wake }
+    private var arriving: (kind: Arrival, age: Double, duration: Double)?
+    /// The Entrance (or the waking dot) now playing, if any.
     var entranceFrame: PetEntranceFrame? {
-        arriving.map { a in let t = a.age / a.duration; return a.kind?.frame(at: t) ?? .fade(at: t) }
+        arriving.map { a in
+            let t = a.age / a.duration
+            switch a.kind {
+            case .entrance(let kind): return kind.frame(at: t)
+            case .fade: return .fade(at: t)
+            case .wake: return .wake(at: t)
+            }
+        }
     }
+
+    // MARK: Lock, sleep and wake
+
+    /// When the Mac last locked.
+    private var lockedAt: Date?
+
+    /// The Mac is about to sleep: curl up under the blanket, at most `within` seconds.
+    func curlUp(within: Double) {
+        guard visible, !held else { return }
+        trip = nil; body.velocity.x = 0
+        start(PetPlan(activity: .curlUp, seconds: within + 0.5, direction: plan.direction, speed: 1))
+    }
+
+    /// What to keep when the Mac locks: where Nimbus is and how.
+    private func remember() {
+        let hold: PetMemory.Hold = body.pinned != nil ? .hovering : body.hold == .upsideDown ? .upsideDown : .standing
+        let memory = PetMemory(display: world.display, spot: body.position, hold: hold, mood: nil)
+        model.update { $0.pet.memory = memory }
+    }
+
+    /// Back after an unlock or a sleep: a dot where Nimbus was breathes and grows into it; it stretches, looks round,
+    /// and waves, but only after half an hour or more away (otherwise a happy hop).
+    func wakeUp() {
+        guard !held else { return }
+        let away = lockedAt.map { clock().timeIntervalSince($0) } ?? 0
+        lockedAt = nil
+        refreshWorld()
+        trip = nil; losing = nil; wobble = nil
+        body.letGo(); body.velocity = .zero
+        let floor = world.surfaces[0]
+        if let memory = model.data.pet.memory, memory.display == world.display {
+            if memory.hold == .hovering {
+                body.hover(at: memory.spot)
+            } else if let ledge = world.surfaces.first(where: { abs($0.y - memory.spot.y) < 2 && $0.holds(memory.spot.x) }) {
+                body.position = memory.spot; body.support = ledge
+            } else {
+                body.position = CGPoint(x: min(max(memory.spot.x, floor.minX + size / 2), floor.maxX - size / 2), y: floor.y); body.support = floor
+            }
+        } else {
+            body.position = CGPoint(x: min(max(body.position.x, floor.minX + size / 2), floor.maxX - size / 2), y: floor.y); body.support = floor
+        }
+        let reduce = senses.reduceMotion()
+        arriving = reduce ? (.fade, 0, PetEntranceFrame.fadeDuration) : (.wake, 0, PetEntranceFrame.wakeDuration)
+        start(PetPlan(activity: .sleep, seconds: arriving?.duration ?? 1, direction: plan.direction, speed: 1))
+        followUps = [PetPlan(activity: .stretch, seconds: 2, direction: plan.direction, speed: 1),
+                     PetPlan(activity: .lookAround, seconds: 2, direction: plan.direction, speed: 1),
+                     away >= Self.longAway ? PetPlan(activity: .wave, seconds: 1.5, direction: plan.direction, speed: 1)
+                                           : PetPlan(activity: .hop, seconds: 1, direction: plan.direction, speed: 1)]
+    }
+    /// Away this long or more, Nimbus waves when the owner is back.
+    static let longAway: Double = 30 * 60
 
     /// macOS Focus turned on or off: the book comes out, or goes away, at once.
     private(set) var macFocus = false

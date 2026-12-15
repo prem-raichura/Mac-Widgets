@@ -4,6 +4,7 @@ All notable changes to MAC Widgets. Versions follow [Semantic Versioning](https:
 
 ## Unreleased
 
+- When the Mac locks, Nimbus remembers where it was. Before the Mac sleeps it curls up under a blanket, and after you unlock it wakes there from a small dot, stretches, looks round, and waves if you were away half an hour or more. On the lock screen and screen saver it sleeps under its blanket.
 - Switching to another desktop, Nimbus arrives through a door, a portal, an elevator, a cloud, a tunnel, a fold, a curtain, as a rolling ball or as a paper plane: chosen in Vibe > Pet, or at random and never the same twice in a row. With Reduce Motion it simply fades in.
 
 ### Added

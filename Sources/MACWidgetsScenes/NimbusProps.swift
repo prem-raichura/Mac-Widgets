@@ -3,7 +3,7 @@ import MACWidgetsCore
 import SceneKit
 
 /// A small object Nimbus holds or uses for a while. Each is made the first time it is needed, then kept.
-public enum PropKind: String, Hashable, Sendable, CaseIterable { case book, umbrella, heart, confetti, sparkles }
+public enum PropKind: String, Hashable, Sendable, CaseIterable { case book, umbrella, heart, confetti, sparkles, blanket }
 
 @MainActor enum NimbusProps {
     /// The prop of an Entrance, standing on the ground line (`ground`, in body units). Opened by `open(_:_:_:)`.
@@ -71,7 +71,7 @@ public enum PropKind: String, Hashable, Sendable, CaseIterable { case book, umbr
     }
 
     /// Where a prop hangs: on the body (it moves with breathing and squash) or on Nimbus as a whole.
-    static func onBody(_ kind: PropKind) -> Bool { kind == .book || kind == .sparkles }
+    static func onBody(_ kind: PropKind) -> Bool { kind == .book || kind == .sparkles || kind == .blanket }
 
     static func make(_ kind: PropKind) -> SCNNode {
         let node = SCNNode()
@@ -97,6 +97,12 @@ public enum PropKind: String, Hashable, Sendable, CaseIterable { case book, umbr
                                SCNVector3(cos(a) * 1.3, 0.2 + Double.random(in: 0...1.1, using: &random), sin(a) * 0.6 + 0.3),
                                euler: SCNVector3(Double(i), Double(i) * 0.7, Double(i) * 1.3))
             }
+        case .blanket:
+            // A soft knitted blanket over the lower body, tucked round the front.
+            // Draped in front of the body (it is fluffy and round, so the blanket sits outside it), with a soft hem.
+            // A soft rounded lump over the lower front, and a lighter folded edge along its top.
+            NimbusNode.add(node, SCNSphere(radius: 1), NimbusNode.matte(0.66, 0.58, 0.92), SCNVector3(0, -0.66, 0.55), scale: SCNVector3(1.3, 0.36, 0.62))
+            NimbusNode.add(node, SCNSphere(radius: 1), NimbusNode.matte(0.9, 0.86, 1), SCNVector3(0, -0.36, 0.62), scale: SCNVector3(1.22, 0.1, 0.58))
         case .sparkles:
             for i in 0..<5 {
                 let a = Double(i) / 5 * 2 * .pi

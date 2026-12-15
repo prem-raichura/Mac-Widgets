@@ -38,6 +38,8 @@ public struct PetSettings: Codable, Equatable, Sendable {
     public var calm = false
     /// How Nimbus arrives on another desktop; nil picks one at random, never the same twice in a row.
     public var entrance: PetEntrance?
+    /// Where Nimbus was when the Mac locked, to wake there.
+    public var memory: PetMemory?
 
     /// Never empty, never too long.
     public var name: String {
@@ -54,7 +56,7 @@ public struct PetSettings: Codable, Equatable, Sendable {
         roams && !locked && !fullScreen && (hiddenUntil.map { $0 <= date } ?? true)
     }
 
-    private enum CodingKeys: String, CodingKey { case name, roams, size, quietFocus, hiddenUntil, look, shape, sleepsOnSaver, seesSystem, usesWindows, usesWidgets, climbs, showsWhatItSees, sleepsAtNight, calm, entrance }
+    private enum CodingKeys: String, CodingKey { case name, roams, size, quietFocus, hiddenUntil, look, shape, sleepsOnSaver, seesSystem, usesWindows, usesWidgets, climbs, showsWhatItSees, sleepsAtNight, calm, entrance, memory }
 
     public init(from decoder: any Decoder) throws {
         let values = try decoder.container(keyedBy: CodingKeys.self)
@@ -76,6 +78,7 @@ public struct PetSettings: Codable, Equatable, Sendable {
         sleepsAtNight = values.value(.sleepsAtNight, or: true)
         calm = values.value(.calm, or: false)
         entrance = try? values.decodeIfPresent(PetEntrance.self, forKey: .entrance)
+        memory = try? values.decodeIfPresent(PetMemory.self, forKey: .memory)
     }
 
     public func encode(to encoder: any Encoder) throws {
@@ -96,11 +99,12 @@ public struct PetSettings: Codable, Equatable, Sendable {
         try values.encode(sleepsAtNight, forKey: .sleepsAtNight)
         try values.encode(calm, forKey: .calm)
         try values.encodeIfPresent(entrance, forKey: .entrance)
+        try values.encodeIfPresent(memory, forKey: .memory)
     }
 }
 
 /// How the pet feels. There is no sad pet: a slow day only makes it calm.
-public enum PetMood: String, Sendable { case asleep, calm, happy, celebrating }
+public enum PetMood: String, Codable, Sendable { case asleep, calm, happy, celebrating }
 
 /// What the pet knows about today. Everything comes from the data the app already keeps.
 public struct PetDay: Equatable, Sendable {

@@ -30,12 +30,14 @@ public enum PetActivity: String, CaseIterable, Sendable {
     case wallLean, wallCling, ceilingHang, ceilingWalk, swing, dropFromCeiling, peekEdge, rollFloor, cornerSit, stretchLong
     // The Dock, the menu bar and the notch.
     case dockSkate, dockRest, sitUnderMenuBar, notchPeek
+    /// Curling up under a blanket before the Mac sleeps.
+    case curlUp
 
     /// It goes somewhere while doing it.
     /// Keeps still: drawn only now and then (a blink), not many times a second.
     public var isStill: Bool {
         [.sit, .sleep, .nap, .read, .glance, .bask, .comfort, .edgeSit, .lieFlat, .lookUp, .lookDown, .lookOver,
-         .restBetweenWidgets, .hideBehind, .wallLean, .cornerSit, .ceilingHang, .peekEdge, .dockRest, .sitUnderMenuBar].contains(self)
+         .restBetweenWidgets, .hideBehind, .wallLean, .cornerSit, .ceilingHang, .peekEdge, .dockRest, .sitUnderMenuBar, .curlUp].contains(self)
     }
     public var moves: Bool { [.walk, .run, .float, .jump, .followPointer, .peek, .thrown, .crawl, .tiptoe, .sneak, .climb, .explore, .rollFloor, .dockSkate].contains(self) }
     public var isRare: Bool { [.sneeze, .butterfly, .rainbow].contains(self) }

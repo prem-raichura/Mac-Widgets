@@ -110,6 +110,7 @@ import simd
         glasses.fade(to: CGFloat(rig.glasses))
         show(.book, rig.book)
         show(.umbrella, rig.umbrella)
+        show(.blanket, rig.blanket)
         if let heart = show(.heart, rig.heart) { heart.position.y = 1.35 + CGFloat(sin(time * 2)) * 0.05 }
         if let confetti = show(.confetti, rig.confetti) { confetti.eulerAngles.y = CGFloat(time * 0.8) }
         if let sparkles = show(.sparkles, max(rig.sparkles, rig.dizzy)) {

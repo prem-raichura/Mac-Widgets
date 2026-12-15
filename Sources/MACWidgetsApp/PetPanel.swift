@@ -231,15 +231,21 @@ import SceneKit
         let workspace = NSWorkspace.shared.notificationCenter
         workspace.addObserver(self, selector: #selector(sleep), name: NSWorkspace.screensDidSleepNotification, object: nil)
         workspace.addObserver(self, selector: #selector(wake), name: NSWorkspace.screensDidWakeNotification, object: nil)
+        workspace.addObserver(self, selector: #selector(willSleep), name: NSWorkspace.willSleepNotification, object: nil)
         workspace.addObserver(self, selector: #selector(spaceChanged), name: NSWorkspace.activeSpaceDidChangeNotification, object: nil)
     }
 
     @objc private func locked() { controller.setLocked(true) }
     /// Another desktop: Nimbus disappears at once (no old picture on the new desktop) and comes back with its Entrance.
     @objc private func spaceChanged() { controller.spaceChanged(); if controller.entranceFrame != nil { view?.isHidden = true } }
-    @objc private func unlocked() { controller.setLocked(false); controller.force(.stretch, seconds: 2) }
+    @objc private func unlocked() { controller.setLocked(false) }
     @objc private func sleep() { link?.isPaused = true }
-    @objc private func wake() { last = 0; link?.isPaused = false; controller.screensChanged() }
+    @objc private func wake() { last = 0; link?.isPaused = false; controller.screensChanged(); if !controller.locked { controller.wakeUp() } }
+    /// The Mac is going to sleep: Nimbus curls up for a second, then drawing stops.
+    @objc private func willSleep() {
+        controller.curlUp(within: 1.0)
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1.0) { [weak self] in self?.link?.isPaused = true }
+    }
     @objc private func screensChanged() {
         arrangePanels()
         controller.screensChanged()

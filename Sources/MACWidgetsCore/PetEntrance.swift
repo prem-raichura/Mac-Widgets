@@ -95,6 +95,15 @@ public struct PetEntranceFrame: Equatable, Sendable {
     /// The prop's visibility, and how open it is (0 shut, 1 open).
     public var propShown: Double, propOpen: Double
 
+    /// Waking after an unlock: a small dot breathes for a moment, then grows into Nimbus.
+    public static let wakeDuration = 1.6
+    public static func wake(at t: Double) -> PetEntranceFrame {
+        let t = min(max(t, 0), 1)
+        let grow = min(max((t - 0.35) / 0.5, 0), 1), smooth = grow * grow * (3 - 2 * grow)
+        let breath = t < 0.35 ? 0.035 * sin(.pi * t / 0.35) : 0
+        return PetEntranceFrame(shown: 1, offsetX: 0, offsetY: 0, scale: 0.15 + breath + 0.85 * smooth, spin: 0, prop: nil, propShown: 0, propOpen: 0)
+    }
+
     /// With Reduce Motion: Nimbus fades in where it is, nothing moves.
     public static let fadeDuration = 0.4
     public static func fade(at t: Double) -> PetEntranceFrame {
