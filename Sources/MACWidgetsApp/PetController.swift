@@ -239,6 +239,7 @@ struct PetSenses {
             wobble = shake.age < 1.5 ? shake : nil
         }
         lookAtPointer(&target)
+        motion.reduceMotion = senses.reduceMotion()
         motion.step(toward: target, spring: [.hop, .party, .cheer, .surprised].contains(showing) ? .snappy : .gentle, dt: dt)
         let blink = blinker.step(dt: dt, random: &random)
         let moving = body.support == nil || body.velocity != .zero || held

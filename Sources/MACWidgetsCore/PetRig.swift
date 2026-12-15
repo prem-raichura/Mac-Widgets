@@ -33,6 +33,9 @@ public struct PetRig: Equatable, Sendable {
     public var dizzy = 0.0
     /// A blanket over it while it sleeps; a little lamp beside it in dark mode.
     public var blanket = 0.0, lamp = 0.0
+    /// The Form asked for, the Form it comes from, and how far the change has got (`PetFormTimeline`). Not springs.
+    public var form = PetForm.body, formFrom = PetForm.body
+    public var formProgress = 1.0
 
     public init() {}
 
@@ -209,7 +212,28 @@ public struct PetRig: Equatable, Sendable {
             r.handLeft = 0.2 + 0.15 * sin(t * pace); r.handRight = 0.2 - 0.15 * sin(t * pace); r.tilt = sin(t * pace) * 0.04
         }
         if signals.weather == .rain && [.walk, .sit].contains(action) { r.umbrella = 1 }
+        r.form = form(for: action)
         return r
+    }
+
+    /// The Form an Activity takes (the storyboard); most keep the body.
+    public static func form(for action: PetActivity) -> PetForm {
+        switch action {
+        case .rollFloor: .ball
+        case .sleep, .curlUp, .nap: .sleepingCloud
+        case .dropFromCeiling: .parachute
+        case .slideDown, .slideRoundEdge: .droplet
+        case .restBetweenWidgets: .hammock
+        case .charge: .capsule
+        case .climb: .climber
+        case .thrown: .wings
+        case .hop: .spring
+        case .puff: .balloon
+        case .spin: .spaceship
+        case .sneak: .ghost
+        case .shiver: .shell
+        default: .body
+        }
     }
 }
 
@@ -239,6 +263,9 @@ public enum PetSpring: Sendable {
 public struct PetMotion: Sendable {
     public var rig: PetRig
     private var speed = PetRig()
+    /// With Reduce Motion, Forms cross-fade.
+    public var reduceMotion = false
+    private var formLine: PetFormTimeline?, formAge = 0.0
 
     public init(rig: PetRig) { self.rig = rig; speed = PetRig(); for field in PetRig.fields { speed[keyPath: field] = 0 } }
 
@@ -258,6 +285,19 @@ public struct PetMotion: Sendable {
                 speed[keyPath: field] = u
             }
         }
+        stepForm(toward: target.form, dt: dt)
+    }
+
+    /// Plays a change of Form; a new one asked for meanwhile starts when this one has settled, so nothing jumps.
+    private mutating func stepForm(toward wanted: PetForm, dt: Double) {
+        if formLine == nil && wanted != rig.form {
+            rig.formFrom = rig.form; rig.form = wanted; rig.formProgress = 0
+            formLine = PetFormTimeline(from: rig.formFrom, to: wanted, reduceMotion: reduceMotion); formAge = 0
+        }
+        guard let line = formLine else { return }
+        formAge += dt
+        rig.formProgress = line.weight(at: formAge)
+        if formAge >= line.duration { rig.formFrom = rig.form; rig.formProgress = 1; formLine = nil }
     }
 }
 

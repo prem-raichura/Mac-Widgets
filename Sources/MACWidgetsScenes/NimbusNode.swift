@@ -13,6 +13,11 @@ import simd
     private var irisLook: PetLook
 
     private let body = SCNNode(), face = SCNNode(), fur: SCNMaterial
+    /// The smooth body itself, which carries the Forms' blend shapes while one shows.
+    private let meshNode = SCNNode()
+    private var morphForms: [PetForm] = []
+    private let muffs = SCNNode()
+    private var faceBase = SIMD3<Float>(0, 0, 0), faceAnchor = SIMD3<Float>(0, 0, 0), faceSize: Float = 1
     private var eyes: [SCNNode] = [], irises: [SCNNode] = [], closedEyes: [SCNNode] = []
     private var hands: [SCNNode] = [], feet: [SCNNode] = []
     private let smile = SCNNode(), openMouth = SCNNode(), roundMouth = SCNNode(), brows = SCNNode(), blush = SCNNode()
@@ -35,7 +40,8 @@ import simd
         addChildNode(body)
         let mesh = Self.geometry(for: shape)
         mesh.materials = [fur]
-        body.addChildNode(SCNNode(geometry: mesh))
+        meshNode.geometry = mesh
+        body.addChildNode(meshNode)
         buildFace()
         buildLimbs()
         buildProps()
@@ -65,6 +71,10 @@ import simd
 
         let squash = CGFloat(rig.squash)
         body.scale = SCNVector3(1 + squash * 0.5, 1 - squash, 1 + squash * 0.3)
+        // The Form: the body's blend shapes; the face, hands and feet ride on it.
+        let forms = NimbusForms.weights(rig)
+        showForms(forms)
+        let limbs = CGFloat(max(0, min(1.1, NimbusForms.blend(forms) { $0.showsLimbs ? 1 : 0 })))
         eulerAngles = SCNVector3(0, CGFloat(rig.turn), CGFloat(rig.tilt + rig.lean * 0.35 + rig.upsideDown * .pi))
         // Squashed, the body's bottom stays down on the feet.
         body.position.y = CGFloat(rig.bob * 1.8) - squash * 0.75
@@ -91,15 +101,19 @@ import simd
             // An arm grown out: the hand goes along its angle, joined to the body by a stem.
             let reach = Float(i == 0 ? rig.armLeft : rig.armRight), angle = Float(i == 0 ? rig.armAngleLeft : rig.armAngleRight)
             at += simd_normalize(SIMD3<Float>(side * cos(angle), sin(angle), 0.2)) * reach * 0.75
+            at += NimbusForms.shift(base, forms, shape: shape) - base
             at.x = min(max(at.x, -1.4), 1.4)        // The hands stay inside the picture.
             hand.simdPosition = at
-            Self.stretch(arms[i], from: armRoots[i], to: at, shown: reach > 0.02)
+            hand.scale = SCNVector3(limbs, limbs, limbs); hand.isHidden = limbs < 0.02
+            Self.stretch(arms[i], from: armRoots[i], to: at, shown: reach > 0.02 && limbs >= 0.02)
         }
         for (i, foot) in feet.enumerated() {
             let lift = Float(i == 0 ? rig.footLeft : rig.footRight), dangle = Float(rig.legDangle), base = baseFeet[i]
             let at: SIMD3<Float> = [base.x, base.y + lift * 0.14 - dangle * 0.32, base.z + lift * 0.05 + dangle * 0.12]
+                + (NimbusForms.shift(base, forms, shape: shape) - base)
             foot.simdPosition = at
-            Self.stretch(legs[i], from: legRoots[i], to: at, shown: dangle > 0.02)
+            foot.scale = SCNVector3(limbs, limbs, limbs); foot.isHidden = limbs < 0.02
+            Self.stretch(legs[i], from: legRoots[i], to: at, shown: dangle > 0.02 && limbs >= 0.02)
         }
         // The shadow on the ground: smaller and fainter the higher Nimbus is.
         let air = CGFloat(min(1, max(0, rig.airborne)))
@@ -118,6 +132,46 @@ import simd
             sparkles.eulerAngles.y = CGFloat(time * (rig.dizzy > 0.5 ? 4 : 1))
             sparkles.position.y = rig.dizzy > 0.5 ? CGFloat(shape.faceY) + 0.75 : 0.3
         }
+    }
+
+    /// Shows a Form at `weight` (0 the body, 1 the Form), with the face riding on it.
+    public func morph(to form: PetForm, weight: Double) {
+        showForms(form == .body ? [] : [(form, Float(weight))])
+    }
+
+    /// The Forms on the body now, in blend-shape order.
+    public var shownForms: [PetForm] { morphForms }
+
+    /// Puts the Forms' blend shapes on the body (none on the plain body), and moves the face with them.
+    private func showForms(_ forms: [(form: PetForm, weight: Float)]) {
+        let wanted = forms.map(\.form)
+        if wanted.isEmpty {
+            if meshNode.morpher != nil { meshNode.morpher = nil; morphForms = [] }
+        } else if let mesh = Self.meshes[shape] {
+            if wanted != morphForms {
+                let morpher = SCNMorpher()
+                morpher.calculationMode = .normalized
+                morpher.targets = wanted.map { NimbusForms.target($0, shape: shape, mesh: mesh) }
+                meshNode.morpher = morpher; morphForms = wanted
+            }
+            for (i, f) in forms.enumerated() { meshNode.morpher?.setWeight(CGFloat(f.weight), forTargetAt: i) }
+        }
+        face.simdPosition = faceBase + (NimbusForms.face(faceAnchor, forms, shape: shape) - faceAnchor)
+        // The snowball's ear muffs belong to its own round head: away while it has another Form.
+        muffs.fade(to: CGFloat(max(0, min(1, NimbusForms.blend(forms) { _ in 0 }))))
+        let size = CGFloat(faceSize * max(0.1, NimbusForms.blend(forms) { $0.faceScale }))
+        face.scale = SCNVector3(size, size, size)
+    }
+
+    /// The triangles of each Shape's plain body, for building its Forms.
+    static var meshes: [PetShape: (vertices: [SIMD3<Float>], normals: [SIMD3<Float>])] = [:]
+
+    /// How many points the body and a Form have (they must be the same for a blend shape).
+    public static func vertexCounts(_ form: PetForm, shape: PetShape) -> (body: Int, form: Int) {
+        _ = geometry(for: shape)
+        guard let mesh = meshes[shape] else { return (0, 0) }
+        let target = NimbusForms.target(form, shape: shape, mesh: mesh)
+        return (mesh.vertices.count, target.sources(for: .vertex).first?.vectorCount ?? 0)
     }
 
     /// Shows a prop at `amount`, making it the first time it is needed. Nil while it was never needed.
@@ -170,6 +224,7 @@ import simd
             let puffs = shape.puffs
             let mesh = await Task.detached(priority: .utility) { CloudMesh.make(puffs: puffs) }.value
             geometries[shape] = makeGeometry(mesh)
+            meshes[shape] = mesh
         }
     }
 
@@ -181,8 +236,10 @@ import simd
     /// The smooth body is cut into triangles once per shape and kept.
     public static func geometry(for shape: PetShape) -> SCNGeometry {
         if let made = geometries[shape] { return made.copy() as! SCNGeometry }
-        let geometry = makeGeometry(CloudMesh.make(puffs: shape.puffs))
+        let mesh = CloudMesh.make(puffs: shape.puffs)
+        let geometry = makeGeometry(mesh)
         geometries[shape] = geometry
+        meshes[shape] = mesh
         return geometry.copy() as! SCNGeometry
     }
 
@@ -197,6 +254,7 @@ import simd
         let z = CGFloat(CloudMesh.frontZ(puffs: shape.puffs, x: 0, y: shape.faceY + 0.04 * shape.faceScale))
         face.position = SCNVector3(0, CGFloat(shape.faceY), z - 0.035 * fs)
         face.scale = SCNVector3(fs, fs, fs)
+        faceBase = face.simdPosition; faceAnchor = SIMD3<Float>(0, shape.faceY, Float(z)); faceSize = Float(fs)
         body.addChildNode(face)
         let ink = Self.gloss(0.16, 0.1, 0.12), eyeR: CGFloat = 0.14
         for side in [-1.0, 1.0] as [CGFloat] {
@@ -253,10 +311,11 @@ import simd
         }
         if shape == .snowball {
             // Ear muffs: a band over the top and two soft pink pads.
-            Self.add(body, SCNTorus(ringRadius: 0.84, pipeRadius: 0.035), Self.matte(0.25, 0.31, 0.66), SCNVector3(0, 0.48, 0.05),
+            body.addChildNode(muffs)
+            Self.add(muffs, SCNTorus(ringRadius: 0.84, pipeRadius: 0.035), Self.matte(0.25, 0.31, 0.66), SCNVector3(0, 0.48, 0.05),
                      scale: SCNVector3(1, 1.05, 1), euler: SCNVector3(Double.pi / 2, 0, 0))
             for side in [-1.0, 1.0] as [CGFloat] {
-                Self.add(body, SCNSphere(radius: 0.17), Self.matte(0.95, 0.61, 0.69), SCNVector3(side * 0.8, 0.55, 0.05), scale: SCNVector3(0.6, 1, 1))
+                Self.add(muffs, SCNSphere(radius: 0.17), Self.matte(0.95, 0.61, 0.69), SCNVector3(side * 0.8, 0.55, 0.05), scale: SCNVector3(0.6, 1, 1))
             }
         }
     }

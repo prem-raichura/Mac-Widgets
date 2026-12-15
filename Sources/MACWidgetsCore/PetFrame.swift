@@ -35,6 +35,7 @@ public struct PetFrame: Equatable, Sendable {
     public func needsDraw(after last: PetFrame?) -> Bool {
         guard let last else { return true }
         if look != last.look || shape != last.shape || size != last.size || abs(blink - last.blink) > 0.02 { return true }
+        if rig.form != last.rig.form || rig.formFrom != last.rig.formFrom || abs(rig.formProgress - last.rig.formProgress) > 0.002 { return true }
         return PetRig.fields.contains { abs(rig[keyPath: $0] - last.rig[keyPath: $0]) > 0.002 }
     }
 }
