@@ -22,7 +22,7 @@ A free and native macOS app. No account needed, no ads, no tracking.
 ## Features
 
 - **22 widgets** for countdowns, habits, number goals, milestones, GitHub activity, music, weather, focus and moods
-- **Nimbus**, a fluffy 3D cloud that lives on your screen: it climbs your windows, sits on widgets, reacts to what you do and sleeps on the lock screen
+- **Nimbus**, a fluffy 3D cloud that lives on your screen: it climbs your windows, sits on widgets, changes shape (a ball, a parachute, wings and more), has moods and a personality you choose, reacts to what you do and sleeps on the lock screen
 - **Now Playing** for every player, in an app or in the browser
 - **Weather, moon and focus timer**, and **Year in Pixels** for your moods
 - **Widget Studio** for fonts, colours and photo backgrounds
