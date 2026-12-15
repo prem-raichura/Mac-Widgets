@@ -48,7 +48,8 @@ public struct PetNavigator: Sendable {
             for (b, to) in ledges.enumerated() where a != b {
                 // A jump: up to `rise` higher, at most `across` to the side.
                 let gap = max(from.minX, to.minX) - min(from.maxX, to.maxX)
-                if to.y - from.y <= rise, to.y != from.y || gap > 0, gap <= across {
+                // Where the Ledges overlap, only upward: a jump down there would go straight up and land back where it began.
+                if to.y - from.y <= rise, gap > 0 || to.y > from.y, gap <= across {
                     let depart: CGFloat, land: CGFloat
                     if gap <= 0 { depart = (max(from.minX, to.minX) + min(from.maxX, to.maxX)) / 2; land = depart }
                     // Aimed a little inside the far Ledge, so a jump never lands just past its end.

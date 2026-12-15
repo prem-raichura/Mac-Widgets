@@ -59,6 +59,8 @@ public struct PetBody: Sendable {
     public var fallCap: CGFloat?
     /// Nimbus's size at the last step: where it hangs beside a Wall that moved.
     private var lastSize: CGFloat = 88
+    /// How far below its Support the feet are: hanging from a Ledge they dangle below it.
+    public var depth: CGFloat { hold == .hanging ? Self.hangDepth * lastSize : 0 }
     public private(set) var hold: PetHold = .falling
     /// Seconds left before a hanging or clinging Nimbus lets go.
     public private(set) var gripLeft = 0.0
@@ -246,6 +248,7 @@ public struct PetBody: Sendable {
         if case .display = wall.owner, let ceiling = world.ceilings.first(where: { $0.holds(position.x) }) ?? world.ceilings.first {
             support = ceiling
             hold = .upsideDown
+            gripLeft = (Self.grip.lowerBound + Self.grip.upperBound) / 2     // A fresh grip up there.
             position = CGPoint(x: min(max(position.x, ceiling.minX), ceiling.maxX), y: ceiling.y)
         } else if let top = world.surfaces.first(where: { $0.owner == wall.owner && abs($0.y - wall.maxY) < 2 && $0.holds(inside) }) {
             support = top
@@ -299,7 +302,7 @@ public struct PetBody: Sendable {
     public mutating func supportResized(to new: PetSurface) {
         guard let old = support else { support = new; return }
         position.x = min(max(position.x + new.minX - old.minX, new.minX), new.maxX)
-        position.y = new.y
+        position.y = new.y - depth
         support = new
     }
 
@@ -324,7 +327,7 @@ public struct PetBody: Sendable {
         let near = pool.filter { abs($0.y - old.y) <= 30 && $0.holds(position.x) }.min { abs($0.y - old.y) < abs($1.y - old.y) }
         guard let new = near else { support = nil; return }
         if abs(new.width - old.width) <= 1 { position.x += new.minX - old.minX }
-        position.y = new.y
+        position.y = new.y - depth
         support = new
     }
 

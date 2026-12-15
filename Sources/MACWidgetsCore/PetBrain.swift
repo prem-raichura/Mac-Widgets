@@ -123,7 +123,14 @@ public struct PetBrain: Sendable {
         if !place.raised { weights[.rollFloor] = 0.6 }
         if place.stillSeconds >= 600 { weights[.stretchLong] = 40 }
         if place.onDock { weights[.dockSkate] = 1.2; weights[.dockRest] = 1 }
-        // Holding on, only what can be done from there.
+        if s.hour >= 21 { weights[.yawn, default: 0] *= 3 }
+        if s.songPlaying { weights[.dance] = 9 }
+        if s.weather == .snow { weights[.catchSnow] = 2 }
+        if let t = s.temperature, t < 0 { weights[.shiver] = 1.5 }
+        if let t = s.temperature, t > 30 { weights[.fan] = 1.5 }
+        if (s.battery ?? 1) < 0.2 && !s.charging { weights[.nap, default: 0] *= 3; weights[.yawn, default: 0] *= 2 }
+        if busy { for action in [PetActivity.run, .jump, .spin, .followPointer] { weights[action]? *= 0.25 } }
+        // Holding on, only what can be done from there, whatever the music, weather or time add.
         switch place.hold {
         case .upsideDown:
             weights = [.ceilingHang: 3, .ceilingWalk: 2, .swing: 1.5, .dropFromCeiling: 1.5, .lookDown: 1, .wave: 0.5, .sitUnderMenuBar: 1.2]
@@ -140,13 +147,6 @@ public struct PetBrain: Sendable {
             default: for action in [PetActivity.wallLean, .wallCling, .cornerSit, .ceilingHang, .ceilingWalk, .swing, .dropFromCeiling, .sitUnderMenuBar, .notchPeek] { weights[action] = nil }
             }
         }
-        if s.hour >= 21 { weights[.yawn, default: 0] *= 3 }
-        if s.songPlaying { weights[.dance] = 9 }
-        if s.weather == .snow { weights[.catchSnow] = 2 }
-        if let t = s.temperature, t < 0 { weights[.shiver] = 1.5 }
-        if let t = s.temperature, t > 30 { weights[.fan] = 1.5 }
-        if (s.battery ?? 1) < 0.2 && !s.charging { weights[.nap, default: 0] *= 3; weights[.yawn, default: 0] *= 2 }
-        if busy { for action in [PetActivity.run, .jump, .spin, .followPointer] { weights[action]? *= 0.25 } }
         if reduceMotion { for action in [PetActivity.jump, .spin, .run, .float, .puff, .rollFloor, .swing] { weights[action] = nil } }
         let holdingOn: Bool = switch place.hold { case .upsideDown, .clinging, .hanging: true; default: false }
         if !holdingOn, sinceRare >= 20 * 60, Double.random(in: 0..<1, using: &random) < 0.02 {

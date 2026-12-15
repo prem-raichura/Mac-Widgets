@@ -179,7 +179,7 @@ struct PetSenses {
         sinceWorld += dt
         // Off the Display it was on (carried, flung, placed): the new Display's Room at once, not at the next look.
         let room = lastScan.displays.first { $0.id == world.display }?.frame
-        if sinceWorld >= 0.5 || (room.map { !$0.insetBy(dx: -1, dy: -1).contains(body.position) } ?? false) { refreshWorld() }
+        if sinceWorld >= 0.5 || (room.map { !belongs(body.position, to: $0) } ?? false) { refreshWorld() }
         sinceRead += dt
         if sinceRead >= 1 { sinceRead = 0; readSignals() }
         sensePointer(dt)
@@ -199,6 +199,10 @@ struct PetSenses {
             // Swinging under the Ceiling: a little to and fro by the hands.
             if plan.activity == .swing, body.hold == .upsideDown { body.traverse(sin(planAge * 2.2) >= 0 ? 1 : -1) }
             body.step(dt, world: world, size: size)
+            if Self.ceilingPlay.contains(plan.activity), body.hold == .falling {
+                plan = PetPlan(activity: .dropFromCeiling, seconds: 8, direction: plan.direction, speed: 1); planAge = 0
+                body.fallCap = size * 6
+            }
             if wasFlying && body.support != nil {
                 if plan.activity == .thrown { nextPlan() }
                 else if [.dropFromCeiling, .slideDown].contains(plan.activity) { start(PetPlan(activity: .landPuff, seconds: 0.8, direction: plan.direction, speed: 1)) }
@@ -213,7 +217,7 @@ struct PetSenses {
         look = model.data.pet.look ?? PetLook.automatic(s, action: showing)
         shape = model.data.pet.shape ?? PetShape.automatic(s)
         var target = PetRig.target(for: showing, phase: planAge, signals: s)
-        if body.hold == .upsideDown { target.upsideDown = 1 }
+        target.upsideDown = body.hold == .upsideDown ? 1 : 0
         if var shake = wobble {
             shake.age += dt
             let fade = exp(-shake.age * 4)
@@ -406,9 +410,17 @@ struct PetSenses {
             body.velocity = CGPoint(x: Double(next.direction) * 50 * next.speed, y: 40)
         case .jump:
             jump()
+        case .pullUp:
+            if body.hold == .hanging { body.pullUp() } else { plan.activity = .sit }
         default:
-            if body.support != nil && !next.activity.moves { body.velocity.x = 0 }
+            break
         }
+    }
+
+    /// A point is on a Display inside its frame, or above it while Nimbus flies (thrown up, it comes back down).
+    private func belongs(_ point: CGPoint, to frame: CGRect) -> Bool {
+        if frame.insetBy(dx: -1, dy: -1).contains(point) { return true }
+        return body.support == nil && !held && point.y > frame.maxY && point.x >= frame.minX - 1 && point.x <= frame.maxX + 1
     }
 
     /// Walking along the floor into the edge of the screen, with another Display next door: over onto that one's floor,
@@ -526,7 +538,8 @@ struct PetSenses {
         var scan = senses.scan()
         if scan.displays.isEmpty { scan.displays = [DesktopScan.Display(id: world.display, frame: world.screen, visible: world.screen, notch: nil)] }
         // The Room of the Display Nimbus is on; outside every Display, the one it was on, else the main one.
-        let inside = scan.displays.first { $0.frame.insetBy(dx: -1, dy: -1).contains(body.position) }
+        let mine = scan.displays.filter { $0.id == world.display } + scan.displays.filter { $0.id != world.display }
+        let inside = mine.first { belongs(body.position, to: $0.frame) }
         let here = inside ?? scan.displays.first { $0.id == world.display } ?? scan.displays[0]
         // The Dock's icons change rarely: read again every 5 s, or when the Dock grew or shrank.
         if time - iconsReadAt >= 5 || here.visible.minY != iconsFloor { icons = senses.dockIcons(); iconsReadAt = time; iconsFloor = here.visible.minY }
@@ -594,6 +607,7 @@ struct PetSenses {
     /// A Route being carried out, while exploring.
     private var trip: PetTrip?
     private var stillFor = 0.0
+    private static let ceilingPlay: Set<PetActivity> = [.ceilingHang, .ceilingWalk, .swing, .sitUnderMenuBar, .notchPeek]
     /// The Dock's icons, as last read.
     private var icons: [CGRect] = [], iconsReadAt = -100.0, iconsFloor = CGFloat.nan
     /// What Nimbus shows now: the plan, or what the trip is doing.
@@ -637,7 +651,7 @@ struct PetSenses {
         switch lose.kind {
         case .minimized where lose.age < 0.3:
             // Down with the Window as it shrinks away.
-            if var support = body.support { support.y -= 700 * dt; body.support = support; body.position.y = support.y }
+            if var support = body.support { support.y -= 700 * dt; body.support = support; body.position.y = support.y - body.depth }
         case .closed where lose.age < 0.25:
             break
         default:

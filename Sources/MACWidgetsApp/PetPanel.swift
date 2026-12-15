@@ -77,6 +77,12 @@ import SceneKit
         shownOn = nil      // Nimbus's view is placed again at the next frame.
     }
 
+    /// The panel Nimbus's view belongs in. While it is being dragged it stays where the drag began: moving the view
+    /// to another window then would lose the rest of the drag, and the release with it.
+    static func viewHome(display: UInt32, shownOn: UInt32?, held: Bool) -> UInt32 {
+        held ? (shownOn ?? display) : display
+    }
+
     /// Which panels to make, close, or move to a changed Display frame.
     static func panelChanges(screens: [UInt32: CGRect], panels: [UInt32: CGRect]) -> (add: [UInt32], remove: [UInt32], resize: [UInt32]) {
         (add: screens.keys.filter { panels[$0] == nil }.sorted(),
@@ -94,15 +100,16 @@ import SceneKit
     }
 
     private func draw(_ rig: PetRig, blink: Double, look: PetLook, shape: PetShape, dt: Double) {
-        guard let view, let stage, let panel = panels[controller.display] ?? panels.values.first else { return }
+        let home = Self.viewHome(display: controller.display, shownOn: shownOn, held: controller.held)
+        guard let view, let stage, let panel = panels[home] ?? panels.values.first else { return }
         time += dt
-        // Nimbus moved to another Display: its view moves to that Display's panel.
-        if shownOn != controller.display {
+        // Nimbus moved to another Display: its view moves to that Display's panel (after a drag, once let go).
+        if shownOn != home {
             if let old = shownOn.flatMap({ panels[$0] }) { old.ignoresMouseEvents = true; old.contentView?.layer?.mask = nil }
             view.removeFromSuperview()
             panel.contentView?.addSubview(view)
             panel.contentView?.layer?.mask = nil
-            shownOn = controller.display; shownCover = []
+            shownOn = home; shownCover = []
         }
         Self.show(controller.visible, panel: panel, view: view)
         guard controller.visible else { return }
