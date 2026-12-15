@@ -235,13 +235,14 @@ struct PetSenses {
         motion.step(toward: target, spring: [.hop, .party, .cheer, .surprised].contains(showing) ? .snappy : .gentle, dt: dt)
         let blink = blinker.step(dt: dt, random: &random)
         let moving = body.support == nil || body.velocity != .zero || held
-        frameRate = visible ? (moving || trip != nil || arriving != nil || !showing.isStill ? 60 : 12) : 0
+        isLively = moving || trip != nil || arriving != nil || !showing.isStill
+        frameRate = visible ? (isLively ? 60 : 12) : 0
         // Saving energy (Low Power Mode, heat, a low battery): at most 30 frames a second.
         if signals?.energySaving == true { frameRate = min(frameRate, 30) }
         // How lively the last ten minutes were, in ten-second buckets.
         let bucket = Int(time / 10) % lively.count
         if bucket != livelyBucket { lively[bucket] = 0; livelyBucket = bucket }
-        if frameRate == 60 { lively[bucket] += dt }
+        if isLively && visible { lively[bucket] += dt }
         onFrame?(motion.rig, blink, look, shape, dt)
     }
 
@@ -338,7 +339,8 @@ struct PetSenses {
         new.nightSleep = model.data.pet.sleepsAtNight
         new.lowPower = senses.lowPower(); new.dark = senses.dark()
         // Working without a five-minute break: with the switch on, a stretch every ninety minutes.
-        let elapsed = time - lastRead; lastRead = time
+        let now = clock(), elapsed = lastRead.map { max(0, now.timeIntervalSince($0)) } ?? 0
+        lastRead = now
         workFor = away < 300 ? workFor + elapsed : 0
         if workFor >= Self.longWork {
             workFor = 0
@@ -350,7 +352,7 @@ struct PetSenses {
             if (body.support == nil && !body.floating) || held { waiting += events } else { tell(events) }
         }
         signals = new
-        if pendingWork { pendingWork = false; tell([.longWork]) }
+        if pendingWork && visible { pendingWork = false; tell([.longWork]) }
         // Pausing the round puts the book away at once. (The night switch acts through the bedtime and morning news.)
         if [.read, .glance].contains(plan.activity) && !new.isFocusing { nextPlan() }
     }
@@ -394,9 +396,20 @@ struct PetSenses {
 
     /// When the Mac last locked.
     private var lockedAt: Date?
+    /// When the Mac began to sleep (without a lock it is the only sign of time away).
+    private var sleptAt: Date?
+
+    /// The screens woke. After a sleep it wakes where it curled up; after only the display slept, where it is.
+    /// With the Mac locked, the unlock wakes it instead.
+    func screensWoke() {
+        guard !locked else { return }
+        wakeUp(restoring: sleptAt != nil)
+    }
 
     /// The Mac is about to sleep: curl up under the blanket, at most `within` seconds.
     func curlUp(within: Double) {
+        sleptAt = sleptAt ?? clock()
+        remember()
         guard visible, !held else { return }
         trip = nil; body.velocity.x = 0
         start(PetPlan(activity: .curlUp, seconds: within + 0.5, direction: plan.direction, speed: 1))
@@ -406,27 +419,34 @@ struct PetSenses {
     private func remember() {
         let hold: PetMemory.Hold = body.pinned != nil ? .hovering : body.hold == .upsideDown ? .upsideDown : .standing
         let memory = PetMemory(display: world.display, spot: body.position, hold: hold, mood: nil)
-        model.update { $0.pet.memory = memory }
+        model.keepPetMemory(memory)
     }
 
     /// Back after an unlock or a sleep: a dot where Nimbus was breathes and grows into it; it stretches, looks round,
     /// and waves, but only after half an hour or more away (otherwise a happy hop).
-    func wakeUp() {
+    func wakeUp(restoring: Bool = true) {
         guard !held else { return }
-        let away = lockedAt.map { clock().timeIntervalSince($0) } ?? 0
-        lockedAt = nil
+        // Away since the earlier of the lock and the sleep.
+        let since = [lockedAt, sleptAt].compactMap { $0 }.min()
+        let away = since.map { clock().timeIntervalSince($0) } ?? 0
+        lockedAt = nil; sleptAt = nil
         refreshWorld()
         trip = nil; losing = nil; wobble = nil
-        body.letGo(); body.velocity = .zero
+        if restoring || body.support == nil { body.letGo() }
+        body.velocity = .zero
         let floor = world.surfaces[0]
-        if let memory = model.data.pet.memory, memory.display == world.display {
+        if restoring, let memory = model.petMemory, memory.display == world.display {
             if memory.hold == .hovering {
                 body.hover(at: memory.spot)
+            } else if memory.hold == .upsideDown, let ceiling = world.ceilings.first(where: { $0.holds(memory.spot.x) }) {
+                body.position = memory.spot; body.hang(from: ceiling)
             } else if let ledge = world.surfaces.first(where: { abs($0.y - memory.spot.y) < 2 && $0.holds(memory.spot.x) }) {
                 body.position = memory.spot; body.support = ledge
             } else {
                 body.position = CGPoint(x: min(max(memory.spot.x, floor.minX + size / 2), floor.maxX - size / 2), y: floor.y); body.support = floor
             }
+        } else if !restoring, body.support != nil || body.pinned != nil {
+            // Only the screens slept: it wakes where it is.
         } else {
             body.position = CGPoint(x: min(max(body.position.x, floor.minX + size / 2), floor.maxX - size / 2), y: floor.y); body.support = floor
         }
@@ -786,9 +806,11 @@ struct PetSenses {
     private var trip: PetTrip?
     private var stillFor = 0.0
     /// Working without a break, in seconds; and when the signals were last read.
-    private var workFor = 0.0, lastRead = 0.0, pendingWork = false
+    private var workFor = 0.0, lastRead: Date?, pendingWork = false
     static let longWork: Double = 90 * 60
     private var lively = [Double](repeating: 0, count: 60), livelyBucket = 0
+    /// Moving or gesturing now (drawn many times a second), whatever the frame-rate cap.
+    private(set) var isLively = false
     /// The share of the last ten minutes (at least one) Nimbus was lively.
     var livelyShare: Double { lively.reduce(0, +) / min(600, max(60, time)) }
     private static let ceilingPlay: Set<PetActivity> = [.ceilingHang, .ceilingWalk, .swing, .sitUnderMenuBar, .notchPeek]

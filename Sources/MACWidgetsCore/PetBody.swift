@@ -136,6 +136,15 @@ public struct PetBody: Sendable {
     /// Where the owner put Nimbus down in the air: it hovers there until picked up again.
     public private(set) var pinned: CGPoint?
 
+    /// Back under a Ceiling, holding on with a fresh grip (waking where it was).
+    public mutating func hang(from ceiling: PetSurface) {
+        support = ceiling
+        hold = .upsideDown
+        position = CGPoint(x: min(max(position.x, ceiling.minX), ceiling.maxX), y: ceiling.y)
+        velocity = .zero
+        gripLeft = (Self.grip.lowerBound + Self.grip.upperBound) / 2
+    }
+
     /// Put down in the air: hover right here.
     public mutating func hover(at point: CGPoint) {
         support = nil

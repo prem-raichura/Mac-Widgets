@@ -22,6 +22,7 @@ import SceneKit
     private var shownCover: [CGRect] = []
     /// An Entrance was drawn last time: one more picture ends it cleanly.
     private var wasEntering = false
+    private var sleepGate = PetSleepGate()
 
     init(model: AppModel, controller: PetController, openPetPage: @escaping () -> Void) {
         self.model = model; self.controller = controller; self.openPetPage = openPetPage
@@ -136,11 +137,8 @@ import SceneKit
         }
         // A new picture only when something visible changed, after the move so a new size is in place.
         // Breathing while still is the layer's job.
-        let frame = PetFrame(rig: rig, blink: blink, look: look, shape: shape, size: controller.size, still: controller.frameRate < 60)
+        let frame = PetFrame(rig: rig, blink: blink, look: look, shape: shape, size: controller.size, still: !controller.isLively)
         view.breathe(frame.breathing)
-        // Kept out of screen sharing, recordings and screenshots only when the owner asks.
-        let sharing: NSWindow.SharingType = model.data.pet.hidesWhileSharing ? .none : .readOnly
-        for window in panels.values where window.sharingType != sharing { window.sharingType = sharing }
         let entering = controller.entranceFrame
         guard gate.shouldDraw(frame, dt: dt, visible: true, surfaceChanged: view.wantsPicture || entering != nil || wasEntering) else { return }
         stage.reshape(shape, look: look)
@@ -257,11 +255,16 @@ import SceneKit
     @objc private func spaceChanged() { controller.spaceChanged(); if controller.entranceFrame != nil { view?.isHidden = true } }
     @objc private func unlocked() { controller.setLocked(false) }
     @objc private func sleep() { link?.isPaused = true }
-    @objc private func wake() { last = 0; link?.isPaused = false; controller.screensChanged(); if !controller.locked { controller.wakeUp() } }
+    @objc private func wake() { sleepGate.woke(); last = 0; link?.isPaused = false; controller.screensChanged(); controller.screensWoke() }
     /// The Mac is going to sleep: Nimbus curls up for a second, then drawing stops.
     @objc private func willSleep() {
         controller.curlUp(within: 1.0)
-        DispatchQueue.main.asyncAfter(deadline: .now() + 1.0) { [weak self] in self?.link?.isPaused = true }
+        // Stop drawing a second later, unless the Mac woke meanwhile (that clock stops during sleep).
+        let token = sleepGate.willSleep()
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1.0) { [weak self] in
+            guard let self, self.sleepGate.shouldPause(token) else { return }
+            self.link?.isPaused = true
+        }
     }
     @objc private func screensChanged() {
         arrangePanels()
@@ -293,6 +296,14 @@ import SceneKit
     @objc private func toggleOutline() { model.update { $0.pet.showsWhatItSees.toggle() } }
     @objc private func hideForAnHour() { model.hidePet(for: 3600) }
     @objc private func showSettings() { openPetPage() }
+}
+
+/// A pause planned for when the Mac sleeps holds only if no wake came in between.
+struct PetSleepGate {
+    private var current = 0, awake = true
+    mutating func willSleep() -> Int { current += 1; awake = false; return current }
+    mutating func woke() { current += 1; awake = true }
+    func shouldPause(_ token: Int) -> Bool { token == current && !awake }
 }
 
 /// The 3D view: hands mouse presses, drags and right clicks to the screen.

@@ -38,11 +38,10 @@ public struct PetSettings: Codable, Equatable, Sendable {
     public var calm = false
     /// How Nimbus arrives on another desktop; nil picks one at random, never the same twice in a row.
     public var entrance: PetEntrance?
-    /// Where Nimbus was when the Mac locked, to wake there.
-    public var memory: PetMemory?
     /// After 90 minutes of work without a break, Nimbus suggests a stretch. Off unless switched on.
     public var breakReminder = false
-    /// Keeps Nimbus out of screen sharing, recordings and screenshots. Off: it can be captured like any window.
+    /// "Hide while I share my screen": Nimbus is not shown at all while this is on (macOS gives no sure way to
+    /// keep a window out of sharing and recordings, so it simply hides).
     public var hidesWhileSharing = false
     /// The app version seen at the last start: a newer one gets a small celebration, once.
     public var seenVersion: String?
@@ -59,10 +58,10 @@ public struct PetSettings: Codable, Equatable, Sendable {
     public init() {}
 
     public func isShown(at date: Date, locked: Bool, fullScreen: Bool) -> Bool {
-        roams && !locked && !fullScreen && (hiddenUntil.map { $0 <= date } ?? true)
+        roams && !locked && !fullScreen && !hidesWhileSharing && (hiddenUntil.map { $0 <= date } ?? true)
     }
 
-    private enum CodingKeys: String, CodingKey { case name, roams, size, quietFocus, hiddenUntil, look, shape, sleepsOnSaver, seesSystem, usesWindows, usesWidgets, climbs, showsWhatItSees, sleepsAtNight, calm, entrance, memory, breakReminder, hidesWhileSharing, seenVersion }
+    private enum CodingKeys: String, CodingKey { case name, roams, size, quietFocus, hiddenUntil, look, shape, sleepsOnSaver, seesSystem, usesWindows, usesWidgets, climbs, showsWhatItSees, sleepsAtNight, calm, entrance, breakReminder, hidesWhileSharing, seenVersion }
 
     public init(from decoder: any Decoder) throws {
         let values = try decoder.container(keyedBy: CodingKeys.self)
@@ -84,7 +83,6 @@ public struct PetSettings: Codable, Equatable, Sendable {
         sleepsAtNight = values.value(.sleepsAtNight, or: true)
         calm = values.value(.calm, or: false)
         entrance = try? values.decodeIfPresent(PetEntrance.self, forKey: .entrance)
-        memory = try? values.decodeIfPresent(PetMemory.self, forKey: .memory)
         breakReminder = values.value(.breakReminder, or: false)
         hidesWhileSharing = values.value(.hidesWhileSharing, or: false)
         seenVersion = try? values.decodeIfPresent(String.self, forKey: .seenVersion)
@@ -108,7 +106,6 @@ public struct PetSettings: Codable, Equatable, Sendable {
         try values.encode(sleepsAtNight, forKey: .sleepsAtNight)
         try values.encode(calm, forKey: .calm)
         try values.encodeIfPresent(entrance, forKey: .entrance)
-        try values.encodeIfPresent(memory, forKey: .memory)
         try values.encode(breakReminder, forKey: .breakReminder)
         try values.encode(hidesWhileSharing, forKey: .hidesWhileSharing)
         try values.encodeIfPresent(seenVersion, forKey: .seenVersion)

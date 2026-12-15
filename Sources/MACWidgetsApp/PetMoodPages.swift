@@ -4,6 +4,23 @@ import MACWidgetsScenes
 import SceneKit
 import SwiftUI
 
+/// Tells which window the page is in, once it has one: Nimbus walks to that window.
+final class PetWindowReader: NSView {
+    private let found: (CGRect) -> Void
+    init(found: @escaping (CGRect) -> Void) { self.found = found; super.init(frame: .zero) }
+    required init?(coder: NSCoder) { fatalError("not used") }
+    override func viewDidMoveToWindow() {
+        super.viewDidMoveToWindow()
+        if let window { found(window.frame) }
+    }
+}
+
+struct PetWindowReporter: NSViewRepresentable {
+    let found: (CGRect) -> Void
+    func makeNSView(context: Context) -> PetWindowReader { PetWindowReader(found: found) }
+    func updateNSView(_ view: PetWindowReader, context: Context) {}
+}
+
 struct PetPage: View {
     let model: AppModel
     let gitHub: GitHubAccount
@@ -25,10 +42,8 @@ struct PetPage: View {
             .frame(width: 344)
             panel.frame(maxWidth: 400, alignment: .leading).vibePanel(model.data.studio.vibe)
         }
-        .onAppear {
-            draft = pet.name
-            if let frame = NSApp.keyWindow?.frame { NotificationCenter.default.post(name: PetScreen.petPageOpened, object: NSValue(rect: frame)) }
-        }
+        .onAppear { draft = pet.name }
+        .background(PetWindowReporter { frame in NotificationCenter.default.post(name: PetScreen.petPageOpened, object: NSValue(rect: frame)) })
     }
 
     private var panel: some View {
@@ -81,8 +96,15 @@ struct PetPage: View {
                 .toggleStyle(.switch)
             Toggle(isOn: binding(\.breakReminder)) { Text("Reminds me to take a break after 90 minutes").frame(maxWidth: .infinity, alignment: .leading) }
                 .toggleStyle(.switch)
-            Toggle(isOn: binding(\.hidesWhileSharing)) { Text("Hidden from screen sharing and screenshots").frame(maxWidth: .infinity, alignment: .leading) }
-                .toggleStyle(.switch)
+            Toggle(isOn: binding(\.hidesWhileSharing)) {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("Hide while I share my screen")
+                    Text("\(pet.name) stays hidden until you switch this off.")
+                        .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+            }
+            .toggleStyle(.switch)
             Toggle(isOn: binding(\.calm)) {
                 VStack(alignment: .leading, spacing: 2) {
                     Text("Calm")

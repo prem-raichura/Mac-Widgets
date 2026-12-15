@@ -106,6 +106,10 @@ final class AppModel {
     }
 
     /// `quietly` is for changes that nobody made by hand. They must not interrupt anyone when they fail.
+    /// Where Nimbus was at the last lock or sleep. Its own file: saving it reloads no widgets.
+    var petMemory: PetMemory? { store.loadPetMemory() }
+    func keepPetMemory(_ memory: PetMemory) { try? store.savePetMemory(memory) }
+
     @discardableResult
     func update(quietly: Bool = false, _ change: (inout AppData) -> Void) -> Bool {
         var next = data
