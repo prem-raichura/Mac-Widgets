@@ -4,6 +4,8 @@ All notable changes to MAC Widgets. Versions follow [Semantic Versioning](https:
 
 ## Unreleased
 
+## 2.10.0 (2026-12-15)
+
 ### Added
 
 - Nimbus treats your Mac as its room. It climbs the sides of windows and the screen, hangs and swings from the top of the screen, sits on window edges with its legs dangling, lies down on wide windows, and rides a window you drag. When a window under it closes or is minimized, it falls and lands on the next thing below.
