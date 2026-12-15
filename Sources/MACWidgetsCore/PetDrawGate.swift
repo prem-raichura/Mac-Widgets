@@ -6,10 +6,14 @@ public struct PetDrawGate: Sendable {
     public static let warmUp = 4.0
     /// A change of look or shape blends over this long.
     public static let blend = 1.5
+    /// At most this many pictures a second once warmed up: each costs the Mac a millisecond or more, and 30 look smooth
+    /// while the place on the screen keeps moving 60 times a second.
+    public static let mostPerSecond = 30.0
 
     private var drawn: PetFrame?
     private var seen = 0.0
     private var fullUntil = PetDrawGate.warmUp
+    private var lastPicture = -1.0
 
     public init() {}
 
@@ -18,8 +22,11 @@ public struct PetDrawGate: Sendable {
         guard visible else { return false }
         seen += dt
         if let drawn, frame.look != drawn.look || frame.shape != drawn.shape { fullUntil = max(fullUntil, seen + Self.blend) }
-        let draw = seen <= fullUntil || surfaceChanged || frame.movesOnItsOwn || frame.needsDraw(after: drawn)
-        if draw { drawn = frame }
+        let full = seen <= fullUntil || surfaceChanged
+        let wanted = full || frame.movesOnItsOwn || frame.needsDraw(after: drawn)
+        // Within a thirtieth of a second of the last picture, wait for the next frame (a little slack for clock jitter).
+        let draw = wanted && (full || seen - lastPicture >= 1 / Self.mostPerSecond - 0.004)
+        if draw { drawn = frame; lastPicture = seen }
         return draw
     }
 }
