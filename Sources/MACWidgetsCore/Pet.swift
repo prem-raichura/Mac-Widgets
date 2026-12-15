@@ -36,6 +36,8 @@ public struct PetSettings: Codable, Equatable, Sendable {
     public var sleepsAtNight = true
     /// Calm: lively at most about two minutes in every ten, which saves battery.
     public var calm = false
+    /// How Nimbus arrives on another desktop; nil picks one at random, never the same twice in a row.
+    public var entrance: PetEntrance?
 
     /// Never empty, never too long.
     public var name: String {
@@ -52,7 +54,7 @@ public struct PetSettings: Codable, Equatable, Sendable {
         roams && !locked && !fullScreen && (hiddenUntil.map { $0 <= date } ?? true)
     }
 
-    private enum CodingKeys: String, CodingKey { case name, roams, size, quietFocus, hiddenUntil, look, shape, sleepsOnSaver, seesSystem, usesWindows, usesWidgets, climbs, showsWhatItSees, sleepsAtNight, calm }
+    private enum CodingKeys: String, CodingKey { case name, roams, size, quietFocus, hiddenUntil, look, shape, sleepsOnSaver, seesSystem, usesWindows, usesWidgets, climbs, showsWhatItSees, sleepsAtNight, calm, entrance }
 
     public init(from decoder: any Decoder) throws {
         let values = try decoder.container(keyedBy: CodingKeys.self)
@@ -73,6 +75,7 @@ public struct PetSettings: Codable, Equatable, Sendable {
         showsWhatItSees = values.value(.showsWhatItSees, or: false)
         sleepsAtNight = values.value(.sleepsAtNight, or: true)
         calm = values.value(.calm, or: false)
+        entrance = try? values.decodeIfPresent(PetEntrance.self, forKey: .entrance)
     }
 
     public func encode(to encoder: any Encoder) throws {
@@ -92,6 +95,7 @@ public struct PetSettings: Codable, Equatable, Sendable {
         try values.encode(showsWhatItSees, forKey: .showsWhatItSees)
         try values.encode(sleepsAtNight, forKey: .sleepsAtNight)
         try values.encode(calm, forKey: .calm)
+        try values.encodeIfPresent(entrance, forKey: .entrance)
     }
 }
 

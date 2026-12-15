@@ -486,6 +486,38 @@ import simd
         scene.rootNode.addChildNode(camera)
     }
 
+    /// An Entrance in progress: Nimbus's visibility, offset, size and turn, and the prop it comes out of. Nil ends it.
+    public func entrance(_ frame: PetEntranceFrame?) {
+        guard let frame else {
+            nimbus.opacity = 1; nimbus.position = SCNVector3(0, 0, 0); nimbus.scale = SCNVector3(1, 1, 1)
+            entranceProps.values.forEach { $0.isHidden = true }
+            showsProp = false
+            return
+        }
+        nimbus.opacity = CGFloat(frame.shown)
+        nimbus.position = SCNVector3(CGFloat(frame.offsetX), CGFloat(frame.offsetY), 0)
+        nimbus.scale = SCNVector3(CGFloat(frame.scale), CGFloat(frame.scale), CGFloat(frame.scale))
+        nimbus.eulerAngles.z += CGFloat(frame.spin)
+        for (kind, node) in entranceProps where kind != frame.prop { node.isHidden = true }
+        if let kind = frame.prop, frame.propShown > 0 {
+            let node = entranceProps[kind] ?? {
+                let made = NimbusProps.entrance(kind, ground: NimbusNode.feetBottom(nimbus.shape))
+                scene.rootNode.addChildNode(made); entranceProps[kind] = made
+                return made
+            }()
+            node.isHidden = false
+            node.opacity = CGFloat(frame.propShown)
+            NimbusProps.open(node, kind, frame.propOpen)
+            showsProp = true
+        } else {
+            if let kind = frame.prop { entranceProps[kind]?.isHidden = true }
+            showsProp = false
+        }
+    }
+    /// Whether an Entrance prop is showing now.
+    public private(set) var showsProp = false
+    private var entranceProps: [EntranceProp: SCNNode] = [:]
+
     /// Swaps the body for another shape, keeping its place in the scene.
     public func reshape(_ shape: PetShape, look: PetLook) {
         guard shape != nimbus.shape else { return }

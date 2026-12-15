@@ -4,6 +4,9 @@ All notable changes to MAC Widgets. Versions follow [Semantic Versioning](https:
 
 ## Unreleased
 
+<!-- 2.11 (branch companion-2.11) -->
+- Switching to another desktop, Nimbus arrives through a door, a portal, an elevator, a cloud, a tunnel, a fold, a curtain, as a rolling ball or as a paper plane: chosen in Vibe > Pet, or at random and never the same twice in a row. With Reduce Motion it simply fades in.
+
 ### Added
 
 - Nimbus treats your Mac as its room. It climbs the sides of windows and the screen, hangs and swings from the top of the screen, sits on window edges with its legs dangling, lies down on wide windows, and rides a window you drag. When a window under it closes or is minimized, it falls and lands on the next thing below.

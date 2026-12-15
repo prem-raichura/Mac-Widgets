@@ -6,6 +6,70 @@ import SceneKit
 public enum PropKind: String, Hashable, Sendable, CaseIterable { case book, umbrella, heart, confetti, sparkles }
 
 @MainActor enum NimbusProps {
+    /// The prop of an Entrance, standing on the ground line (`ground`, in body units). Opened by `open(_:_:_:)`.
+    static func entrance(_ kind: EntranceProp, ground: Float) -> SCNNode {
+        let node = SCNNode(), g = CGFloat(ground)
+        node.name = "entrance.\(kind.rawValue)"
+        let frame = NimbusNode.matte(0.95, 0.93, 0.9), soft = NimbusNode.matte(0.78, 0.74, 0.95)
+        switch kind {
+        case .door:
+            // Behind Nimbus and a little larger than it, so it steps out of the doorway.
+            node.position = SCNVector3(0, 0, -0.7)
+            for x in [-0.98, 0.98] { NimbusNode.add(node, SCNBox(width: 0.1, height: 2.3, length: 0.12, chamferRadius: 0.03), frame, SCNVector3(x, g + 1.15, 0)) }
+            NimbusNode.add(node, SCNBox(width: 2.06, height: 0.12, length: 0.12, chamferRadius: 0.03), frame, SCNVector3(0, g + 2.3, 0))
+            NimbusNode.add(node, SCNPlane(width: 1.86, height: 2.24), NimbusNode.constant(1, 0.9, 0.7), SCNVector3(0, g + 1.12, -0.03)).name = "light"
+            let hinge = SCNNode(); hinge.name = "leaf"; hinge.position = SCNVector3(-0.93, g + 1.12, 0.02); node.addChildNode(hinge)
+            NimbusNode.add(hinge, SCNBox(width: 1.86, height: 2.24, length: 0.05, chamferRadius: 0.01), soft, SCNVector3(0.93, 0, 0))
+        case .portal:
+            node.position = SCNVector3(0, g + 0.85, -0.3)
+            NimbusNode.add(node, SCNTorus(ringRadius: 0.78, pipeRadius: 0.06), NimbusNode.constant(0.62, 0.56, 1), SCNVector3(0, 0, 0), euler: SCNVector3(CGFloat.pi / 2, 0, 0))
+            let glow = SCNPlane(width: 1.5, height: 1.5); glow.cornerRadius = 0.75
+            NimbusNode.add(node, glow, NimbusNode.constant(0.55, 0.5, 1, 0.45), SCNVector3(0, 0, -0.02))
+        case .elevator:
+            node.position = SCNVector3(0, 0, -0.9)
+            NimbusNode.add(node, SCNBox(width: 2.1, height: 2.4, length: 0.6, chamferRadius: 0.06), frame, SCNVector3(0, g + 1.2, 0))
+            for (name, x) in [("left", -0.49), ("right", 0.49)] {
+                NimbusNode.add(node, SCNBox(width: 0.97, height: 2.2, length: 0.04, chamferRadius: 0.01), soft, SCNVector3(x, g + 1.15, 0.32)).name = name
+            }
+        case .tunnel:
+            node.position = SCNVector3(0, g + 0.01, 0.1)
+            NimbusNode.add(node, SCNTorus(ringRadius: 0.7, pipeRadius: 0.08), NimbusNode.constant(0.62, 0.56, 1), SCNVector3(0, 0, 0))
+            NimbusNode.add(node, SCNCylinder(radius: 0.68, height: 0.01), NimbusNode.constant(0.12, 0.08, 0.25), SCNVector3(0, -0.005, 0))
+        case .fold:
+            node.position = SCNVector3(-0.8, g + 0.85, 1.4)      // In front of the whole of Nimbus, face included.
+            let sheet = SCNPlane(width: 1.6, height: 1.7); sheet.firstMaterial = NimbusNode.constant(0.8, 0.76, 1, 0.85)
+            sheet.firstMaterial?.isDoubleSided = true
+            let hinge = SCNNode(); hinge.name = "sheet"; node.addChildNode(hinge)
+            let leaf = SCNNode(geometry: sheet); leaf.position = SCNVector3(0.8, 0, 0); hinge.addChildNode(leaf)
+        case .curtain:
+            node.position = SCNVector3(0, g + 0.95, 1.4)      // In front of the whole of Nimbus, face included.
+            for (name, x) in [("left", -0.62), ("right", 0.62)] {
+                let cloth = SCNPlane(width: 1.25, height: 2.1); cloth.firstMaterial = NimbusNode.matte(0.62, 0.46, 0.86); cloth.firstMaterial?.isDoubleSided = true
+                let side = SCNNode(geometry: cloth); side.name = name; side.position = SCNVector3(x, 0, 0); node.addChildNode(side)
+            }
+        }
+        return node
+    }
+
+    /// How open an Entrance prop is, 0 shut to 1 open.
+    static func open(_ node: SCNNode, _ kind: EntranceProp, _ amount: Double) {
+        let a = CGFloat(amount)
+        switch kind {
+        case .door:
+            node.childNode(withName: "leaf", recursively: false)?.eulerAngles.y = -a * 1.7
+            node.childNode(withName: "light", recursively: false)?.opacity = a
+        case .portal: node.scale = SCNVector3(0.3 + 0.7 * a, 0.3 + 0.7 * a, 1)
+        case .elevator:
+            node.childNode(withName: "left", recursively: false)?.position.x = -0.49 - a * 0.95
+            node.childNode(withName: "right", recursively: false)?.position.x = 0.49 + a * 0.95
+        case .tunnel: break
+        case .fold: node.childNode(withName: "sheet", recursively: false)?.eulerAngles.y = -a * .pi / 2
+        case .curtain:
+            node.childNode(withName: "left", recursively: false)?.position.x = -0.62 - a * 0.75
+            node.childNode(withName: "right", recursively: false)?.position.x = 0.62 + a * 0.75
+        }
+    }
+
     /// Where a prop hangs: on the body (it moves with breathing and squash) or on Nimbus as a whole.
     static func onBody(_ kind: PropKind) -> Bool { kind == .book || kind == .sparkles }
 

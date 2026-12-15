@@ -176,6 +176,7 @@ struct PetSenses {
         // The Window under Nimbus every frame; the whole desktop twice a second.
         rideSupportWindow(dt)
         loseSupport(dt)
+        if var a = arriving { a.age += dt; arriving = a.age >= a.duration ? nil : a }
         sinceWorld += dt
         // Off the Display it was on (carried, flung, placed): the new Display's Room at once, not at the next look.
         let room = lastScan.displays.first { $0.id == world.display }?.frame
@@ -229,7 +230,7 @@ struct PetSenses {
         motion.step(toward: target, spring: [.hop, .party, .cheer, .surprised].contains(showing) ? .snappy : .gentle, dt: dt)
         let blink = blinker.step(dt: dt, random: &random)
         let moving = body.support == nil || body.velocity != .zero || held
-        frameRate = visible ? (moving || trip != nil || !showing.isStill ? 60 : 12) : 0
+        frameRate = visible ? (moving || trip != nil || arriving != nil || !showing.isStill ? 60 : 12) : 0
         // How lively the last ten minutes were, in ten-second buckets.
         let bucket = Int(time / 10) % lively.count
         if bucket != livelyBucket { lively[bucket] = 0; livelyBucket = bucket }
@@ -316,6 +317,33 @@ struct PetSenses {
         signals = new
         // Pausing the round puts the book away at once. (The night switch acts through the bedtime and morning news.)
         if [.read, .glance].contains(plan.activity) && !new.isFocusing { nextPlan() }
+    }
+
+    /// Another desktop (Space) is showing. macOS tells only after the switch: Nimbus is hidden at once, set down on the
+    /// floor below where it was, and arrives with an Entrance (a fade with Reduce Motion). Carried, it simply comes along.
+    func spaceChanged() {
+        guard !held else { return }
+        let x = body.position.x
+        refreshWorld()
+        trip = nil; losing = nil; wobble = nil
+        let floor = world.surfaces[0]
+        body.letGo(); body.velocity = .zero
+        body.position = CGPoint(x: min(max(x, floor.minX + size / 2), floor.maxX - size / 2), y: floor.y)
+        body.support = floor
+        if senses.reduceMotion() {
+            arriving = (nil, 0, PetEntranceFrame.fadeDuration)
+        } else {
+            let kind = model.data.pet.entrance ?? PetEntrance.pick(previous: lastEntrance, random: &random)
+            lastEntrance = kind
+            arriving = (kind, 0, kind.duration)
+        }
+        start(PetPlan(activity: .lookAround, seconds: (arriving?.duration ?? 1) + 0.6, direction: plan.direction, speed: 1))
+    }
+    private(set) var lastEntrance: PetEntrance?
+    private var arriving: (kind: PetEntrance?, age: Double, duration: Double)?
+    /// The Entrance now playing, if any.
+    var entranceFrame: PetEntranceFrame? {
+        arriving.map { a in let t = a.age / a.duration; return a.kind?.frame(at: t) ?? .fade(at: t) }
     }
 
     /// macOS Focus turned on or off: the book comes out, or goes away, at once.

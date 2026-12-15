@@ -20,6 +20,8 @@ import SceneKit
     private var gate = PetDrawGate(), appliedAt = 0.0
     /// The Windows Nimbus is masked by now.
     private var shownCover: [CGRect] = []
+    /// An Entrance was drawn last time: one more picture ends it cleanly.
+    private var wasEntering = false
 
     init(model: AppModel, controller: PetController, openPetPage: @escaping () -> Void) {
         self.model = model; self.controller = controller; self.openPetPage = openPetPage
@@ -135,9 +137,12 @@ import SceneKit
         // Breathing while still is the layer's job.
         let frame = PetFrame(rig: rig, blink: blink, look: look, shape: shape, size: controller.size, still: controller.frameRate < 60)
         view.breathe(frame.breathing)
-        guard gate.shouldDraw(frame, dt: dt, visible: true, surfaceChanged: view.wantsPicture) else { return }
+        let entering = controller.entranceFrame
+        guard gate.shouldDraw(frame, dt: dt, visible: true, surfaceChanged: view.wantsPicture || entering != nil || wasEntering) else { return }
         stage.reshape(shape, look: look)
         stage.nimbus.apply(frame.rig, blink: blink, look: look, dt: time - appliedAt, time: time)
+        stage.entrance(entering)
+        wasEntering = entering != nil
         appliedAt = time
         view.draw(time: time)
     }
@@ -226,9 +231,12 @@ import SceneKit
         let workspace = NSWorkspace.shared.notificationCenter
         workspace.addObserver(self, selector: #selector(sleep), name: NSWorkspace.screensDidSleepNotification, object: nil)
         workspace.addObserver(self, selector: #selector(wake), name: NSWorkspace.screensDidWakeNotification, object: nil)
+        workspace.addObserver(self, selector: #selector(spaceChanged), name: NSWorkspace.activeSpaceDidChangeNotification, object: nil)
     }
 
     @objc private func locked() { controller.setLocked(true) }
+    /// Another desktop: Nimbus disappears at once (no old picture on the new desktop) and comes back with its Entrance.
+    @objc private func spaceChanged() { controller.spaceChanged(); if controller.entranceFrame != nil { view?.isHidden = true } }
     @objc private func unlocked() { controller.setLocked(false); controller.force(.stretch, seconds: 2) }
     @objc private func sleep() { link?.isPaused = true }
     @objc private func wake() { last = 0; link?.isPaused = false; controller.screensChanged() }

@@ -55,6 +55,10 @@ struct PetPage: View {
                 Text("Automatic").tag(PetLook?.none)
                 ForEach(PetLook.allCases) { look in Text(look.name).tag(Optional(look)) }
             }
+            Picker("Arrives on another desktop", selection: binding(\.entrance)) {
+                Text("Random").tag(PetEntrance?.none)
+                ForEach(PetEntrance.allCases, id: \.self) { entrance in Text(entrance.name).tag(Optional(entrance)) }
+            }
             Toggle(isOn: binding(\.quietFocus)) { Text("Stay still while I focus").frame(maxWidth: .infinity, alignment: .leading) }
                 .toggleStyle(.switch)
             if pet.quietFocus {
