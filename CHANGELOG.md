@@ -4,7 +4,6 @@ All notable changes to MAC Widgets. Versions follow [Semantic Versioning](https:
 
 ## Unreleased
 
-<!-- 2.11 (branch companion-2.11) -->
 - Switching to another desktop, Nimbus arrives through a door, a portal, an elevator, a cloud, a tunnel, a fold, a curtain, as a rolling ball or as a paper plane: chosen in Vibe > Pet, or at random and never the same twice in a row. With Reduce Motion it simply fades in.
 
 ### Added
