@@ -23,7 +23,7 @@ A free and native macOS app. No account needed, no ads, no tracking.
 
 - **22 widgets** for countdowns, habits, number goals, milestones, GitHub activity, music, weather, focus and moods
 - **Weather, moon and focus timer**: the weather of your city, the phase of the moon, and focus rounds with rests that count toward a goal
-- **Nimbus**: a fluffy 3D cloud that lives on your screen as if your Mac were its room. It walks on windows and widgets, climbs the sides of windows and the screen, hangs from the top, rides windows you drag, hides behind windows, walks across displays, reads during focus, cheers for habits and commits, dances to music, and sleeps on the screen saver and lock screen
+- **Nimbus**: a fluffy 3D cloud that lives on your screen as if your Mac were its room. It walks on windows and widgets, climbs the sides of windows and the screen, hangs from the top, rides windows you drag, hides behind windows, walks across displays, arrives through a door or a portal when you switch desktops, curls up under a blanket when the Mac sleeps and wakes when you are back, reads during focus, cheers for habits and commits, dances to music, and sleeps on the screen saver and lock screen
 - **Year in Pixels**: one coloured square for each day's mood, set with one click from the widget
 - **Now Playing** for every player: Apple Music, Spotify, YouTube Music, videos and podcasts, in an app or in the browser
 - **Widget Studio** to change fonts, colours and photo backgrounds with a live preview
