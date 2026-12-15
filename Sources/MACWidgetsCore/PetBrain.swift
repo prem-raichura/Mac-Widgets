@@ -32,12 +32,14 @@ public enum PetActivity: String, CaseIterable, Sendable {
     case dockSkate, dockRest, sitUnderMenuBar, notchPeek
     /// Curling up under a blanket before the Mac sleeps.
     case curlUp
+    /// The charger is in: a short glow. Dark mode: sitting by a little lamp.
+    case charge, nightLamp
 
     /// It goes somewhere while doing it.
     /// Keeps still: drawn only now and then (a blink), not many times a second.
     public var isStill: Bool {
         [.sit, .sleep, .nap, .read, .glance, .bask, .comfort, .edgeSit, .lieFlat, .lookUp, .lookDown, .lookOver,
-         .restBetweenWidgets, .hideBehind, .wallLean, .cornerSit, .ceilingHang, .peekEdge, .dockRest, .sitUnderMenuBar, .curlUp].contains(self)
+         .restBetweenWidgets, .hideBehind, .wallLean, .cornerSit, .ceilingHang, .peekEdge, .dockRest, .sitUnderMenuBar, .curlUp, .nightLamp].contains(self)
     }
     public var moves: Bool { [.walk, .run, .float, .jump, .followPointer, .peek, .thrown, .crawl, .tiptoe, .sneak, .climb, .explore, .rollFloor, .dockSkate].contains(self) }
     public var isRare: Bool { [.sneeze, .butterfly, .rainbow].contains(self) }
@@ -194,7 +196,19 @@ public struct PetBrain: Sendable {
         case .focusEnding: .glance
         case .roundDone: .clap
         case .restStarted, .morning: .stretch
-        case .habitDone, .goodMood, .charging: .hop
+        case .habitDone, .goodMood: .hop
+        case .charging: .charge
+        case .appLaunched, .displayRemoved: .lookAround
+        case .appQuit: .surprised
+        case .batteryFull, .energySaving(false): .stretch
+        case .energySaving(true): .yawn
+        case .darkMode: .nightLamp
+        case .lightMode: .bask
+        case .displayAdded: .explore
+        case .settingsOpened: .lookUp
+        case .startup: nil
+        case .longWork: .stretchLong
+        case .appUpdated: .cheer
         case .allHabitsDone, .goalReached: .party
         case .commitsPushed: .cheer
         case .songStarted: .dance
@@ -206,12 +220,19 @@ public struct PetBrain: Sendable {
         case .songStopped: nil
         }
         guard let action else { return nil }
+        var made = plan(action)
+        switch event {
+        case .darkMode: made.seconds = 20
+        case .lightMode: made.seconds = 10
+        case .charging: made.seconds = 2
+        default: break
+        }
         // While a round runs quietly, only focus news gets through; the most important of the rest waits for its end.
         if focusing && quietFocus && ![.read, .glance, .clap].contains(action) {
-            if waiting.map({ Self.rank($0.activity) < Self.rank(action) }) ?? true { waiting = plan(action) }
+            if waiting.map({ Self.rank($0.activity) < Self.rank(action) }) ?? true { waiting = made }
             return nil
         }
-        return remember(plan(action))
+        return remember(made)
     }
 
     private static func rank(_ action: PetActivity) -> Int {

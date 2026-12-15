@@ -18,6 +18,9 @@ struct PetSenses {
     var fullScreen: ([CGRect]) -> Bool
     /// Where the Dock's icons are; empty unless the Accessibility switch is on and allowed.
     var dockIcons: () -> [CGRect]
+    /// Low Power Mode is on, or the Mac is hot; the Mac shows dark mode.
+    var lowPower: () -> Bool
+    var dark: () -> Bool
 
     init(awaySeconds: @escaping () -> Double = { CGEventSource.secondsSinceLastEventType(.combinedSessionState, eventType: CGEventType(rawValue: UInt32.max)!) },
          battery: @escaping () -> (level: Double?, charging: Bool) = PetSenses.readBattery,
@@ -27,9 +30,11 @@ struct PetSenses {
          exists: @escaping (Int) -> Bool = PetSenses.readExists,
          reduceMotion: @escaping () -> Bool = { NSWorkspace.shared.accessibilityDisplayShouldReduceMotion },
          fullScreen: @escaping ([CGRect]) -> Bool = { PetSenses.fillsAScreen($0, screens: NSScreen.screens.map(\.frame)) },
-         dockIcons: @escaping () -> [CGRect] = { [] }) {
+         dockIcons: @escaping () -> [CGRect] = { [] },
+         lowPower: @escaping () -> Bool = { ProcessInfo.processInfo.isLowPowerModeEnabled || ProcessInfo.processInfo.thermalState.rawValue >= ProcessInfo.ThermalState.serious.rawValue },
+         dark: @escaping () -> Bool = { MainActor.assumeIsolated { NSApplication.shared.effectiveAppearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua } }) {
         self.awaySeconds = awaySeconds; self.battery = battery; self.pointer = pointer; self.scan = scan; self.window = window; self.exists = exists
-        self.reduceMotion = reduceMotion; self.fullScreen = fullScreen; self.dockIcons = dockIcons
+        self.reduceMotion = reduceMotion; self.fullScreen = fullScreen; self.dockIcons = dockIcons; self.lowPower = lowPower; self.dark = dark
     }
 
     /// For checks: a plain list of window frames (front first) on one screen; a Window's id is its place in the list.
@@ -231,6 +236,8 @@ struct PetSenses {
         let blink = blinker.step(dt: dt, random: &random)
         let moving = body.support == nil || body.velocity != .zero || held
         frameRate = visible ? (moving || trip != nil || arriving != nil || !showing.isStill ? 60 : 12) : 0
+        // Saving energy (Low Power Mode, heat, a low battery): at most 30 frames a second.
+        if signals?.energySaving == true { frameRate = min(frameRate, 30) }
         // How lively the last ten minutes were, in ten-second buckets.
         let bucket = Int(time / 10) % lively.count
         if bucket != livelyBucket { lively[bucket] = 0; livelyBucket = bucket }
@@ -242,7 +249,17 @@ struct PetSenses {
 
     /// A display came or went, or changed size.
     func screensChanged() {
+        let before = Set(lastScan.displays.map(\.id)), wasOn = world.display
         refreshWorld()
+        let after = Set(lastScan.displays.map(\.id))
+        if !after.isSubset(of: before) { tell([.displayAdded]) }
+        if !before.isSubset(of: after) {
+            tell([.displayRemoved])
+            // Its own Display went: it rolls in on the one it is on now.
+            if !after.contains(wasOn) && !held && !senses.reduceMotion() {
+                arriving = (.entrance(.rollingBall), 0, PetEntrance.rollingBall.duration); lastEntrance = .rollingBall
+            }
+        }
         let screen = world.screen
         if !screen.insetBy(dx: -1, dy: -1).contains(body.position) {
             body.position.y = min(max(body.position.y, screen.minY), screen.maxY - size)
@@ -319,12 +336,21 @@ struct PetSenses {
         var new = read(clock(), away, battery.level, battery.charging)
         new.macFocus = macFocus
         new.nightSleep = model.data.pet.sleepsAtNight
+        new.lowPower = senses.lowPower(); new.dark = senses.dark()
+        // Working without a five-minute break: with the switch on, a stretch every ninety minutes.
+        let elapsed = time - lastRead; lastRead = time
+        workFor = away < 300 ? workFor + elapsed : 0
+        if workFor >= Self.longWork {
+            workFor = 0
+            if model.data.pet.breakReminder { pendingWork = true }
+        }
         busyFor = away < 3 ? busyFor + 1 : 0
         if let old = signals {
             let events = PetSignals.events(from: old, to: new)
             if (body.support == nil && !body.floating) || held { waiting += events } else { tell(events) }
         }
         signals = new
+        if pendingWork { pendingWork = false; tell([.longWork]) }
         // Pausing the round puts the book away at once. (The night switch acts through the bedtime and morning news.)
         if [.read, .glance].contains(plan.activity) && !new.isFocusing { nextPlan() }
     }
@@ -414,6 +440,28 @@ struct PetSenses {
     }
     /// Away this long or more, Nimbus waves when the owner is back.
     static let longAway: Double = 30 * 60
+
+    /// The app has started: Nimbus wakes from the dot, and a new version gets a small celebration, once.
+    func startUp(version: String) {
+        wakeUp()
+        if let seen = model.data.pet.seenVersion, seen != version {
+            followUps.append(PetPlan(activity: .cheer, seconds: 2, direction: plan.direction, speed: 1))
+        }
+        model.update { $0.pet.seenVersion = version }
+    }
+
+    /// Something the Mac did (an app opened or quit, …): Nimbus reacts.
+    func notice(_ event: PetEvent) { tell([event]) }
+
+    /// Its settings window opened: Nimbus walks over below it and looks up at it.
+    func settingsOpened(at window: CGRect) {
+        guard !held, let ledge = body.support, body.hold == .standing else { return }
+        let sides = [window.minX - size * 0.6, window.maxX + size * 0.6].map { min(max($0, ledge.minX), ledge.maxX) }
+        guard let x = sides.min(by: { abs($0 - body.position.x) < abs($1 - body.position.x) }) else { return }
+        plan = PetPlan(activity: .explore, seconds: 30, direction: x > body.position.x ? 1 : -1, speed: 1); planAge = 0
+        trip = PetTrip([.walk(toX: x)])
+        followUps = [PetPlan(activity: .lookUp, seconds: 3, direction: plan.direction, speed: 1)]
+    }
 
     /// macOS Focus turned on or off: the book comes out, or goes away, at once.
     private(set) var macFocus = false
@@ -735,6 +783,9 @@ struct PetSenses {
     /// A Route being carried out, while exploring.
     private var trip: PetTrip?
     private var stillFor = 0.0
+    /// Working without a break, in seconds; and when the signals were last read.
+    private var workFor = 0.0, lastRead = 0.0, pendingWork = false
+    static let longWork: Double = 90 * 60
     private var lively = [Double](repeating: 0, count: 60), livelyBucket = 0
     /// The share of the last ten minutes (at least one) Nimbus was lively.
     var livelyShare: Double { lively.reduce(0, +) / min(600, max(60, time)) }

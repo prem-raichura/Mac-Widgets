@@ -43,6 +43,7 @@ import SceneKit
         self.view = view; self.stage = stage
         arrangePanels()
         controller.onFrame = { [weak self] rig, blink, look, shape, dt in self?.draw(rig, blink: blink, look: look, shape: shape, dt: dt) }
+        controller.startUp(version: Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "")
     }
 
     /// Makes, moves and closes panels to match the Displays now. The clock lives on the main Display's panel.
@@ -137,6 +138,9 @@ import SceneKit
         // Breathing while still is the layer's job.
         let frame = PetFrame(rig: rig, blink: blink, look: look, shape: shape, size: controller.size, still: controller.frameRate < 60)
         view.breathe(frame.breathing)
+        // Kept out of screen sharing, recordings and screenshots only when the owner asks.
+        let sharing: NSWindow.SharingType = model.data.pet.hidesWhileSharing ? .none : .readOnly
+        for window in panels.values where window.sharingType != sharing { window.sharingType = sharing }
         let entering = controller.entranceFrame
         guard gate.shouldDraw(frame, dt: dt, visible: true, surfaceChanged: view.wantsPicture || entering != nil || wasEntering) else { return }
         stage.reshape(shape, look: look)
@@ -232,10 +236,23 @@ import SceneKit
         workspace.addObserver(self, selector: #selector(sleep), name: NSWorkspace.screensDidSleepNotification, object: nil)
         workspace.addObserver(self, selector: #selector(wake), name: NSWorkspace.screensDidWakeNotification, object: nil)
         workspace.addObserver(self, selector: #selector(willSleep), name: NSWorkspace.willSleepNotification, object: nil)
+        workspace.addObserver(self, selector: #selector(appLaunched(_:)), name: NSWorkspace.didLaunchApplicationNotification, object: nil)
+        workspace.addObserver(self, selector: #selector(appQuit(_:)), name: NSWorkspace.didTerminateApplicationNotification, object: nil)
+        NotificationCenter.default.addObserver(self, selector: #selector(petPageOpened(_:)), name: PetScreen.petPageOpened, object: nil)
         workspace.addObserver(self, selector: #selector(spaceChanged), name: NSWorkspace.activeSpaceDidChangeNotification, object: nil)
     }
 
     @objc private func locked() { controller.setLocked(true) }
+    /// An app (one with a window and a Dock icon, not this one) opened or quit.
+    @objc private func appLaunched(_ note: Notification) { if Self.isOtherApp(note) { controller.notice(.appLaunched) } }
+    @objc private func appQuit(_ note: Notification) { if Self.isOtherApp(note) { controller.notice(.appQuit) } }
+    private static func isOtherApp(_ note: Notification) -> Bool {
+        guard let app = note.userInfo?[NSWorkspace.applicationUserInfoKey] as? NSRunningApplication else { return false }
+        return app.activationPolicy == .regular && app.processIdentifier != ProcessInfo.processInfo.processIdentifier
+    }
+    /// Vibe › Pet opened: Nimbus goes to have a look.
+    static let petPageOpened = Notification.Name("MACWidgets.petPageOpened")
+    @objc private func petPageOpened(_ note: Notification) { if let frame = (note.object as? NSValue)?.rectValue { controller.settingsOpened(at: frame) } }
     /// Another desktop: Nimbus disappears at once (no old picture on the new desktop) and comes back with its Entrance.
     @objc private func spaceChanged() { controller.spaceChanged(); if controller.entranceFrame != nil { view?.isHidden = true } }
     @objc private func unlocked() { controller.setLocked(false) }

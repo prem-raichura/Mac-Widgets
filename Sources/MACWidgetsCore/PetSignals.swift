@@ -49,6 +49,12 @@ public struct PetSignals: Equatable, Sendable {
     public var nightSleep = true
     /// Night, and sleeping at night is on.
     public var sleepsNow: Bool { isNight && nightSleep }
+    /// Low Power Mode is on, or the Mac is hot (the app sets these; they are not part of what is read).
+    public var lowPower = false
+    /// The Mac shows dark mode.
+    public var dark = false
+    /// Saving energy: Low Power Mode, heat, or a battery at 15% or less and not charging.
+    public var energySaving: Bool { lowPower || ((battery ?? 1) <= 0.15 && !charging) }
     /// A focus round that runs. A paused round is not focusing: Nimbus puts the book away.
     /// macOS Focus is on (told by the owner's Shortcuts automation). Not saved: a fresh start assumes it is off.
     public var macFocus = false
@@ -76,6 +82,9 @@ public struct PetSignals: Equatable, Sendable {
         if old.hour < 21 && new.hour >= 21 && !new.isNight { events.append(.evening) }
         if (old.battery ?? 1) >= 0.2, let level = new.battery, level < 0.2, !new.charging { events.append(.lowBattery) }
         if !old.charging && new.charging { events.append(.charging) }
+        if new.charging, (old.battery ?? 1) < 0.99, (new.battery ?? 0) >= 0.99 { events.append(.batteryFull) }
+        if old.energySaving != new.energySaving { events.append(.energySaving(new.energySaving)) }
+        if old.dark != new.dark { events.append(new.dark ? .darkMode : .lightMode) }
         return events
     }
 }
@@ -83,6 +92,9 @@ public struct PetSignals: Equatable, Sendable {
 public enum PetEvent: Equatable, Sendable {
     case focusStarted, focusEnding, roundDone, restStarted, habitDone, allHabitsDone, goalReached, commitsPushed, sadMood, goodMood,
          songStarted, songStopped, wentAway, welcomeBack, bedtime, morning, evening, lowBattery, charging
+    // The Mac's own Events.
+    case appLaunched, appQuit, batteryFull, energySaving(Bool), darkMode, lightMode, displayAdded, displayRemoved, settingsOpened, startup,
+         longWork, appUpdated
 }
 
 extension Array where Element == PetEvent {

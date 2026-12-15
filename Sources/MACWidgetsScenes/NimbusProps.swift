@@ -3,7 +3,7 @@ import MACWidgetsCore
 import SceneKit
 
 /// A small object Nimbus holds or uses for a while. Each is made the first time it is needed, then kept.
-public enum PropKind: String, Hashable, Sendable, CaseIterable { case book, umbrella, heart, confetti, sparkles, blanket }
+public enum PropKind: String, Hashable, Sendable, CaseIterable { case book, umbrella, heart, confetti, sparkles, blanket, lamp }
 
 @MainActor enum NimbusProps {
     /// The prop of an Entrance, standing on the ground line (`ground`, in body units). Opened by `open(_:_:_:)`.
@@ -97,6 +97,11 @@ public enum PropKind: String, Hashable, Sendable, CaseIterable { case book, umbr
                                SCNVector3(cos(a) * 1.3, 0.2 + Double.random(in: 0...1.1, using: &random), sin(a) * 0.6 + 0.3),
                                euler: SCNVector3(Double(i), Double(i) * 0.7, Double(i) * 1.3))
             }
+        case .lamp:
+            // A small lamp beside Nimbus: a stand and a warm glowing shade.
+            NimbusNode.add(node, SCNCylinder(radius: 0.03, height: 0.9), NimbusNode.matte(0.35, 0.33, 0.4), SCNVector3(1.3, -0.4, 0.4))
+            NimbusNode.add(node, SCNCylinder(radius: 0.16, height: 0.03), NimbusNode.matte(0.35, 0.33, 0.4), SCNVector3(1.3, -0.84, 0.4))
+            NimbusNode.add(node, SCNCone(topRadius: 0.1, bottomRadius: 0.22, height: 0.24), NimbusNode.constant(1, 0.86, 0.55), SCNVector3(1.3, 0.1, 0.4))
         case .blanket:
             // A soft knitted blanket over the lower body, tucked round the front.
             // Draped in front of the body (it is fluffy and round, so the blanket sits outside it), with a soft hem.

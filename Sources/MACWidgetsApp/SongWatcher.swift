@@ -123,6 +123,8 @@ final class SongWatcher {
     @ObservationIgnored private let store: Store
     @ObservationIgnored private let source: any MediaSource
     @ObservationIgnored private let settle: Duration
+    /// A press made before the player is known is sent when it is, if not older than this.
+    @ObservationIgnored private let waitingLimit: Duration
     @ObservationIgnored private let retry: Duration
     @ObservationIgnored private let playerName: @MainActor (String) -> String?
     @ObservationIgnored private let reloadWidgets: () -> Void
@@ -138,7 +140,7 @@ final class SongWatcher {
     @ObservationIgnored private var waiting: (action: SongAction, since: ContinuousClock.Instant)?
 
     init(model: AppModel, store: Store = Store(), source: any MediaSource = MediaBridgeProcess(),
-         settle: Duration = .milliseconds(450), retry: Duration = .seconds(3),
+         settle: Duration = .milliseconds(450), retry: Duration = .seconds(3), waitingLimit: Duration = .seconds(10),
          playerName: @escaping @MainActor (String) -> String? = SongWatcher.appName,
          reloadWidgets: @escaping () -> Void = { WidgetCenter.shared.reloadTimelines(ofKind: StudioKind.song.rawValue) }) {
         self.model = model
@@ -146,6 +148,7 @@ final class SongWatcher {
         self.source = source
         self.settle = settle
         self.retry = retry
+        self.waitingLimit = waitingLimit
         self.playerName = playerName
         self.reloadWidgets = reloadWidgets
     }
@@ -290,7 +293,7 @@ final class SongWatcher {
             song = new
             reloadWidgets()
         }
-        if let waiting, waiting.since.duration(to: .now) < .seconds(10) { source.send(waiting.action.rawValue) }
+        if let waiting, waiting.since.duration(to: .now) < waitingLimit { source.send(waiting.action.rawValue) }
         waiting = nil
     }
 

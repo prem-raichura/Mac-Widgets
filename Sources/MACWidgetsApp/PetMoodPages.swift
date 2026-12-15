@@ -25,7 +25,10 @@ struct PetPage: View {
             .frame(width: 344)
             panel.frame(maxWidth: 400, alignment: .leading).vibePanel(model.data.studio.vibe)
         }
-        .onAppear { draft = pet.name }
+        .onAppear {
+            draft = pet.name
+            if let frame = NSApp.keyWindow?.frame { NotificationCenter.default.post(name: PetScreen.petPageOpened, object: NSValue(rect: frame)) }
+        }
     }
 
     private var panel: some View {
@@ -75,6 +78,10 @@ struct PetPage: View {
             Toggle(isOn: binding(\.sleepsOnSaver)) { Text("Sleeps on the screen saver and lock screen").frame(maxWidth: .infinity, alignment: .leading) }
                 .toggleStyle(.switch)
             Toggle(isOn: binding(\.sleepsAtNight)) { Text("Sleeps at night (23:00–7:00)").frame(maxWidth: .infinity, alignment: .leading) }
+                .toggleStyle(.switch)
+            Toggle(isOn: binding(\.breakReminder)) { Text("Reminds me to take a break after 90 minutes").frame(maxWidth: .infinity, alignment: .leading) }
+                .toggleStyle(.switch)
+            Toggle(isOn: binding(\.hidesWhileSharing)) { Text("Hidden from screen sharing and screenshots").frame(maxWidth: .infinity, alignment: .leading) }
                 .toggleStyle(.switch)
             Toggle(isOn: binding(\.calm)) {
                 VStack(alignment: .leading, spacing: 2) {

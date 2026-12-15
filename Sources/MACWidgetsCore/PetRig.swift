@@ -31,14 +31,14 @@ public struct PetRig: Equatable, Sendable {
     /// how high above its Support (0 on it, 1 far up), for the shadow.
     public var legDangle = 0.0, upsideDown = 0.0, lean = 0.0, airborne = 0.0
     public var dizzy = 0.0
-    /// A blanket over it while it sleeps.
-    public var blanket = 0.0
+    /// A blanket over it while it sleeps; a little lamp beside it in dark mode.
+    public var blanket = 0.0, lamp = 0.0
 
     public init() {}
 
     public nonisolated(unsafe) static let fields: [WritableKeyPath<PetRig, Double>] = [\.squash, \.tilt, \.turn, \.handLeft, \.handRight, \.hold, \.footLeft, \.footRight,
         \.eyeOpen, \.lookX, \.lookY, \.mouthOpen, \.mouthRound, \.brows, \.blush, \.glasses, \.book, \.umbrella, \.heart, \.confetti,
-        \.sparkles, \.glow, \.bob, \.dizzy, \.armLeft, \.armRight, \.armAngleLeft, \.armAngleRight, \.legDangle, \.upsideDown, \.lean, \.airborne, \.blanket]
+        \.sparkles, \.glow, \.bob, \.dizzy, \.armLeft, \.armRight, \.armAngleLeft, \.armAngleRight, \.legDangle, \.upsideDown, \.lean, \.airborne, \.blanket, \.lamp]
 
     /// The pose an action asks for at a moment. `phase` is seconds into the action.
     public static func target(for action: PetActivity, phase t: Double, signals: PetSignals) -> PetRig {
@@ -60,6 +60,10 @@ public struct PetRig: Equatable, Sendable {
         case .nap, .sleep:
             r.squash = 0.1; r.eyeOpen = 0; r.blush = 0.3; r.bob = sin(t * 1.2) * 0.015
             if action == .sleep { r.blanket = 1 }
+        case .charge:
+            r.glow = 1; r.squash = -0.1; r.sparkles = 0.4; r.mouthOpen = 0.3; r.blush = 0.6
+        case .nightLamp:
+            r.lamp = 1; r.glow = 0.25; r.eyeOpen = 0.8; r.blush = 0.5; r.lookX = 0.5; r.squash = 0.06
         case .curlUp:
             r.squash = 0.32; r.eyeOpen = 0; r.blush = 0.5; r.blanket = 1; r.mouthRound = 0.15; r.lookY = -0.3
         case .lookAround:
