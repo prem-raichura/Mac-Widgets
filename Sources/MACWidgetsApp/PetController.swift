@@ -770,6 +770,8 @@ struct PetSenses {
         trip = PetTrip([.walk(toX: x)], pace: 2.4, walkAs: .run)
     }
 
+    /// The Window Nimbus clings to the side of, as it was last seen.
+    private var clung: (id: Int, frame: CGRect)?
     /// The Window Nimbus stands on, as it was last seen.
     private var ridden: (id: Int, frame: CGRect)?
 
@@ -799,6 +801,19 @@ struct PetSenses {
 
     /// While Nimbus stands on a Window, that Window is read every frame and Nimbus moves with it.
     private func rideSupportWindow(_ dt: Double) {
+        // Clinging to a Window's side: along with the Window every frame; gone, nothing to hold.
+        if !held, case .clinging(let wall) = body.hold, case .window(let id) = wall.owner {
+            if let frame = senses.window(id) {
+                if let last = clung, last.id == id, last.frame.origin != frame.origin {
+                    body.wallMoved(by: CGVector(dx: frame.minX - last.frame.minX, dy: frame.minY - last.frame.minY))
+                }
+                clung = (id, frame)
+            } else {
+                body.letGo(); clung = nil
+            }
+            return
+        }
+        clung = nil
         guard !held, losing == nil, case .window(let id)? = body.support?.owner else { ridden = nil; return }
         guard let frame = senses.window(id) else {
             losing = (senses.exists(id) ? .minimized : .closed, 0)

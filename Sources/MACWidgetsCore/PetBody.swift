@@ -145,6 +145,14 @@ public struct PetBody: Sendable {
         pinned = point
     }
 
+    /// Clinging to the side of a Window that moved by `delta`: along with it.
+    public mutating func wallMoved(by delta: CGVector) {
+        guard case .clinging(var wall) = hold else { return }
+        wall.x += delta.dx; wall.minY += delta.dy; wall.maxY += delta.dy
+        hold = .clinging(wall)
+        position.y += delta.dy          // Across, the clinging step keeps it beside the wall anyway.
+    }
+
     public mutating func letGo() {
         // Hovering where it was put, letting go means coming down; floating on its own, it floats on.
         if hold != .floating || pinned != nil { support = nil; hold = .falling }
