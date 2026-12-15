@@ -4,6 +4,8 @@ All notable changes to MAC Widgets. Versions follow [Semantic Versioning](https:
 
 ## Unreleased
 
+## 2.11.1 (2026-12-15)
+
 ### Changed
 
 - Switching to another desktop, Nimbus now stays exactly where it is and its entrance plays right there. Put in the air, or on a window that is not on the new desktop, it stays hovering where you put it. If it had walked onto such a window by itself, it holds still through the entrance and then comes down.
