@@ -143,6 +143,8 @@ struct PetSenses {
     }
 
     private var brain: PetBrain
+    /// Nimbus's Moods and Personality.
+    private(set) var mind = PetMind(personality: .curious)
     private var random: SeededRandom
     private var motion = PetMotion(rig: PetRig())
     private var blinker = Blinker()
@@ -177,6 +179,8 @@ struct PetSenses {
 
     func tick(dt: Double) {
         time += dt; planAge += dt; advanceClock?(dt)
+        mind.personality = model.data.pet.personality
+        mind.drift(dt: dt, hour: signals?.hour ?? 12)
         // News that came while falling is told once Nimbus stands again.
         if !waiting.isEmpty && body.support != nil && !held {
             let news = waiting; waiting = []
@@ -247,10 +251,8 @@ struct PetSenses {
         frameRate = visible ? (isLively ? 60 : 12) : 0
         // Saving energy (Low Power Mode, heat, a low battery): at most 30 frames a second.
         if signals?.energySaving == true { frameRate = min(frameRate, 30) }
-        // How lively the last ten minutes were, in ten-second buckets.
-        let bucket = Int(time / 10) % lively.count
-        if bucket != livelyBucket { lively[bucket] = 0; livelyBucket = bucket }
-        if isLively && visible { lively[bucket] += dt }
+        // How lively the last ten minutes were (on Nimbus's own clock).
+        if isLively && visible { lively.spend(dt, at: Date(timeIntervalSince1970: time)) }
         onFrame?(motion.rig, blink, look, shape, dt)
     }
 
@@ -515,7 +517,8 @@ struct PetSenses {
     /// The most important news shows now; up to two more follow instead of wiping it out.
     private func tell(_ events: [PetEvent]) {
         let focusing = signals?.isFocusing ?? false
-        let plans = events.compactMap { brain.react(to: $0, quietFocus: model.data.pet.quietFocus, focusing: focusing) }
+        for event in events { mind.nudge(event) }
+        let plans = events.compactMap { brain.react(to: $0, quietFocus: model.data.pet.quietFocus, focusing: focusing, personality: mind.personality) }
         guard let first = plans.first else { return }
         start(first)
         followUps = Array(plans.dropFirst().prefix(2))
@@ -524,7 +527,7 @@ struct PetSenses {
     private func nextPlan() {
         if !followUps.isEmpty { start(followUps.removeFirst()); return }
         start(brain.next(signals ?? quiet, quietFocus: model.data.pet.quietFocus, reduceMotion: senses.reduceMotion(), busy: busyFor >= 120,
-                         place: currentPlace()))
+                         place: currentPlace(), mind: mind))
     }
 
     private func start(_ next: PetPlan) {
@@ -826,11 +829,11 @@ struct PetSenses {
     /// Working without a break, in seconds; and when the signals were last read.
     private var workFor = 0.0, lastRead: Date?, pendingWork = false
     static let longWork: Double = 90 * 60
-    private var lively = [Double](repeating: 0, count: 60), livelyBucket = 0
+    private var lively = AttentionBudget()
     /// Moving or gesturing now (drawn many times a second), whatever the frame-rate cap.
     private(set) var isLively = false
     /// The share of the last ten minutes (at least one) Nimbus was lively.
-    var livelyShare: Double { lively.reduce(0, +) / min(600, max(60, time)) }
+    var livelyShare: Double { lively.share(at: Date(timeIntervalSince1970: time)) * AttentionBudget.window / min(600, max(60, time)) }
     private static let ceilingPlay: Set<PetActivity> = [.ceilingHang, .ceilingWalk, .swing, .sitUnderMenuBar, .notchPeek]
     /// The Dock's icons, as last read.
     private var icons: [CGRect] = [], iconsReadAt = -100.0, iconsFloor = CGFloat.nan

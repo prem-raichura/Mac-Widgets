@@ -116,7 +116,7 @@ public struct PetBrain: Sendable {
     /// With Calm on, the most of any ten minutes Nimbus spends lively.
     public static let livelyBudget = 0.2
 
-    public mutating func next(_ s: PetSignals, quietFocus: Bool, reduceMotion: Bool, busy: Bool, place: PetPlace = .floor) -> PetPlan {
+    public mutating func next(_ s: PetSignals, quietFocus: Bool, reduceMotion: Bool, busy: Bool, place: PetPlace = .floor, mind: PetMind? = nil) -> PetPlan {
         if s.isFocusing && quietFocus { return remember(plan(.read)) }
         if let held = waiting { waiting = nil; return remember(held) }
         if s.sleepsNow { return remember(plan(.sleep)) }
@@ -169,6 +169,8 @@ public struct PetBrain: Sendable {
             default: for action in [PetActivity.wallLean, .wallCling, .cornerSit, .ceilingHang, .ceilingWalk, .swing, .dropFromCeiling, .sitUnderMenuBar, .notchPeek] { weights[action] = nil }
             }
         }
+        // The mind leans the choice: a sleepy Nimbus rests more, an explorer climbs more.
+        if let mind { for (action, weight) in weights { weights[action] = weight * mind.weight(action) } }
         if reduceMotion { for action in [PetActivity.jump, .spin, .run, .float, .puff, .rollFloor, .swing] { weights[action] = nil } }
         // Calm: lively for a fifth of the last ten minutes, then mostly still until the share drops.
         if place.movedShare >= Self.livelyBudget { for action in weights.keys where !action.isStill { weights[action]! *= 0.01 } }
@@ -190,7 +192,7 @@ public struct PetBrain: Sendable {
         return remember(plan(.sit))
     }
 
-    public mutating func react(to event: PetEvent, quietFocus: Bool, focusing: Bool) -> PetPlan? {
+    public mutating func react(to event: PetEvent, quietFocus: Bool, focusing: Bool, personality: PetPersonality = .curious) -> PetPlan? {
         let action: PetActivity? = switch event {
         case .focusStarted: .read
         case .focusEnding: .glance
@@ -219,7 +221,15 @@ public struct PetBrain: Sendable {
         case .evening, .lowBattery: .yawn
         case .songStopped: nil
         }
-        guard let action else { return nil }
+        guard var action else { return nil }
+        // Minimal: only quiet Reactions.
+        if personality == .minimal {
+            switch action {
+            case .party, .cheer, .hop: action = .wave
+            case .dance, .explore: action = .lookAround
+            default: break
+            }
+        }
         var made = plan(action)
         switch event {
         case .darkMode: made.seconds = 20

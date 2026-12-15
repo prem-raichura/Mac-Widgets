@@ -73,6 +73,12 @@ struct PetPage: View {
                 Text("Automatic").tag(PetLook?.none)
                 ForEach(PetLook.allCases) { look in Text(look.name).tag(Optional(look)) }
             }
+            VStack(alignment: .leading, spacing: 2) {
+                Picker("Personality", selection: binding(\.personality)) {
+                    ForEach(PetPersonality.allCases, id: \.self) { personality in Text(personality.title).tag(personality) }
+                }
+                Text(pet.personality.blurb).font(.caption).foregroundStyle(.secondary)
+            }
             Picker("Arrives on another desktop", selection: binding(\.entrance)) {
                 Text("Random").tag(PetEntrance?.none)
                 ForEach(PetEntrance.allCases, id: \.self) { entrance in Text(entrance.name).tag(Optional(entrance)) }

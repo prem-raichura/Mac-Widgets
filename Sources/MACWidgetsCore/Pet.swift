@@ -45,6 +45,8 @@ public struct PetSettings: Codable, Equatable, Sendable {
     public var hidesWhileSharing = false
     /// The app version seen at the last start: a newer one gets a small celebration, once.
     public var seenVersion: String?
+    /// Nimbus's character (Vibe › Pet).
+    public var personality = PetPersonality.curious
 
     /// Never empty, never too long.
     public var name: String {
@@ -61,7 +63,7 @@ public struct PetSettings: Codable, Equatable, Sendable {
         roams && !locked && !fullScreen && !hidesWhileSharing && (hiddenUntil.map { $0 <= date } ?? true)
     }
 
-    private enum CodingKeys: String, CodingKey { case name, roams, size, quietFocus, hiddenUntil, look, shape, sleepsOnSaver, seesSystem, usesWindows, usesWidgets, climbs, showsWhatItSees, sleepsAtNight, calm, entrance, breakReminder, hidesWhileSharing, seenVersion }
+    private enum CodingKeys: String, CodingKey { case name, roams, size, quietFocus, hiddenUntil, look, shape, sleepsOnSaver, seesSystem, usesWindows, usesWidgets, climbs, showsWhatItSees, sleepsAtNight, calm, entrance, breakReminder, hidesWhileSharing, seenVersion, personality }
 
     public init(from decoder: any Decoder) throws {
         let values = try decoder.container(keyedBy: CodingKeys.self)
@@ -86,6 +88,7 @@ public struct PetSettings: Codable, Equatable, Sendable {
         breakReminder = values.value(.breakReminder, or: false)
         hidesWhileSharing = values.value(.hidesWhileSharing, or: false)
         seenVersion = try? values.decodeIfPresent(String.self, forKey: .seenVersion)
+        personality = (try? values.decodeIfPresent(PetPersonality.self, forKey: .personality)) ?? .curious
     }
 
     public func encode(to encoder: any Encoder) throws {
@@ -109,6 +112,7 @@ public struct PetSettings: Codable, Equatable, Sendable {
         try values.encode(breakReminder, forKey: .breakReminder)
         try values.encode(hidesWhileSharing, forKey: .hidesWhileSharing)
         try values.encodeIfPresent(seenVersion, forKey: .seenVersion)
+        try values.encode(personality, forKey: .personality)
     }
 }
 
