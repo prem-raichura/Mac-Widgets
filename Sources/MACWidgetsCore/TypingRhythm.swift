@@ -25,7 +25,7 @@ public struct TypingRhythm: Sendable {
             buckets[cursor] = 0
         }
         // An unchanged idle clock advances with us. Allow a little scheduling jitter.
-        let reset = age < 6 && (previous == nil ? age <= 0.1 : age < previousAge + elapsed - 0.005)
+        let reset = age < 6 && (previous == nil ? age <= 0.1 : age <= elapsed + 0.005 && age < previousAge + elapsed - 0.005)
         let wasTyping = isTyping
         if reset {
             count += 1

@@ -22,7 +22,8 @@ A free and native macOS app. No account needed, no ads, no tracking.
 ## Features
 
 - **22 widgets** for countdowns, habits, number goals, milestones, GitHub activity, music, weather, focus and moods
-- **Nimbus**, a fluffy 3D cloud that lives on your screen: it climbs your windows, sits on widgets, changes shape (a ball, a parachute, wings and more), has moods and a personality you choose, reacts to what you do and sleeps on the lock screen
+- **Nimbus** is a fluffy 3D cloud with moods and a personality you choose. It climbs windows, sits on widgets, changes shape, types along with you and sleeps on the lock screen. Try Playful or Explorer to see it chase the pointer.
+- **App reactions** include a laptop for code, a notebook for notes and a brush for design. Nimbus stays quiet for calls and video. It hides when Keynote or PowerPoint is in front, even while editing. Other full-screen apps keep the usual desktop entrance.
 - **Now Playing** for every player, in an app or in the browser
 - **Weather, moon and focus timer**, and **Year in Pixels** for your moods
 - **Widget Studio** for fonts, colours and photo backgrounds
@@ -76,7 +77,9 @@ git pull && ./scripts/build.sh                            # Git, in the Mac-Widg
 
 - Everything stays on your Mac, in `~/Library/Application Support/MAC Widgets`. No account, no tracking.
 - Only what you switch on is sent anywhere: GitHub contribution counts, and your city's position to [Open-Meteo](https://open-meteo.com/) for the weather. Once a day the app asks GitHub for the newest version number.
-- Nimbus sees only where windows are, never what you type or what is on screen. Accessibility is asked for only if you switch on "Sees the Dock and text cursor".
+- Nimbus uses window positions and the pointer location. It checks the time since the last key press to estimate typing speed. It never reads keys, typed text, window titles or screen contents.
+- When you switch apps, Nimbus uses the app’s category and bundle identifier to choose a reaction. Typing speed and app activity stay in memory. No typing or app history is saved.
+- The optional **Sees the Dock and text cursor** switch in **Vibe › Pet** asks for Accessibility access to find Dock icons and the text cursor. With it off, Nimbus looks toward the front window while you type. No Input Monitoring permission is needed.
 
 ## Troubleshooting
 

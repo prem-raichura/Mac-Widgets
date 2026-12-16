@@ -115,8 +115,8 @@ import SceneKit
             panel.contentView?.layer?.mask = nil
             shownOn = home; shownCover = []
         }
-        Self.show(controller.visible, panel: panel, view: view)
-        guard controller.visible else { return }
+        Self.show(controller.visible, panel: panel, view: view, outline: debug?.layer)
+        guard controller.visible else { hideOverlay(); return }
         // The view shows about 1.75 times Nimbus's height; its feet sit a fifth of the way up.
         let side = controller.size * 1.75, feet = controller.body.position
         Self.place(view, at: CGRect(x: feet.x - side / 2 - panel.frame.minX, y: feet.y - side * NimbusStage.feetLine(for: shape, upsideDown: controller.body.hold == .upsideDown) - panel.frame.minY, width: side, height: side))
@@ -193,9 +193,9 @@ import SceneKit
 
     /// Nimbus's clock belongs to its window: taking the window off the screen would stop the clock, and then nothing
     /// could bring Nimbus back. So hiding hides only the view; the see-through window stays and lets every click through.
-    static func show(_ visible: Bool, panel: NSPanel, view: NSView) {
+    static func show(_ visible: Bool, panel: NSPanel, view: NSView, outline: CALayer? = nil) {
         if view.isHidden == visible { view.isHidden = !visible }
-        if !visible { panel.ignoresMouseEvents = true }
+        if !visible { outline?.removeFromSuperlayer(); panel.ignoresMouseEvents = true }
         if !panel.isVisible { panel.orderFrontRegardless() }
     }
 
@@ -248,13 +248,17 @@ import SceneKit
         let app = note?.userInfo?[NSWorkspace.applicationUserInfoKey] as? NSRunningApplication ?? NSWorkspace.shared.frontmostApplication
         let category = app?.bundleURL.flatMap { Bundle(url: $0) }?.object(forInfoDictionaryKey: "LSApplicationCategoryType") as? String
         controller.activate(.classify(bundleID: app?.bundleIdentifier ?? "", category: category))
-        if !controller.visible {
-            view?.isHidden = true
-            for panel in panels.values { panel.ignoresMouseEvents = true }
-        }
+        if !controller.visible { hideOverlay() }
     }
 
-    @objc private func locked() { controller.setLocked(true) }
+    private func hideOverlay() {
+        view?.isHidden = true
+        debug?.layer.removeFromSuperlayer()
+        debug = nil; cpuMark = nil; debugAge = 0
+        for panel in panels.values { panel.ignoresMouseEvents = true }
+    }
+
+    @objc private func locked() { controller.setLocked(true); hideOverlay() }
     /// An app (one with a window and a Dock icon, not this one) opened or quit.
     @objc private func appLaunched(_ note: Notification) { if Self.isOtherApp(note) { controller.notice(.appLaunched) } }
     @objc private func appQuit(_ note: Notification) { if Self.isOtherApp(note) { controller.notice(.appQuit) } }

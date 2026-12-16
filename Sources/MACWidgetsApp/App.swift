@@ -75,7 +75,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
     private(set) lazy var accessibility = AccessibilitySwitch(reader: SystemAXReader(), isOn: model.data.pet.seesSystem)
     private(set) lazy var pet = PetController(model: model, senses: PetSenses(dockIcons: { [unowned self] in accessibility.dockIcons() },
         secondsSinceKey: { CGEventSource.secondsSinceLastEventType(.combinedSessionState, eventType: .keyDown) },
-        caret: { [unowned self] in accessibility.caret() }),
+        requestCaret: { [accessibility] receive in
+            Task { receive(await accessibility.caret()) }
+        }, uptime: { ProcessInfo.processInfo.systemUptime }),
                                               read: { [unowned self] date, away, level, charging in
         model.data.petSignals(at: date, github: gitHub.activity, songPlaying: songs.song?.isPlaying ?? false, weather: weather.weather,
                               awaySeconds: away, battery: level, charging: charging)

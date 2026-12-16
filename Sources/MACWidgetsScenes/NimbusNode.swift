@@ -123,7 +123,7 @@ import simd
 
         glasses.fade(to: CGFloat(rig.glasses))
         // Two springs can be partway through a switch. Only the stronger prop is visible.
-        let equipment: [(PropKind, Double)] = [(.book, rig.book), (.keyboard, rig.keyboard), (.cup, rig.cup),
+        let equipment: [(PropKind, Double)] = [(.book, rig.book), (.keyboard, rig.keyboard), (.cup, rig.cup), (.umbrella, rig.umbrella),
             (.laptop, rig.laptop), (.workstation, rig.workstation), (.notebook, rig.notebook), (.brush, rig.brush), (.cinemaSeat, rig.cinemaSeat)]
         let active = equipment.max { $0.1 < $1.1 }?.0
         for (kind, amount) in equipment {
@@ -141,7 +141,6 @@ import simd
                 mug.eulerAngles.z = lift * 0.7
             }
         }
-        show(.umbrella, rig.umbrella)
         show(.blanket, rig.blanket)
         show(.lamp, rig.lamp)
         if let heart = show(.heart, rig.heart) { heart.position.y = 1.35 + CGFloat(sin(time * 2)) * 0.05 }

@@ -8,16 +8,20 @@ protocol AXReading {
     /// Where the Dock's icons are, in screen coordinates (origin bottom left).
     func dockIconFrames() -> [CGRect]
     /// Where the text cursor is in the front app, in screen coordinates; nil when there is none.
-    func focusedCaretBounds() -> CGRect?
+    @MainActor func focusedCaretBounds() async -> CGRect?
 }
 
 /// "Let Nimbus see the Dock and text cursor". Off by default. macOS is asked for the permission only at the moment
 /// the owner switches it on; while it is off, or not allowed, nothing is read.
 @MainActor final class AccessibilitySwitch {
     private let reader: AXReading
+    private var generation = 0
 
     var isOn: Bool {
-        didSet { if isOn && !oldValue { _ = reader.trusted(prompt: true) } }
+        didSet {
+            if isOn != oldValue { generation &+= 1 }
+            if isOn && !oldValue { _ = reader.trusted(prompt: true) }
+        }
     }
 
     init(reader: AXReading, isOn: Bool = false) {
@@ -30,9 +34,11 @@ protocol AXReading {
         return reader.dockIconFrames()
     }
 
-    func caret() -> CGRect? {
+    func caret() async -> CGRect? {
         guard isOn, reader.trusted(prompt: false) else { return nil }
-        guard let rect = reader.focusedCaretBounds(), !rect.isNull, !rect.isInfinite,
+        let request = generation
+        guard let rect = await reader.focusedCaretBounds(), isOn, request == generation, reader.trusted(prompt: false),
+              !rect.isNull, !rect.isInfinite,
               rect.origin.x.isFinite, rect.origin.y.isFinite, rect.size.width.isFinite, rect.size.height.isFinite,
               rect.size.width >= 0, rect.size.height > 0 else { return nil }
         return rect
@@ -63,7 +69,13 @@ struct SystemAXReader: AXReading {
         return Array(frames.prefix(Self.mostIcons))
     }
 
-    func focusedCaretBounds() -> CGRect? {
+    @MainActor func focusedCaretBounds() async -> CGRect? {
+        guard let rect = await readBounds() else { return nil }
+        return Self.flipped(rect)
+    }
+
+    /// All cross-process AX requests run off the animation thread. Only a rectangle crosses back.
+    @concurrent private func readBounds() async -> CGRect? {
         let system = AXUIElementCreateSystemWide()
         AXUIElementSetMessagingTimeout(system, Self.patience)
         guard let focused = element(kAXFocusedUIElementAttribute, of: system) else { return nil }
@@ -74,7 +86,7 @@ struct SystemAXReader: AXReading {
               let value = bounds, CFGetTypeID(value) == AXValueGetTypeID() else { return nil }
         var rect = CGRect.zero
         guard AXValueGetValue(value as! AXValue, .cgRect, &rect), rect.width >= 0, rect.height > 0 else { return nil }
-        return Self.flipped(rect)
+        return rect
     }
 
     // MARK: Reading
