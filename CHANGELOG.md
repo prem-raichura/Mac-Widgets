@@ -4,6 +4,8 @@ All notable changes to MAC Widgets. Versions follow [Semantic Versioning](https:
 
 ## Unreleased
 
+## 2.12.0 (2026-12-16)
+
 ### Added
 
 - Nimbus changes shape for what it does, smoothly and back: it rolls as a ball, naps and dreams as a flat cloud (under its blanket it stays round, as on the lock screen), floats down under a parachute, slides down walls as a droplet, rests between widgets as a hammock, charges as a little capsule, stretches tall to climb, spreads wings when flung, bounces like a spring, puffs up into a balloon, spins as a small saucer, sneaks like a ghost and shivers in a shell. With Reduce Motion the shapes simply cross-fade.
