@@ -127,7 +127,8 @@ public struct PetRig: Equatable, Sendable {
             r.notebook = 1; r.hold = 1; r.lookY = -0.5; r.tilt = -0.08
             r.handRight = 0.2 + 0.08 * sin(10 * t)
         case .brushPaint:
-            r.brush = 1; r.handRight = 0.5 + 0.35 * sin(3 * t); r.lookX = 0.7
+            // Bring the hand forward and in so the brush tip stays in frame even while turning.
+            r.brush = 1; r.hold = 0.92; r.handRight = 0.5 + 0.35 * sin(3 * t); r.lookX = 0.7
             r.lookY = 0.25 * sin(3 * t); r.tilt = -0.08 * sin(3 * t); r.blush = 0.4
         case .cinemaSit:
             r.cinemaSeat = 1; r.eyeOpen = 0.9; r.squash = 0.05; r.lookY = 0.2
