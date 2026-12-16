@@ -122,7 +122,16 @@ import simd
         shadowNode.opacity = 0.32 * (1 - air * 0.85) * CGFloat(max(0, 1 - rig.upsideDown * 2))
 
         glasses.fade(to: CGFloat(rig.glasses))
-        show(.book, rig.book)
+        let equipment: [(PropKind, Double)] = [(.book, rig.book), (.keyboard, rig.keyboard), (.cup, rig.cup)]
+        let active = equipment.max { $0.1 < $1.1 }?.0
+        for (kind, amount) in equipment {
+            let prop = show(kind, kind == active ? amount : 0)
+            if kind == .cup, let mug = prop?.childNode(withName: "mug", recursively: false) {
+                let lift = CGFloat(rig.handRight)
+                mug.position = SCNVector3(0.36 - lift * 0.6, -0.38 + lift * 0.56, 1.08)
+                mug.eulerAngles.z = lift * 0.7
+            }
+        }
         show(.umbrella, rig.umbrella)
         show(.blanket, rig.blanket)
         show(.lamp, rig.lamp)

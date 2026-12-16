@@ -3,7 +3,7 @@ import MACWidgetsCore
 import SceneKit
 
 /// A small object Nimbus holds or uses for a while. Each is made the first time it is needed, then kept.
-public enum PropKind: String, Hashable, Sendable, CaseIterable { case book, umbrella, heart, confetti, sparkles, blanket, lamp }
+public enum PropKind: String, Hashable, Sendable, CaseIterable { case book, umbrella, heart, confetti, sparkles, blanket, lamp, keyboard, cup }
 
 @MainActor enum NimbusProps {
     /// The prop of an Entrance, standing on the ground line (`ground`, in body units). Opened by `open(_:_:_:)`.
@@ -71,12 +71,33 @@ public enum PropKind: String, Hashable, Sendable, CaseIterable { case book, umbr
     }
 
     /// Where a prop hangs: on the body (it moves with breathing and squash) or on Nimbus as a whole.
-    static func onBody(_ kind: PropKind) -> Bool { kind == .book || kind == .sparkles || kind == .blanket }
+    static func onBody(_ kind: PropKind) -> Bool { [.book, .sparkles, .blanket, .keyboard, .cup].contains(kind) }
 
     static func make(_ kind: PropKind) -> SCNNode {
         let node = SCNNode()
         node.name = "prop.\(kind.rawValue)"
         switch kind {
+        case .keyboard:
+            let base = NimbusNode.add(node, SCNBox(width: 1.06, height: 0.35, length: 0.075, chamferRadius: 0.035),
+                                      NimbusNode.matte(0.2, 0.22, 0.42), SCNVector3(0, -0.32, 1.02), euler: SCNVector3(-0.82, 0, 0))
+            let key = SCNBox(width: 0.105, height: 0.09, length: 0.03, chamferRadius: 0.012)
+            let ivory = NimbusNode.matte(0.9, 0.94, 1)
+            for row in [-1, 1] {
+                for column in -3...3 {
+                    NimbusNode.add(base, key, ivory, SCNVector3(CGFloat(column) * 0.135, CGFloat(row) * 0.065, 0.05))
+                }
+            }
+        case .cup:
+            NimbusNode.add(node, SCNBox(width: 0.46, height: 0.12, length: 0.33, chamferRadius: 0.025),
+                           NimbusNode.matte(0.23, 0.44, 0.81), SCNVector3(-0.76, -0.77, 0.52))
+            let mug = SCNNode()
+            mug.name = "mug"
+            node.addChildNode(mug)
+            let ceramic = NimbusNode.gloss(0.95, 0.49, 0.22)
+            NimbusNode.add(mug, SCNCylinder(radius: 0.19, height: 0.32), ceramic, SCNVector3Zero)
+            NimbusNode.add(mug, SCNCylinder(radius: 0.16, height: 0.01), NimbusNode.matte(0.28, 0.14, 0.08), SCNVector3(0, 0.16, 0))
+            NimbusNode.add(mug, SCNTorus(ringRadius: 0.086, pipeRadius: 0.025), ceramic, SCNVector3(0.2, 0, 0),
+                           euler: SCNVector3(CGFloat.pi / 2, 0, 0))
         case .book:
             NimbusNode.add(node, SCNBox(width: 0.5, height: 0.34, length: 0.04, chamferRadius: 0.01), NimbusNode.matte(0.25, 0.36, 0.85),
                            SCNVector3(0, -0.2, 0.95), euler: SCNVector3(-0.55, 0, 0))

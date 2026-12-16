@@ -4,6 +4,10 @@ All notable changes to MAC Widgets. Versions follow [Semantic Versioning](https:
 
 ## Unreleased
 
+### Added
+
+- Nimbus watches while you type, puts on glasses and types along when you speed up, and takes coffee breaks during long sessions. It checks only the time since the last key press. It never reads or saves what you type.
+
 ## 2.12.0 (2026-12-16)
 
 ### Added

@@ -37,13 +37,14 @@ public enum PetActivity: String, CaseIterable, Sendable {
     /// From how Nimbus feels: dreaming when tired, hugging itself when affectionate, laughing when happy,
     /// meditating when relaxed, a puzzled look when confused.
     case dream, hugSelf, laugh, meditate, confusedLook
+    case attentiveWatch, glassesOn, typeAlong, coffeeSip, curiousPause
 
     /// It goes somewhere while doing it.
     /// Keeps still: drawn only now and then (a blink), not many times a second.
     public var isStill: Bool {
         [.sit, .sleep, .nap, .read, .glance, .bask, .comfort, .edgeSit, .lieFlat, .lookUp, .lookDown, .lookOver,
          .restBetweenWidgets, .hideBehind, .wallLean, .cornerSit, .ceilingHang, .peekEdge, .dockRest, .sitUnderMenuBar, .curlUp, .nightLamp,
-         .dream, .meditate].contains(self)
+         .dream, .meditate, .attentiveWatch].contains(self)
     }
     public var moves: Bool { [.walk, .run, .float, .jump, .followPointer, .peek, .thrown, .crawl, .tiptoe, .sneak, .climb, .explore, .rollFloor, .dockSkate].contains(self) }
     public var isRare: Bool { [.sneeze, .butterfly, .rainbow].contains(self) }
@@ -119,6 +120,16 @@ public struct PetBrain: Sendable {
     public static let lively = Set(PetActivity.allCases.filter { !$0.isStill })
     /// With Calm on, the most of any ten minutes Nimbus spends lively.
     public static let livelyBudget = 0.2
+
+    public static func typing(_ band: TypingRhythm.Band, quiet: Bool) -> PetActivity {
+        if quiet { return .attentiveWatch }
+        switch band {
+        case .calm, .attentive: return .attentiveWatch
+        case .fast: return .typeAlong
+        case .long: return .coffeeSip
+        case .stopped: return .curiousPause
+        }
+    }
 
     public mutating func next(_ s: PetSignals, quietFocus: Bool, reduceMotion: Bool, busy: Bool, place: PetPlace = .floor, mind: PetMind? = nil) -> PetPlan {
         if s.isFocusing && quietFocus { return remember(plan(.read)) }

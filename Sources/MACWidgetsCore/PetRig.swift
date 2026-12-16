@@ -33,6 +33,7 @@ public struct PetRig: Equatable, Sendable {
     public var dizzy = 0.0
     /// A blanket over it while it sleeps; a little lamp beside it in dark mode.
     public var blanket = 0.0, lamp = 0.0
+    public var keyboard = 0.0, cup = 0.0
     /// The Form asked for, the Form it comes from, and how far the change has got (`PetFormTimeline`). Not springs.
     public var form = PetForm.body, formFrom = PetForm.body
     public var formProgress = 1.0
@@ -40,7 +41,7 @@ public struct PetRig: Equatable, Sendable {
     public init() {}
 
     public nonisolated(unsafe) static let fields: [WritableKeyPath<PetRig, Double>] = [\.squash, \.tilt, \.turn, \.handLeft, \.handRight, \.hold, \.footLeft, \.footRight,
-        \.eyeOpen, \.lookX, \.lookY, \.mouthOpen, \.mouthRound, \.brows, \.blush, \.glasses, \.book, \.umbrella, \.heart, \.confetti,
+        \.eyeOpen, \.lookX, \.lookY, \.mouthOpen, \.mouthRound, \.brows, \.blush, \.glasses, \.book, \.umbrella, \.heart, \.confetti, \.keyboard, \.cup,
         \.sparkles, \.glow, \.bob, \.dizzy, \.armLeft, \.armRight, \.armAngleLeft, \.armAngleRight, \.legDangle, \.upsideDown, \.lean, \.airborne, \.blanket, \.lamp]
 
     /// How Nimbus feels, laid over any pose: head tilt, eyes, brows, blush and posture. Relaxed changes nothing.
@@ -96,6 +97,20 @@ public struct PetRig: Equatable, Sendable {
             r.eyeOpen = 0.2; r.glow = 0.5; r.handLeft = 0.2; r.handRight = 0.2; r.blush = 0.6
         case .puff:
             r.squash = sin(t * 12) * 0.12; r.blush = 0.8
+        case .attentiveWatch:
+            r.eyeOpen = 0.95; r.lookY = 0.28; r.tilt = 0.055; r.handLeft = 0.13; r.handRight = 0.13
+        case .glassesOn:
+            r.glasses = min(1, t * 3); r.handLeft = 0.9; r.handRight = 0.9; r.hold = 0.6; r.eyeOpen = 0.65
+        case .typeAlong:
+            r.glasses = 1; r.keyboard = 1; r.hold = 1; r.lookY = -0.4
+            r.handLeft = 0.14 + 0.13 * sin(14 * t); r.handRight = 0.28 - r.handLeft
+            r.tilt = 0.04 * sin(7 * t)
+        case .coffeeSip:
+            let sip = pow(max(0, sin(t * 1.2)), 3)
+            r.cup = 1; r.hold = 1; r.handRight = 0.12 + 0.36 * sip
+            r.eyeOpen = 0.95 - 0.74 * sip; r.mouthRound = 0.45 * sip; r.blush = 0.35
+        case .curiousPause:
+            r.brows = 0.5; r.tilt = 0.18; r.lookX = sin(t * 3) * 0.5; r.mouthRound = 0.2
         case .read:
             r.glasses = 1; r.book = 1; r.hold = 1; r.lookY = -0.6; r.eyeOpen = 0.8
         case .glance:

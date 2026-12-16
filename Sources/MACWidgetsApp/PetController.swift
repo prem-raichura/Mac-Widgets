@@ -16,6 +16,7 @@ struct PetSenses {
     var reduceMotion: () -> Bool
     /// Where the Dock's icons are; empty unless the Accessibility switch is on and allowed.
     var dockIcons: () -> [CGRect]
+    var secondsSinceKey: () -> Double
     /// Low Power Mode is on, or the Mac is hot; the Mac shows dark mode.
     var lowPower: () -> Bool
     var dark: () -> Bool
@@ -28,10 +29,12 @@ struct PetSenses {
          exists: @escaping (Int) -> Bool = PetSenses.readExists,
          reduceMotion: @escaping () -> Bool = { NSWorkspace.shared.accessibilityDisplayShouldReduceMotion },
          dockIcons: @escaping () -> [CGRect] = { [] },
+         secondsSinceKey: @escaping () -> Double = { .infinity },
          lowPower: @escaping () -> Bool = { ProcessInfo.processInfo.isLowPowerModeEnabled || ProcessInfo.processInfo.thermalState.rawValue >= ProcessInfo.ThermalState.serious.rawValue },
          dark: @escaping () -> Bool = { MainActor.assumeIsolated { NSApplication.shared.effectiveAppearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua } }) {
         self.awaySeconds = awaySeconds; self.battery = battery; self.pointer = pointer; self.scan = scan; self.window = window; self.exists = exists
         self.reduceMotion = reduceMotion; self.dockIcons = dockIcons; self.lowPower = lowPower; self.dark = dark
+        self.secondsSinceKey = secondsSinceKey
     }
 
     /// For checks: a plain list of window frames (front first) on one screen; a Window's id is its place in the list.
@@ -142,6 +145,9 @@ struct PetSenses {
     private var signals: PetSignals?
     private var time = 0.0, planAge = 0.0, sinceRead = 0.0, sinceWorld = 0.0, hover = 0.0, busyFor = 0.0
     private var waiting: [PetEvent] = []
+    private var rhythm = TypingRhythm()
+    private var typingClock = 0.0, stretchAt = 2400.0
+    private var freeChoice = true
     private var trail: [(point: CGPoint, time: Double)] = [], dragTrail: [(point: CGPoint, time: Double)] = []
     /// Where the owner last put Nimbus down; forgotten once it walks away on its own.
     private(set) var putDownAt: CGPoint?
@@ -189,6 +195,7 @@ struct PetSenses {
         if sinceWorld >= 0.5 || (room.map { !belongs(body.position, to: $0) } ?? false) { refreshWorld() }
         sinceRead += dt
         if sinceRead >= 1 { sinceRead = 0; readSignals() }
+        senseTyping(dt)
         sensePointer(dt)
         if !held, var current = trip {
             showing = current.step(&body, world: world, size: size, dt: dt, random: &random)
@@ -516,14 +523,64 @@ struct PetSenses {
         followUps = Array(plans.dropFirst().prefix(2))
     }
 
+    private var canReact: Bool {
+        visible && !locked && !held && arriving == nil && trip == nil && followUps.isEmpty &&
+        (body.pinned != nil || (body.support != nil && body.hold == .standing)) &&
+        signals?.sleepsNow != true && !(signals?.isFocusing == true && model.data.pet.quietFocus)
+    }
+
+    private var quietContext: Bool {
+        model.data.pet.personality == .minimal || senses.reduceMotion() ||
+        (model.data.pet.calm && livelyShare >= PetBrain.livelyBudget)
+    }
+
+    private func senseTyping(_ dt: Double) {
+        guard visible, !locked, model.data.pet.isShown(at: clock(), locked: locked) else {
+            if typingClock != 0 || rhythm.isTyping { resetTyping() }
+            return
+        }
+        typingClock += dt
+        guard typingClock >= 0.1 - 1e-8 else { return }
+        typingClock = max(0, typingClock - 0.1).truncatingRemainder(dividingBy: 0.1)
+        rhythm.observe(secondsSinceKey: senses.secondsSinceKey(), at: time)
+        if !rhythm.isTyping { stretchAt = 2400 }
+        guard freeChoice, canReact else { return }
+        if rhythm.band == .stopped {
+            start(PetPlan(activity: PetBrain.typing(.stopped, quiet: quietContext), seconds: 1.6, direction: plan.direction, speed: 1), free: true)
+        } else if rhythm.isTyping { respondToTyping() }
+    }
+
+    private func resetTyping() {
+        rhythm = TypingRhythm()
+        typingClock = 0
+        stretchAt = 2400
+    }
+
+    private func respondToTyping() {
+        var action = PetBrain.typing(rhythm.band, quiet: quietContext)
+        if action == .coffeeSip && rhythm.steadySeconds >= stretchAt {
+            stretchAt += 900
+            start(PetPlan(activity: .stretchLong, seconds: 3.5, direction: plan.direction, speed: 1))
+            return
+        }
+        if action == .typeAlong && plan.activity != .typeAlong {
+            if plan.activity == .glassesOn && planAge < plan.seconds { return }
+            if plan.activity != .glassesOn { action = .glassesOn }
+        }
+        if plan.activity == action && planAge < plan.seconds { return }
+        start(PetPlan(activity: action, seconds: action == .glassesOn ? 0.55 : 8, direction: plan.direction, speed: 1), free: true)
+    }
+
     private func nextPlan() {
         if !followUps.isEmpty { start(followUps.removeFirst()); return }
+        if rhythm.isTyping && canReact { respondToTyping(); return }
         start(brain.next(signals ?? quiet, quietFocus: model.data.pet.quietFocus, reduceMotion: senses.reduceMotion(), busy: busyFor >= 120,
                          place: currentPlace(), mind: mind), free: true)
     }
 
     /// `free`: Nimbus's own choice; a reaction or a reply to the owner is not.
     private func start(_ next: PetPlan, free: Bool = false) {
+        freeChoice = free
         plan = next; planAge = 0
         recent = Array((recent + [next.activity]).suffix(20))
         // Floating ends with the plan, unless the owner put Nimbus there.
@@ -805,6 +862,7 @@ struct PetSenses {
             trip = PetTrip([.walk(toX: x)], pace: 2.4, walkAs: .run)
         }
         visible = model.data.pet.isShown(at: clock(), locked: locked)
+        if !visible { resetTyping() }
         if stood && body.support == nil && !held && !body.floating {
             start(PetPlan(activity: .surprised, seconds: 1.0, direction: plan.direction, speed: 1))
         }
