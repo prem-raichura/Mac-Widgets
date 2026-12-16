@@ -59,8 +59,9 @@ public struct PetSettings: Codable, Equatable, Sendable {
 
     public init() {}
 
-    public func isShown(at date: Date, locked: Bool, fullScreen: Bool) -> Bool {
-        roams && !locked && !fullScreen && !hidesWhileSharing && (hiddenUntil.map { $0 <= date } ?? true)
+    /// The same visibility rules apply on regular desktops and over full-screen apps.
+    public func isShown(at date: Date, locked: Bool) -> Bool {
+        roams && !locked && !hidesWhileSharing && (hiddenUntil.map { $0 <= date } ?? true)
     }
 
     private enum CodingKeys: String, CodingKey { case name, roams, size, quietFocus, hiddenUntil, look, shape, sleepsOnSaver, seesSystem, usesWindows, usesWidgets, climbs, showsWhatItSees, sleepsAtNight, calm, entrance, breakReminder, hidesWhileSharing, seenVersion, personality }

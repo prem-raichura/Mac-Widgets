@@ -14,8 +14,6 @@ struct PetSenses {
     /// Whether a Window still exists (shown, or minimized): tells a minimized Window from a closed one.
     var exists: (Int) -> Bool
     var reduceMotion: () -> Bool
-    /// Whether the front window of the given list (front first) is a full-screen app.
-    var fullScreen: ([CGRect]) -> Bool
     /// Where the Dock's icons are; empty unless the Accessibility switch is on and allowed.
     var dockIcons: () -> [CGRect]
     /// Low Power Mode is on, or the Mac is hot; the Mac shows dark mode.
@@ -29,18 +27,16 @@ struct PetSenses {
          window: @escaping (Int) -> CGRect? = PetSenses.readWindow,
          exists: @escaping (Int) -> Bool = PetSenses.readExists,
          reduceMotion: @escaping () -> Bool = { NSWorkspace.shared.accessibilityDisplayShouldReduceMotion },
-         fullScreen: @escaping ([CGRect]) -> Bool = { PetSenses.fillsAScreen($0, screens: NSScreen.screens.map(\.frame)) },
          dockIcons: @escaping () -> [CGRect] = { [] },
          lowPower: @escaping () -> Bool = { ProcessInfo.processInfo.isLowPowerModeEnabled || ProcessInfo.processInfo.thermalState.rawValue >= ProcessInfo.ThermalState.serious.rawValue },
          dark: @escaping () -> Bool = { MainActor.assumeIsolated { NSApplication.shared.effectiveAppearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua } }) {
         self.awaySeconds = awaySeconds; self.battery = battery; self.pointer = pointer; self.scan = scan; self.window = window; self.exists = exists
-        self.reduceMotion = reduceMotion; self.fullScreen = fullScreen; self.dockIcons = dockIcons; self.lowPower = lowPower; self.dark = dark
+        self.reduceMotion = reduceMotion; self.dockIcons = dockIcons; self.lowPower = lowPower; self.dark = dark
     }
 
     /// For checks: a plain list of window frames (front first) on one screen; a Window's id is its place in the list.
     init(awaySeconds: @escaping () -> Double, battery: @escaping () -> (level: Double?, charging: Bool), pointer: @escaping () -> CGPoint,
-         windows: @escaping () -> [CGRect], screen: @escaping () -> CGRect?, reduceMotion: @escaping () -> Bool,
-         fullScreen: @escaping ([CGRect]) -> Bool) {
+         windows: @escaping () -> [CGRect], screen: @escaping () -> CGRect?, reduceMotion: @escaping () -> Bool) {
         self.init(awaySeconds: awaySeconds, battery: battery, pointer: pointer, scan: {
             let room = screen() ?? .zero
             let list = windows().enumerated().map { DesktopScan.Window(id: $0.offset, frame: $0.element, kind: .app, order: $0.offset, onScreen: true) }
@@ -48,7 +44,7 @@ struct PetSenses {
         }, window: { id in
             let list = windows()
             return list.indices.contains(id) ? list[id] : nil
-        }, exists: { id in windows().indices.contains(id) }, reduceMotion: reduceMotion, fullScreen: fullScreen)
+        }, exists: { id in windows().indices.contains(id) }, reduceMotion: reduceMotion)
     }
 
     /// The desktop as macOS shows it now: on-screen windows only, so the list stays short.
@@ -95,12 +91,6 @@ struct PetSenses {
             return (now / max, (d[kIOPSPowerSourceStateKey] as? String) == kIOPSACPowerValue)
         }
         return (nil, false)
-    }
-
-    /// The window in front fills a whole screen: a full-screen app or a video.
-    static func fillsAScreen(_ windows: [CGRect], screens: [CGRect]) -> Bool {
-        guard let front = windows.first else { return false }
-        return screens.contains { abs($0.width - front.width) < 2 && abs($0.height - front.height) < 2 }
     }
 }
 
@@ -158,7 +148,7 @@ struct PetSenses {
     /// Arrived in the air on its own (its Window is not on this desktop): it lets go once the Entrance ends.
     private var comeDownAfterArrival = false
     private var followUps: [PetPlan] = []
-    private var grab = CGPoint.zero, fullScreen = false
+    private var grab = CGPoint.zero
 
     var size: CGFloat { model.data.pet.size.points }
 
@@ -372,9 +362,8 @@ struct PetSenses {
         if [.read, .glance].contains(plan.activity) && !new.isFocusing { nextPlan() }
     }
 
-    /// Another desktop (Space) is showing. macOS tells only after the switch: Nimbus is hidden at once, set down on the
-    /// floor below where it was, and arrives with an Entrance (a fade with Reduce Motion). Carried, it simply comes along.
-    /// Another desktop: Nimbus stays exactly where it is; only the Entrance plays, right there.
+    /// macOS reports a Space change after the switch. Nimbus enters at its current spot, including in full screen.
+    /// Reduce Motion uses a fade. When carried, Nimbus simply comes along.
     func spaceChanged() {
         guard !held else { return }
         let spot = body.position, hovering = body.pinned != nil
@@ -804,8 +793,6 @@ struct PetSenses {
         // The Dock showed under Nimbus: the floor rises and lifts it.
         let rose = onFloor && !held && fresh.surfaces[0].y > oldFloor + 10
         if rose { body.position.y = fresh.surfaces[0].y; body.support = fresh.surfaces[0] }
-        // Full screen counts only on Nimbus's own Display.
-        let windows = scan.visible.filter { $0.kind == .app && $0.frame.intersects(here.frame.insetBy(dx: 1, dy: 1)) }.map(\.frame)
         world = fresh
         lastScan = scan
         if inside == nil && !held { recover(on: here) }
@@ -817,8 +804,7 @@ struct PetSenses {
             plan = PetPlan(activity: .run, seconds: 10, direction: x > body.position.x ? 1 : -1, speed: 1); planAge = 0
             trip = PetTrip([.walk(toX: x)], pace: 2.4, walkAs: .run)
         }
-        fullScreen = senses.fullScreen(windows)
-        visible = model.data.pet.isShown(at: clock(), locked: locked, fullScreen: fullScreen)
+        visible = model.data.pet.isShown(at: clock(), locked: locked)
         if stood && body.support == nil && !held && !body.floating {
             start(PetPlan(activity: .surprised, seconds: 1.0, direction: plan.direction, speed: 1))
         }

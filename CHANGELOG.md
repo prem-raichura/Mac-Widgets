@@ -11,6 +11,10 @@ All notable changes to MAC Widgets. Versions follow [Semantic Versioning](https:
 - How Nimbus feels shows: it blinks and breathes slowly when tired and quickly when excited, tilts its head when curious or puzzled, blushes when happy, and looks down while it concentrates. New moves come from its feelings: dreaming, hugging itself, laughing, meditating and a puzzled look.
 - Nimbus remembers where it likes to rest (on this Mac only) and now and then walks back there for a rest. Clear them with Forget favourite places in Vibe › Pet.
 
+### Fixed
+
+- Nimbus now appears over full-screen apps and plays its entrance where you placed it when you switch Spaces. Locking the Mac, hiding Nimbus and turning on “Hide while I share my screen” still hide the desktop pet.
+
 ## 2.11.1 (2026-12-15)
 
 ### Changed
