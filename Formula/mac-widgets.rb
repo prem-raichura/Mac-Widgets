@@ -2,8 +2,8 @@ class MacWidgets < Formula
   desc "Goals, habits and deadlines on your desktop"
   homepage "https://github.com/prem-raichura/Mac-Widgets"
   url "https://github.com/prem-raichura/Mac-Widgets.git",
-      tag:      "v2.11.1",
-      revision: "63715601de5a68ef8434ed5f7c62278da1e61c62"
+      tag:      "v2.12.0",
+      revision: "7a10a80d9fa499bdb55c44a14244eb0e7c438e50"
   license "MIT"
   head "https://github.com/prem-raichura/Mac-Widgets.git", branch: "main"
 
