@@ -7,6 +7,7 @@ All notable changes to MAC Widgets. Versions follow [Semantic Versioning](https:
 ### Added
 
 - Nimbus watches while you type, puts on glasses and types along when you speed up, and takes coffee breaks during long sessions. It checks only the time since the last key press. It never reads or saves what you type.
+- Nimbus briefly brings out a laptop for coding, a monitor for Terminal, a notebook for notes or a brush for design. It stays quiet for calls and video and hides while Keynote or PowerPoint is in front. Other full-screen apps keep their desktop entrances.
 
 ## 2.12.0 (2026-12-16)
 

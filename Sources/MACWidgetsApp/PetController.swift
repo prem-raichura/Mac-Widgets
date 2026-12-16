@@ -148,6 +148,9 @@ struct PetSenses {
     private var rhythm = TypingRhythm()
     private var typingClock = 0.0, stretchAt = 2400.0
     private var freeChoice = true
+    private var front = AppKind.other
+    private var appReactionUntil = 0.0
+    private var reactingToApp = false
     private var trail: [(point: CGPoint, time: Double)] = [], dragTrail: [(point: CGPoint, time: Double)] = []
     /// Where the owner last put Nimbus down; forgotten once it walks away on its own.
     private(set) var putDownAt: CGPoint?
@@ -195,6 +198,7 @@ struct PetSenses {
         if sinceWorld >= 0.5 || (room.map { !belongs(body.position, to: $0) } ?? false) { refreshWorld() }
         sinceRead += dt
         if sinceRead >= 1 { sinceRead = 0; readSignals() }
+        if freeChoice, canReact, appReactionUntil > time { respondToApp() }
         senseTyping(dt)
         sensePointer(dt)
         if !held, var current = trip {
@@ -517,10 +521,43 @@ struct PetSenses {
     private func tell(_ events: [PetEvent]) {
         let focusing = signals?.isFocusing ?? false
         for event in events { mind.nudge(event) }
+        guard !front.quiet, front != .presentation else { return }
         let plans = events.compactMap { brain.react(to: $0, quietFocus: model.data.pet.quietFocus, focusing: focusing, personality: mind.personality) }
         guard let first = plans.first else { return }
         start(first)
         followUps = Array(plans.dropFirst().prefix(2))
+    }
+
+    /// Forget the previous app's props on every switch, including a switch to an unknown app.
+    func activate(_ kind: AppKind) {
+        front = kind
+        updateVisibility()
+        appReactionUntil = visible && PetBrain.reaction(to: kind) != nil ? time + 8 : 0
+        if reactingToApp && !held {
+            start(PetPlan(activity: .attentiveWatch, seconds: 0.5, direction: plan.direction, speed: 1), free: true)
+        }
+        if front.quiet, !held, arriving == nil, body.support != nil, body.hold == .standing {
+            followUps.removeAll()
+            if !plan.activity.isStill || trip != nil {
+                start(PetPlan(activity: .attentiveWatch, seconds: 2, direction: plan.direction, speed: 1), free: true)
+            }
+        }
+    }
+
+    private func updateVisibility() {
+        visible = front != .presentation && model.data.pet.isShown(at: clock(), locked: locked)
+        if !visible {
+            resetTyping()
+            appReactionUntil = 0
+        }
+    }
+
+    private func respondToApp() {
+        appReactionUntil = 0
+        guard let action = PetBrain.reaction(to: front) else { return }
+        let pose = quietContext && !action.isStill ? PetActivity.attentiveWatch : action
+        start(PetPlan(activity: pose, seconds: 7, direction: plan.direction, speed: 1), free: true)
+        reactingToApp = true
     }
 
     private var canReact: Bool {
@@ -530,7 +567,7 @@ struct PetSenses {
     }
 
     private var quietContext: Bool {
-        model.data.pet.personality == .minimal || senses.reduceMotion() ||
+        front.quiet || model.data.pet.personality == .minimal || senses.reduceMotion() ||
         (model.data.pet.calm && livelyShare >= PetBrain.livelyBudget)
     }
 
@@ -544,7 +581,8 @@ struct PetSenses {
         typingClock = max(0, typingClock - 0.1).truncatingRemainder(dividingBy: 0.1)
         rhythm.observe(secondsSinceKey: senses.secondsSinceKey(), at: time)
         if !rhythm.isTyping { stretchAt = 2400 }
-        guard freeChoice, canReact else { return }
+        guard freeChoice, canReact, !front.quiet else { return }
+        if reactingToApp && rhythm.band != .fast && rhythm.band != .long { return }
         if rhythm.band == .stopped {
             start(PetPlan(activity: PetBrain.typing(.stopped, quiet: quietContext), seconds: 1.6, direction: plan.direction, speed: 1), free: true)
         } else if rhythm.isTyping { respondToTyping() }
@@ -573,6 +611,11 @@ struct PetSenses {
 
     private func nextPlan() {
         if !followUps.isEmpty { start(followUps.removeFirst()); return }
+        if canReact && appReactionUntil > time { respondToApp(); return }
+        if front.quiet && canReact {
+            start(PetPlan(activity: .attentiveWatch, seconds: 8, direction: plan.direction, speed: 1), free: true)
+            return
+        }
         if rhythm.isTyping && canReact { respondToTyping(); return }
         start(brain.next(signals ?? quiet, quietFocus: model.data.pet.quietFocus, reduceMotion: senses.reduceMotion(), busy: busyFor >= 120,
                          place: currentPlace(), mind: mind), free: true)
@@ -581,6 +624,7 @@ struct PetSenses {
     /// `free`: Nimbus's own choice; a reaction or a reply to the owner is not.
     private func start(_ next: PetPlan, free: Bool = false) {
         freeChoice = free
+        reactingToApp = false
         plan = next; planAge = 0
         recent = Array((recent + [next.activity]).suffix(20))
         // Floating ends with the plan, unless the owner put Nimbus there.
@@ -861,8 +905,7 @@ struct PetSenses {
             plan = PetPlan(activity: .run, seconds: 10, direction: x > body.position.x ? 1 : -1, speed: 1); planAge = 0
             trip = PetTrip([.walk(toX: x)], pace: 2.4, walkAs: .run)
         }
-        visible = model.data.pet.isShown(at: clock(), locked: locked)
-        if !visible { resetTyping() }
+        updateVisibility()
         if stood && body.support == nil && !held && !body.floating {
             start(PetPlan(activity: .surprised, seconds: 1.0, direction: plan.direction, speed: 1))
         }

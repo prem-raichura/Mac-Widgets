@@ -240,6 +240,18 @@ import SceneKit
         workspace.addObserver(self, selector: #selector(appQuit(_:)), name: NSWorkspace.didTerminateApplicationNotification, object: nil)
         NotificationCenter.default.addObserver(self, selector: #selector(petPageOpened(_:)), name: PetScreen.petPageOpened, object: nil)
         workspace.addObserver(self, selector: #selector(spaceChanged), name: NSWorkspace.activeSpaceDidChangeNotification, object: nil)
+        workspace.addObserver(self, selector: #selector(frontChanged(_:)), name: NSWorkspace.didActivateApplicationNotification, object: nil)
+        frontChanged(nil)
+    }
+
+    @objc private func frontChanged(_ note: Notification?) {
+        let app = note?.userInfo?[NSWorkspace.applicationUserInfoKey] as? NSRunningApplication ?? NSWorkspace.shared.frontmostApplication
+        let category = app?.bundleURL.flatMap { Bundle(url: $0) }?.object(forInfoDictionaryKey: "LSApplicationCategoryType") as? String
+        controller.activate(.classify(bundleID: app?.bundleIdentifier ?? "", category: category))
+        if !controller.visible {
+            view?.isHidden = true
+            for panel in panels.values { panel.ignoresMouseEvents = true }
+        }
     }
 
     @objc private func locked() { controller.setLocked(true) }

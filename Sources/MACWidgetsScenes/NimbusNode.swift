@@ -122,11 +122,20 @@ import simd
         shadowNode.opacity = 0.32 * (1 - air * 0.85) * CGFloat(max(0, 1 - rig.upsideDown * 2))
 
         glasses.fade(to: CGFloat(rig.glasses))
-        let equipment: [(PropKind, Double)] = [(.book, rig.book), (.keyboard, rig.keyboard), (.cup, rig.cup)]
+        // Two springs can be partway through a switch. Only the stronger prop is visible.
+        let equipment: [(PropKind, Double)] = [(.book, rig.book), (.keyboard, rig.keyboard), (.cup, rig.cup),
+            (.laptop, rig.laptop), (.workstation, rig.workstation), (.notebook, rig.notebook), (.brush, rig.brush), (.cinemaSeat, rig.cinemaSeat)]
         let active = equipment.max { $0.1 < $1.1 }?.0
         for (kind, amount) in equipment {
-            let prop = show(kind, kind == active ? amount : 0)
-            if kind == .cup, let mug = prop?.childNode(withName: "mug", recursively: false) {
+            guard let prop = show(kind, kind == active ? amount : 0), !prop.isHidden else { continue }
+            if kind == .brush {
+                prop.simdPosition = hands[1].simdPosition
+                prop.eulerAngles.z = -0.3 - CGFloat(rig.handRight) * 0.5
+            }
+            if kind == .notebook, let pen = prop.childNode(withName: "pen", recursively: false) {
+                pen.position = SCNVector3(0.2 + CGFloat(rig.handRight - 0.2) * 1.4, -0.15, 1.12)
+            }
+            if kind == .cup, let mug = prop.childNode(withName: "mug", recursively: false) {
                 let lift = CGFloat(rig.handRight)
                 mug.position = SCNVector3(0.36 - lift * 0.6, -0.38 + lift * 0.56, 1.08)
                 mug.eulerAngles.z = lift * 0.7

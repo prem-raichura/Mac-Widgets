@@ -3,7 +3,10 @@ import MACWidgetsCore
 import SceneKit
 
 /// A small object Nimbus holds or uses for a while. Each is made the first time it is needed, then kept.
-public enum PropKind: String, Hashable, Sendable, CaseIterable { case book, umbrella, heart, confetti, sparkles, blanket, lamp, keyboard, cup }
+public enum PropKind: String, Hashable, Sendable, CaseIterable {
+    case book, umbrella, heart, confetti, sparkles, blanket, lamp, keyboard, cup
+    case laptop, workstation, notebook, brush, cinemaSeat
+}
 
 @MainActor enum NimbusProps {
     /// The prop of an Entrance, standing on the ground line (`ground`, in body units). Opened by `open(_:_:_:)`.
@@ -71,12 +74,49 @@ public enum PropKind: String, Hashable, Sendable, CaseIterable { case book, umbr
     }
 
     /// Where a prop hangs: on the body (it moves with breathing and squash) or on Nimbus as a whole.
-    static func onBody(_ kind: PropKind) -> Bool { [.book, .sparkles, .blanket, .keyboard, .cup].contains(kind) }
+    static func onBody(_ kind: PropKind) -> Bool {
+        [.book, .sparkles, .blanket, .keyboard, .cup, .laptop, .workstation, .notebook, .brush].contains(kind)
+    }
 
     static func make(_ kind: PropKind) -> SCNNode {
         let node = SCNNode()
         node.name = "prop.\(kind.rawValue)"
         switch kind {
+        case .laptop, .workstation:
+            let metal = NimbusNode.matte(0.42, 0.48, 0.64)
+            let dark = NimbusNode.matte(0.12, 0.15, 0.26)
+            NimbusNode.add(node, SCNBox(width: 1.05, height: 0.07, length: 0.43, chamferRadius: 0.03), metal, SCNVector3(0, -0.57, 0.96))
+            if kind == .laptop {
+                let lid = NimbusNode.add(node, SCNBox(width: 1, height: 0.51, length: 0.06, chamferRadius: 0.03),
+                                         metal, SCNVector3(0, -0.3, 1.2), euler: SCNVector3(0.2, 0, 0))
+                NimbusNode.add(lid, SCNSphere(radius: 0.071), NimbusNode.constant(0.9, 0.95, 1), SCNVector3(0, 0, 0.02), scale: SCNVector3(1, 1, 0.3))
+            } else {
+                NimbusNode.add(node, SCNBox(width: 0.15, height: 0.3, length: 0.1, chamferRadius: 0.02), metal, SCNVector3(0, -0.45, 1.08))
+                NimbusNode.add(node, SCNBox(width: 1.12, height: 0.46, length: 0.1, chamferRadius: 0.04), dark, SCNVector3(0, -0.22, 1.1))
+                for i in 0..<3 {
+                    NimbusNode.add(node, SCNBox(width: 0.65 - CGFloat(i) * 0.15, height: 0.036, length: 0.01, chamferRadius: 0.005),
+                                   NimbusNode.constant(0.44, 0.98, 0.73), SCNVector3(-0.1, -0.1 - CGFloat(i) * 0.11, 1.16))
+                }
+            }
+        case .notebook:
+            let binding = NimbusNode.matte(0.22, 0.46, 0.8)
+            NimbusNode.add(node, SCNBox(width: 0.88, height: 0.44, length: 0.065, chamferRadius: 0.03), binding, SCNVector3(0, -0.3, 1))
+            for x in [-0.205, 0.205] as [CGFloat] {
+                NimbusNode.add(node, SCNBox(width: 0.38, height: 0.36, length: 0.02, chamferRadius: 0.01),
+                               NimbusNode.matte(1, 0.96, 0.82), SCNVector3(x, -0.3, 1.04))
+            }
+            NimbusNode.add(node, SCNCapsule(capRadius: 0.03, height: 0.48), NimbusNode.matte(1, 0.54, 0.1),
+                           SCNVector3Zero, euler: SCNVector3(0, 0, -0.4)).name = "pen"
+        case .brush:
+            NimbusNode.add(node, SCNCapsule(capRadius: 0.043, height: 0.7), NimbusNode.matte(0.68, 0.36, 0.19), SCNVector3(0, 0.12, 0))
+            NimbusNode.add(node, SCNCylinder(radius: 0.068, height: 0.14), NimbusNode.matte(0.7, 0.75, 0.9), SCNVector3(0, 0.39, 0))
+            NimbusNode.add(node, SCNCone(topRadius: 0.025, bottomRadius: 0.1, height: 0.21), NimbusNode.gloss(1, 0.27, 0.35), SCNVector3(0, 0.55, 0))
+        case .cinemaSeat:
+            let velvet = NimbusNode.matte(0.71, 0.12, 0.24)
+            NimbusNode.add(node, SCNBox(width: 2.04, height: 1.6, length: 0.32, chamferRadius: 0.16), velvet, SCNVector3(0, -0.03, -0.68))
+            for x in [-0.93, 0.93] as [CGFloat] {
+                NimbusNode.add(node, SCNBox(width: 0.32, height: 0.65, length: 1.15, chamferRadius: 0.14), velvet, SCNVector3(x, -0.51, 0.14))
+            }
         case .keyboard:
             let base = NimbusNode.add(node, SCNBox(width: 1.06, height: 0.35, length: 0.075, chamferRadius: 0.035),
                                       NimbusNode.matte(0.2, 0.22, 0.42), SCNVector3(0, -0.32, 1.02), euler: SCNVector3(-0.82, 0, 0))
