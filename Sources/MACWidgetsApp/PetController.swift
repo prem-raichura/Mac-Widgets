@@ -17,6 +17,7 @@ struct PetSenses {
     /// Where the Dock's icons are; empty unless the Accessibility switch is on and allowed.
     var dockIcons: () -> [CGRect]
     var secondsSinceKey: () -> Double
+    var caret: () -> CGRect?
     /// Low Power Mode is on, or the Mac is hot; the Mac shows dark mode.
     var lowPower: () -> Bool
     var dark: () -> Bool
@@ -30,11 +31,13 @@ struct PetSenses {
          reduceMotion: @escaping () -> Bool = { NSWorkspace.shared.accessibilityDisplayShouldReduceMotion },
          dockIcons: @escaping () -> [CGRect] = { [] },
          secondsSinceKey: @escaping () -> Double = { .infinity },
+         caret: @escaping () -> CGRect? = { nil },
          lowPower: @escaping () -> Bool = { ProcessInfo.processInfo.isLowPowerModeEnabled || ProcessInfo.processInfo.thermalState.rawValue >= ProcessInfo.ThermalState.serious.rawValue },
          dark: @escaping () -> Bool = { MainActor.assumeIsolated { NSApplication.shared.effectiveAppearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua } }) {
         self.awaySeconds = awaySeconds; self.battery = battery; self.pointer = pointer; self.scan = scan; self.window = window; self.exists = exists
         self.reduceMotion = reduceMotion; self.dockIcons = dockIcons; self.lowPower = lowPower; self.dark = dark
         self.secondsSinceKey = secondsSinceKey
+        self.caret = caret
     }
 
     /// For checks: a plain list of window frames (front first) on one screen; a Window's id is its place in the list.
@@ -151,6 +154,10 @@ struct PetSenses {
     private var front = AppKind.other
     private var appReactionUntil = 0.0
     private var reactingToApp = false
+    private var approachAfter = 0.0, playAfter = 0.0
+    private var closePasses: [Double] = []
+    private var insidePass = false
+    private var caretPoint: CGPoint?, readCaretAt = 0.0
     private var trail: [(point: CGPoint, time: Double)] = [], dragTrail: [(point: CGPoint, time: Double)] = []
     /// Where the owner last put Nimbus down; forgotten once it walks away on its own.
     private(set) var putDownAt: CGPoint?
@@ -338,8 +345,11 @@ struct PetSenses {
     /// Let go slower than this, Nimbus is put down, not thrown (points a second).
     static let gentle: CGFloat = 400
 
-    /// A click on Nimbus: a giggle and a hop.
-    func poke() { start(PetPlan(activity: .hop, seconds: 1.2, direction: plan.direction, speed: 1)) }
+    /// A click makes Nimbus tumble in place, or smile quietly with Reduce Motion.
+    func poke() {
+        guard visible, !held else { return }
+        start(PetPlan(activity: quietContext ? .petted : .fallBackPlayfully, seconds: 1.2, direction: plan.direction, speed: 1))
+    }
 
     // MARK: Inside
 
@@ -531,6 +541,7 @@ struct PetSenses {
     /// Forget the previous app's props on every switch, including a switch to an unknown app.
     func activate(_ kind: AppKind) {
         front = kind
+        caretPoint = nil
         updateVisibility()
         appReactionUntil = visible && PetBrain.reaction(to: kind) != nil ? time + 8 : 0
         if reactingToApp && !held {
@@ -590,6 +601,7 @@ struct PetSenses {
 
     private func resetTyping() {
         rhythm = TypingRhythm()
+        caretPoint = nil
         typingClock = 0
         stretchAt = 2400
     }
@@ -867,9 +879,11 @@ struct PetSenses {
             let nextDoor = reachesEdge && PetWorld.neighbour(of: world.display, side: side, in: lastScan) != nil
             if !nextDoor && (ahead < ground.minX || ahead > ground.maxX || ahead < world.screen.minX || ahead > world.screen.maxX) { plan.direction *= -1 }
             body.velocity.x = Double(plan.direction) * pace
-        case .followPointer:
-            let dx = senses.pointer().x - body.position.x
-            body.velocity.x = abs(dx) > size ? (dx > 0 ? pace : -pace) : 0
+        case .followPointer, .pointerChase:
+            guard let p = trail.last?.point else { body.velocity.x = 0; return }
+            let dx = p.x - body.position.x, direction: CGFloat = dx > 0 ? 1 : -1
+            let ahead = body.position.x + direction * size * 0.5
+            body.velocity.x = abs(dx) > size && ground.holds(ahead) && ahead >= world.screen.minX && ahead <= world.screen.maxX ? direction * pace : 0
         default:
             body.velocity.x = 0
         }
@@ -1030,22 +1044,104 @@ struct PetSenses {
     private var centre: CGPoint { CGPoint(x: body.position.x, y: body.position.y + size * 0.55) }
 
     private func sensePointer(_ dt: Double) {
+        guard visible, !held, !locked, model.data.pet.isShown(at: clock(), locked: locked) else {
+            trail.removeAll()
+            closePasses.removeAll()
+            hover = 0; insidePass = false
+            return
+        }
         let p = senses.pointer()
-        trail.append((p, time)); trail = trail.filter { time - $0.time <= 0.5 }
-        let near = hypot(p.x - centre.x, p.y - centre.y) < 150
-        let path = zip(trail, trail.dropFirst()).reduce(0.0) { $0 + hypot($1.1.point.x - $1.0.point.x, $1.1.point.y - $1.0.point.y) }
-        if near && path > 1500 && plan.activity != .dizzy && !held {
-            start(PetPlan(activity: .dizzy, seconds: 2, direction: plan.direction, speed: 1)); trail = []
+        let moved = trail.last.map { $0.point != p } ?? false
+        trail.removeAll { time - $0.time > 0.5 }
+        trail.append((p, time))
+        let dx = p.x - centre.x, dy = p.y - centre.y, distance = hypot(dx, dy) / size
+        if moved && distance * size < 150 && plan.activity != .dizzy && !quietContext && arriving == nil {
+            // Count the shake beside Nimbus, excluding the trip across the screen to get here.
+            let nearby = trail.reversed().prefix { hypot($0.point.x - centre.x, $0.point.y - centre.y) < 300 }
+            let path = zip(nearby, nearby.dropFirst()).reduce(0.0) { $0 + hypot($1.1.point.x - $1.0.point.x, $1.1.point.y - $1.0.point.y) }
+            if path > 1500 {
+                start(PetPlan(activity: .dizzy, seconds: 2, direction: plan.direction, speed: 1))
+                trail.removeAll()
+                return
+            }
         }
         let over = abs(p.x - body.position.x) < size * 0.6 && p.y > body.position.y && p.y < body.position.y + size * 1.1
         hover = over ? hover + dt : 0
-        if hover >= 1 && plan.activity != .petted && !held { start(PetPlan(activity: .petted, seconds: 2.5, direction: plan.direction, speed: 1)) }
+        if hover >= 1 && plan.activity != .petted && arriving == nil {
+            start(PetPlan(activity: .petted, seconds: 2.5, direction: plan.direction, speed: 1))
+            return
+        }
+
+        let playing = plan.activity == .pointerChase || plan.activity == .pointerCatch
+        let playful = mind.personality == .playful || mind.personality == .explorer
+        let available = canReact && body.support != nil && !rhythm.isTyping && !reactingToApp && !quietContext
+        if (playing || plan.activity == .followPointer) && (!available || (playing && !playful)) {
+            start(PetPlan(activity: .attentiveWatch, seconds: 1, direction: plan.direction, speed: 1), free: true)
+            return
+        }
+        guard available, freeChoice || playing || plan.activity == .followPointer else { return }
+        if distance > 1.4 { insidePass = false }
+        if moved && distance <= 1 && !insidePass {
+            insidePass = true
+            closePasses.removeAll { time - $0 > 10 }
+            closePasses.append(time)
+            if closePasses.count == 3, let ground = body.support {
+                closePasses.removeAll()
+                let direction = dx > 0 ? -1 : 1
+                let room = direction < 0 ? body.position.x - ground.minX : ground.maxX - body.position.x
+                if room > size * 0.75 {
+                    let seconds = min(1.2, (room / size - 0.6) / 1.1)
+                    start(PetPlan(activity: .walk, seconds: seconds, direction: direction, speed: 1))
+                }
+                return
+            }
+        }
+        if plan.activity == .pointerChase && distance <= 1.15 {
+            start(PetPlan(activity: .pointerCatch, seconds: 1.2, direction: dx < 0 ? -1 : 1, speed: 1))
+            return
+        }
+        guard !playing, distance <= 4, abs(dy) <= size * 1.5 else { return }
+        let idle = signals?.awaySeconds ?? 0
+        if idle >= 10 && idle < PetSignals.awayAfter && distance <= 1.8 && !over {
+            if plan.activity != .sitBesidePointer {
+                start(PetPlan(activity: .sitBesidePointer, seconds: 8, direction: plan.direction, speed: 1))
+            }
+        } else if moved && distance >= 2 && idle < 10 && time >= approachAfter {
+            if playful && time >= playAfter {
+                playAfter = time + 300
+                approachAfter = time + 180
+                start(PetPlan(activity: .pointerChase, seconds: 18, direction: dx < 0 ? -1 : 1, speed: 1.8))
+            } else if mind.personality == .curious {
+                approachAfter = time + 180
+                start(PetPlan(activity: .followPointer, seconds: 3, direction: dx < 0 ? -1 : 1, speed: 1))
+            }
+        }
     }
 
     private func lookAtPointer(_ rig: inout PetRig) {
-        guard rig.eyeOpen > 0.3 else { return }
-        let p = senses.pointer(), dx = p.x - centre.x, dy = p.y - centre.y, d = hypot(dx, dy)
-        guard d < 300, d > 1 else { return }
-        rig.lookX = max(-1, min(1, dx / 150)); rig.lookY = max(-1, min(1, dy / 150))
+        guard rig.eyeOpen > 0.3, visible, !held, let p = trail.last?.point else { return }
+        let dx = p.x - centre.x, dy = p.y - centre.y, d = hypot(dx, dy)
+        if showing == .pointerCatch && plan.direction < 0 {
+            rig.armLeft = rig.armRight; rig.armRight = 0; rig.armAngleLeft = rig.armAngleRight
+        }
+        if d <= size * 4 && d > 1 {
+            rig.lookX = dx / max(size, d); rig.lookY = dy / max(size, d)
+            if d <= size * 2 && !senses.reduceMotion() { rig.turn += rig.lookX * 0.28 }
+            return
+        }
+        guard rhythm.isTyping, showing == .attentiveWatch || showing == .typeAlong, !front.quiet else {
+            caretPoint = nil
+            return
+        }
+        if !model.data.pet.seesSystem {
+            caretPoint = nil
+        } else if time >= readCaretAt {
+            readCaretAt = time + 0.25
+            caretPoint = senses.caret().map { CGPoint(x: $0.midX, y: $0.midY) }
+        }
+        let window = lastScan.windows.first { $0.kind == .app && $0.onScreen }?.frame
+        guard let target = caretPoint ?? window.map({ CGPoint(x: $0.midX, y: $0.midY) }) else { return }
+        let x = target.x - centre.x, y = target.y - centre.y, length = max(size, hypot(x, y))
+        rig.lookX = x / length; rig.lookY = y / length
     }
 }

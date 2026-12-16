@@ -74,7 +74,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
     /// The one permission Nimbus may ask for, only once the owner switches it on.
     private(set) lazy var accessibility = AccessibilitySwitch(reader: SystemAXReader(), isOn: model.data.pet.seesSystem)
     private(set) lazy var pet = PetController(model: model, senses: PetSenses(dockIcons: { [unowned self] in accessibility.dockIcons() },
-        secondsSinceKey: { CGEventSource.secondsSinceLastEventType(.combinedSessionState, eventType: .keyDown) }),
+        secondsSinceKey: { CGEventSource.secondsSinceLastEventType(.combinedSessionState, eventType: .keyDown) },
+        caret: { [unowned self] in accessibility.caret() }),
                                               read: { [unowned self] date, away, level, charging in
         model.data.petSignals(at: date, github: gitHub.activity, songPlaying: songs.song?.isPlaying ?? false, weather: weather.weather,
                               awaySeconds: away, battery: level, charging: charging)

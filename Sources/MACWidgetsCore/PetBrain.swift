@@ -39,15 +39,16 @@ public enum PetActivity: String, CaseIterable, Sendable {
     case dream, hugSelf, laugh, meditate, confusedLook
     case attentiveWatch, glassesOn, typeAlong, coffeeSip, curiousPause
     case laptopWork, terminalWork, notebookWrite, brushPaint, cinemaSit, musicSway
+    case pointerChase, pointerCatch, sitBesidePointer, fallBackPlayfully
 
     /// It goes somewhere while doing it.
     /// Keeps still: drawn only now and then (a blink), not many times a second.
     public var isStill: Bool {
         [.sit, .sleep, .nap, .read, .glance, .bask, .comfort, .edgeSit, .lieFlat, .lookUp, .lookDown, .lookOver,
          .restBetweenWidgets, .hideBehind, .wallLean, .cornerSit, .ceilingHang, .peekEdge, .dockRest, .sitUnderMenuBar, .curlUp, .nightLamp,
-         .dream, .meditate, .attentiveWatch, .cinemaSit].contains(self)
+         .dream, .meditate, .attentiveWatch, .cinemaSit, .sitBesidePointer].contains(self)
     }
-    public var moves: Bool { [.walk, .run, .float, .jump, .followPointer, .peek, .thrown, .crawl, .tiptoe, .sneak, .climb, .explore, .rollFloor, .dockSkate].contains(self) }
+    public var moves: Bool { [.walk, .run, .float, .jump, .followPointer, .pointerChase, .peek, .thrown, .crawl, .tiptoe, .sneak, .climb, .explore, .rollFloor, .dockSkate].contains(self) }
     public var isRare: Bool { [.sneeze, .butterfly, .rainbow].contains(self) }
 }
 
@@ -151,7 +152,7 @@ public struct PetBrain: Sendable {
         if let held = waiting { waiting = nil; return remember(held) }
         if s.sleepsNow { return remember(plan(.sleep)) }
         var weights: [PetActivity: Double] = [.walk: 5, .run: 1.5, .float: 2, .jump: 3, .sit: 3, .lookAround: 2.5, .wave: 1, .yawn: 1,
-                                            .nap: 1, .followPointer: 1.5, .peek: 1, .spin: 0.7, .puff: 0.8]
+                                            .nap: 1, .peek: 1, .spin: 0.7, .puff: 0.8]
         if s.weather == .clear && (8..<19).contains(s.hour) { weights[.bask] = 1 }
         // What the place allows: sitting on an edge, looking over it, lying on a wide Ledge, going somewhere.
         weights[.crawl] = 0.6; weights[.tiptoe] = 0.6; weights[.sneak] = 0.5; weights[.lookUp] = 0.8
@@ -178,7 +179,7 @@ public struct PetBrain: Sendable {
         if let t = s.temperature, t < 0 { weights[.shiver] = 1.5 }
         if let t = s.temperature, t > 30 { weights[.fan] = 1.5 }
         if (s.battery ?? 1) < 0.2 && !s.charging { weights[.nap, default: 0] *= 3; weights[.yawn, default: 0] *= 2 }
-        if busy { for action in [PetActivity.run, .jump, .spin, .followPointer] { weights[action]? *= 0.25 } }
+        if busy { for action in [PetActivity.run, .jump, .spin] { weights[action]? *= 0.25 } }
         // How Nimbus feels brings its own Activities.
         if let mind {
             switch mind.feeling {

@@ -32,7 +32,10 @@ protocol AXReading {
 
     func caret() -> CGRect? {
         guard isOn, reader.trusted(prompt: false) else { return nil }
-        return reader.focusedCaretBounds()
+        guard let rect = reader.focusedCaretBounds(), !rect.isNull, !rect.isInfinite,
+              rect.origin.x.isFinite, rect.origin.y.isFinite, rect.size.width.isFinite, rect.size.height.isFinite,
+              rect.size.width >= 0, rect.size.height > 0 else { return nil }
+        return rect
     }
 }
 

@@ -66,12 +66,21 @@ public struct PetRig: Equatable, Sendable {
         var r = PetRig()
         r.bob = sin(t * 2.1) * 0.012                // Breathing.
         switch action {
-        case .walk, .followPointer, .peek, .run:
-            let pace = action == .run ? 12.0 : 8.0
+        case .walk, .followPointer, .peek, .run, .pointerChase:
+            let pace = action == .run || action == .pointerChase ? 12.0 : 8.0
             r.footLeft = max(0, sin(t * pace)); r.footRight = max(0, -sin(t * pace))
             r.handLeft = 0.2 + 0.15 * sin(t * pace); r.handRight = 0.2 - 0.15 * sin(t * pace)
             r.tilt = sin(t * pace) * 0.04 + (action == .peek ? 0.3 : 0)
             r.bob += abs(sin(t * pace)) * 0.02
+        case .pointerCatch:
+            r.armRight = min(1, t * 5); r.armAngleRight = 0.25; r.lookX = 0.8
+            r.brows = 0.42; r.mouthOpen = 0.4; r.blush = 0.5
+        case .sitBesidePointer:
+            r.squash = 0.09; r.handLeft = 0.12; r.handRight = 0.12; r.blush = 0.32; r.eyeOpen = 0.82
+        case .fallBackPlayfully:
+            let fall = sin(min(1, t / 1.2) * .pi)
+            r.tilt = -0.75 * fall; r.squash = 0.15 * fall; r.mouthOpen = 0.55 * fall
+            r.handLeft = fall; r.handRight = fall; r.footRight = fall; r.eyeOpen = 1 - 0.8 * fall
         case .float:
             r.footLeft = 0.6; r.footRight = 0.6; r.bob += sin(t * 1.4) * 0.03; r.tilt = sin(t * 0.9) * 0.05; r.glow = 0.3
         case .jump:
