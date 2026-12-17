@@ -49,6 +49,7 @@ public struct PetFrame: Equatable, Sendable {
               abs(a.bob - b.bob) <= unit * 0.55, abs(a.squash - b.squash) <= unit * 0.6,
               abs(a.handLeft - b.handLeft) <= unit * 1.6, abs(a.handRight - b.handRight) <= unit * 1.6,
               abs(a.footLeft - b.footLeft) <= unit * 6, abs(a.footRight - b.footRight) <= unit * 6,
+              abs(a.armAngleLeft - b.armAngleLeft) <= unit, abs(a.armAngleRight - b.armAngleRight) <= unit,
               abs(a.lookX - b.lookX) <= 0.12, abs(a.lookY - b.lookY) <= 0.12 else { return false }
         // All other fields, including new props, use the regular redraw threshold.
         var aligned = other
@@ -56,6 +57,8 @@ public struct PetFrame: Equatable, Sendable {
         aligned.rig.bob = a.bob; aligned.rig.squash = a.squash
         aligned.rig.handLeft = a.handLeft; aligned.rig.handRight = a.handRight
         aligned.rig.footLeft = a.footLeft; aligned.rig.footRight = a.footRight
+        // At full reach an arm sweeps a radius of 0.75 body units. Keep the hand within half a point.
+        aligned.rig.armAngleLeft = a.armAngleLeft; aligned.rig.armAngleRight = a.armAngleRight
         aligned.rig.lookX = a.lookX; aligned.rig.lookY = a.lookY
         return !needsDraw(after: aligned)
     }

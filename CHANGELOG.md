@@ -12,7 +12,7 @@ All notable changes to MAC Widgets. Versions follow [Semantic Versioning](https:
 
 ### Changed
 
-- Nimbus pauses its settings preview when it goes off screen, reuses repeated poses and checks fewer windows while resting. It still follows a moving window every frame.
+- Nimbus uses less CPU when walking, typing and climbing by showing previously drawn poses again and reusing their buffers once the display is finished with them. It pauses its settings preview off screen and checks fewer windows while resting. It still follows a moving window every frame.
 
 ## 2.12.0 (2026-12-16)
 

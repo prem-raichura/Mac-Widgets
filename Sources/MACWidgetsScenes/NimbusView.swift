@@ -1,4 +1,6 @@
 import AppKit
+import CoreVideo
+import IOSurface
 import MACWidgetsCore
 import Metal
 import QuartzCore
@@ -15,20 +17,46 @@ import SceneKit
     /// True when the last picture no longer fits: a new size, or a screen with another scale.
     public var wantsPicture: Bool {
         let scale = window?.backingScaleFactor ?? 2
-        return picture.drawableSize != CGSize(width: (bounds.width * scale).rounded(), height: (bounds.height * scale).rounded())
+        return live.drawableSize != CGSize(width: (bounds.width * scale).rounded(), height: (bounds.height * scale).rounded())
     }
     /// The size the picture is shown at.
     public var shownSize: CGSize { picture.bounds.size }
     /// Seconds for one breath in and out, as the layer animates it.
     public var breathingPeriod: Double? { picture.animation(forKey: "breathing").map { $0.duration * 2 } }
 
-    private let picture = CAMetalLayer()
+    private let picture = CALayer()
+    private let live = CAMetalLayer()
     private let device = MTLCreateSystemDefaultDevice()
     private let queue: MTLCommandQueue?
     private let renderer: SCNRenderer
     private var smooth: MTLTexture?, depth: MTLTexture?
-    private var pictures: [(pose: PetFrame, texture: MTLTexture)] = []
-    private var displayed: PetFrame?
+    /// The texture and the layer share the same pixels. A hit needs no drawable or GPU copy.
+    @MainActor private final class Picture {
+        var pose: PetFrame
+        let surface: IOSurface
+        let texture: MTLTexture
+        var ready = false
+        var bytes: Int { IOSurfaceGetAllocSize(surface) }
+
+        init?(_ pose: PetFrame, device: MTLDevice, size: CGSize) {
+            let width = Int(size.width), height = Int(size.height)
+            guard let surface = IOSurface(properties: [.width: width, .height: height,
+                .pixelFormat: kCVPixelFormatType_32BGRA, .bytesPerElement: 4]) else { return nil }
+            if let space = CGColorSpace(name: CGColorSpace.sRGB)?.copyPropertyList() {
+                IOSurfaceSetValue(surface, kIOSurfaceColorSpace, space)
+            }
+            let descriptor = MTLTextureDescriptor.texture2DDescriptor(pixelFormat: .bgra8Unorm_srgb,
+                width: width, height: height, mipmapped: false)
+            descriptor.storageMode = device.hasUnifiedMemory ? .shared : .managed
+            descriptor.usage = .renderTarget
+            guard let texture = device.makeTexture(descriptor: descriptor, iosurface: surface, plane: 0) else { return nil }
+            self.pose = pose
+            self.surface = surface
+            self.texture = texture
+        }
+    }
+    private var pictures: [Picture] = []
+    private var requested: Picture?
     private static let pictureLimit = 16 * 1024 * 1024
     public private(set) var cachedPictureBytes = 0
 
@@ -41,11 +69,11 @@ import SceneKit
         super.init(frame: .zero)
         wantsLayer = true
         layer?.backgroundColor = .clear
-        picture.device = device
-        picture.pixelFormat = .bgra8Unorm_srgb
+        live.device = device
+        live.pixelFormat = .bgra8Unorm_srgb
+        live.isOpaque = false
         picture.isOpaque = false
-        // A pose can be copied between drawables through a private Metal texture.
-        picture.framebufferOnly = false
+        picture.addSublayer(live)
         // Breathing grows from the feet.
         picture.anchorPoint = CGPoint(x: 0.5, y: 0.22)
         layer?.addSublayer(picture)
@@ -61,6 +89,8 @@ import SceneKit
         picture.anchorPoint = CGPoint(x: 0.5, y: line)
         picture.position = CGPoint(x: bounds.width * 0.5, y: bounds.height * line)
         picture.contentsScale = window?.backingScaleFactor ?? 2
+        live.frame = picture.bounds
+        live.contentsScale = picture.contentsScale
         CATransaction.commit()
     }
 
@@ -75,50 +105,79 @@ import SceneKit
         let scale = window?.backingScaleFactor ?? 2
         let size = CGSize(width: (bounds.width * scale).rounded(), height: (bounds.height * scale).rounded())
         guard size.width >= 1, size.height >= 1, let queue else { return }
-        if picture.drawableSize != size {
-            picture.drawableSize = size
+        if live.drawableSize != size {
+            live.drawableSize = size
             pictures.removeAll()
-            displayed = nil
+            requested = nil
             cachedPictureBytes = 0
         }
-        // Compare to the actual picture on screen so gradual changes accumulate.
-        if let pose, let displayed, pose.matchesPicture(displayed) { return }
-        guard let buffer = queue.makeCommandBuffer(), let drawable = picture.nextDrawable() else { return }
-        if let pose, let index = pictures.lastIndex(where: { pose.matchesPicture($0.pose) }),
-           let copy = buffer.makeBlitCommandEncoder() {
+        if let pose, let requested, pose.matchesPicture(requested.pose) { return }
+        if let pose, let index = pictures.lastIndex(where: { pose.matchesPicture($0.pose) }) {
             let hit = pictures.remove(at: index)
-            copy.copy(from: hit.texture, to: drawable.texture)
-            copy.endEncoding()
             pictures.append(hit)
-            displayed = hit.pose
+            requested = hit
+            if hit.ready { show(hit) }
+            draws += 1
+            return
+        }
+        guard let buffer = queue.makeCommandBuffer() else { return }
+        if let pose, let device, let next = bufferForPicture(pose, device: device, size: size), next.bytes <= Self.pictureLimit {
+            prepare()
+            encode(to: next.texture, in: buffer, time: time)
+            while pictures.count >= 64 || cachedPictureBytes + next.bytes > Self.pictureLimit {
+                cachedPictureBytes -= pictures.removeFirst().bytes
+            }
+            pictures.append(next)
+            cachedPictureBytes += next.bytes
+            requested = next
+            buffer.addCompletedHandler { [weak self, weak next] command in
+                let succeeded = command.status == .completed
+                Task { @MainActor in
+                    guard let self, let next else { return }
+                    if succeeded {
+                        next.ready = true
+                        if self.requested === next { self.show(next) }
+                    } else if let index = self.pictures.firstIndex(where: { $0 === next }) {
+                        self.cachedPictureBytes -= self.pictures.remove(at: index).bytes
+                        if self.requested === next { self.requested = nil }
+                    }
+                }
+            }
         } else {
+            // Warm-up, entrances, moving effects and devices without shared surfaces.
+            guard let drawable = live.nextDrawable() else { return }
+            requested = nil
             prepare()
             encode(to: drawable.texture, in: buffer, time: time)
-            displayed = pose
-            if let pose { remember(pose, from: drawable.texture, in: buffer) }
+            buffer.present(drawable)
+            if live.isHidden { show(nil) }
         }
-        buffer.present(drawable)
         buffer.commit()
         draws += 1
     }
 
-    /// Never hold a drawable. All copies use the same ordered queue as rendering, with no CPU readback.
-    private func remember(_ pose: PetFrame, from source: MTLTexture, in buffer: MTLCommandBuffer) {
-        let texture: MTLTexture
-        if let first = pictures.first, pictures.count >= 64 || cachedPictureBytes + first.texture.allocatedSize > Self.pictureLimit {
-            texture = pictures.removeFirst().texture
-            cachedPictureBytes -= texture.allocatedSize
-        } else {
-            let d = MTLTextureDescriptor.texture2DDescriptor(pixelFormat: source.pixelFormat, width: source.width, height: source.height, mipmapped: false)
-            d.storageMode = .private
-            guard let made = device?.makeTexture(descriptor: d) else { return }
-            texture = made
+    /// All cached pictures have the same size. When full, reclaim the oldest one only
+    /// after both the renderer and the window server have finished with its pixels.
+    private func bufferForPicture(_ pose: PetFrame, device: MTLDevice, size: CGSize) -> Picture? {
+        if let first = pictures.first,
+           pictures.count >= 64 || cachedPictureBytes + first.bytes > Self.pictureLimit,
+           first.ready, first !== requested, first.surface !== (picture.contents as? IOSurface),
+           !IOSurfaceIsInUse(first.surface) {
+            pictures.removeFirst()
+            cachedPictureBytes -= first.bytes
+            first.pose = pose
+            first.ready = false
+            return first
         }
-        guard cachedPictureBytes + texture.allocatedSize <= Self.pictureLimit, let copy = buffer.makeBlitCommandEncoder() else { return }
-        copy.copy(from: source, to: texture)
-        copy.endEncoding()
-        pictures.append((pose, texture))
-        cachedPictureBytes += texture.allocatedSize
+        return Picture(pose, device: device, size: size)
+    }
+
+    private func show(_ cached: Picture?) {
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        picture.contents = cached?.surface
+        live.isHidden = cached != nil
+        CATransaction.commit()
     }
 
     /// The same picture as an image, for checks. Waits until the shaders are ready.
