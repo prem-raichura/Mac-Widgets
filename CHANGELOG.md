@@ -4,6 +4,8 @@ All notable changes to MAC Widgets. Versions follow [Semantic Versioning](https:
 
 ## Unreleased
 
+## 2.13.0 (2026-12-17)
+
 ### Added
 
 - Nimbus puts on glasses and types along after three detected presses in two seconds, even during a short message. It takes coffee breaks during long sessions. When the keyboard timer misses presses, Nimbus uses the change in the system’s total key-press count. It never reads or saves what you type.
