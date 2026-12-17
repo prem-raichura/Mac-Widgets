@@ -175,8 +175,15 @@ struct NimbusPreview: NSViewRepresentable {
 
     /// Nimbus's own small mind, in place. A new picture only when something visible changed.
     @MainActor final class Driver {
+        static func shouldAnimate(_ view: NSView, windowVisible: Bool) -> Bool {
+            guard windowVisible, !view.visibleRect.isEmpty,
+                  let content = view.window?.contentView else { return false }
+            return content.bounds.intersects(view.convert(view.bounds, to: content))
+        }
+
         var fixedLook: PetLook?, fixedShape: PetShape?
         private var view: NimbusView?, timer: Timer?
+        private var preparation: Task<Void, Never>?
         private var brain = PetBrain(seed: UInt64.random(in: 1...UInt64.max)), random = SeededRandom(seed: UInt64.random(in: 1...UInt64.max))
         private var motion = PetMotion(rig: PetRig()), blinker = Blinker()
         private var plan = PetPlan(activity: .wave, seconds: 2, direction: 1, speed: 1), age = 0.0, time = 0.0
@@ -184,8 +191,9 @@ struct NimbusPreview: NSViewRepresentable {
         private var gate = PetDrawGate(), appliedAt = 0.0
 
         func attach(_ host: NSView) {
-            Task {
+            preparation = Task { [weak self, weak host] in
                 await NimbusNode.prepare(PetShape.allCases)
+                guard !Task.isCancelled, let self, let host else { return }
                 let view = NimbusView(stage: NimbusStage(shape: fixedShape ?? .cloud, look: fixedLook ?? .pearl))
                 view.frame = host.bounds
                 view.autoresizingMask = [.width, .height]
@@ -195,10 +203,19 @@ struct NimbusPreview: NSViewRepresentable {
             }
         }
 
-        func stop() { timer?.invalidate(); timer = nil }
+        func stop() {
+            preparation?.cancel()
+            preparation = nil
+            timer?.invalidate()
+            timer = nil
+        }
 
         private func step(_ dt: Double) {
-            guard let view, view.window != nil else { return }
+            guard let view, let window = view.window, !NSApp.isHidden, window.isOnActiveSpace,
+                  Self.shouldAnimate(view, windowVisible: window.isVisible && !window.isMiniaturized && window.occlusionState.contains(.visible)) else {
+                timer?.fireDate = Date(timeIntervalSinceNow: 0.25)
+                return
+            }
             time += dt; age += dt
             let hour = Calendar.current.component(.hour, from: .now)
             let calm = PetSignals(habitsDone: 0, habitsTotal: 0, goalsReached: 0, commitsToday: 0, songPlaying: false, focus: .idle, paused: false,

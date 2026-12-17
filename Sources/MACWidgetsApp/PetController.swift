@@ -9,6 +9,8 @@ struct PetSenses {
     var pointer: () -> CGPoint
     /// The desktop: Displays, Windows and Widgets, front first. Positions only.
     var scan: () -> DesktopScan
+    /// Check the Dock and display bounds without asking WindowServer for every window.
+    var displays: (() -> [DesktopScan.Display])?
     /// One Window's frame, while it is on screen; nil when it is gone or hidden.
     var window: (Int) -> CGRect?
     /// Whether a Window still exists (shown, or minimized): tells a minimized Window from a closed one.
@@ -26,7 +28,7 @@ struct PetSenses {
     init(awaySeconds: @escaping () -> Double = { CGEventSource.secondsSinceLastEventType(.combinedSessionState, eventType: CGEventType(rawValue: UInt32.max)!) },
          battery: @escaping () -> (level: Double?, charging: Bool) = PetSenses.readBattery,
          pointer: @escaping () -> CGPoint = { NSEvent.mouseLocation },
-         scan: @escaping () -> DesktopScan = PetSenses.readScan,
+         scan: (() -> DesktopScan)? = nil,
          window: @escaping (Int) -> CGRect? = PetSenses.readWindow,
          exists: @escaping (Int) -> Bool = PetSenses.readExists,
          reduceMotion: @escaping () -> Bool = { NSWorkspace.shared.accessibilityDisplayShouldReduceMotion },
@@ -36,7 +38,9 @@ struct PetSenses {
          uptime: (() -> Double)? = nil,
          lowPower: @escaping () -> Bool = { ProcessInfo.processInfo.isLowPowerModeEnabled || ProcessInfo.processInfo.thermalState.rawValue >= ProcessInfo.ThermalState.serious.rawValue },
          dark: @escaping () -> Bool = { MainActor.assumeIsolated { NSApplication.shared.effectiveAppearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua } }) {
-        self.awaySeconds = awaySeconds; self.battery = battery; self.pointer = pointer; self.scan = scan; self.window = window; self.exists = exists
+        self.awaySeconds = awaySeconds; self.battery = battery; self.pointer = pointer; self.scan = scan ?? PetSenses.readScan
+        if scan == nil { displays = PetSenses.readDisplays }
+        self.window = window; self.exists = exists
         self.reduceMotion = reduceMotion; self.dockIcons = dockIcons; self.lowPower = lowPower; self.dark = dark
         self.secondsSinceKey = secondsSinceKey
         self.requestCaret = requestCaret; self.uptime = uptime
@@ -53,11 +57,14 @@ struct PetSenses {
             let list = windows()
             return list.indices.contains(id) ? list[id] : nil
         }, exists: { id in windows().indices.contains(id) }, reduceMotion: reduceMotion)
+        displays = {
+            let room = screen() ?? .zero
+            return [DesktopScan.Display(id: 0, frame: room, visible: room, notch: nil)]
+        }
     }
 
-    /// The desktop as macOS shows it now: on-screen windows only, so the list stays short.
-    static func readScan() -> DesktopScan {
-        let displays = NSScreen.screens.map { screen -> DesktopScan.Display in
+    static func readDisplays() -> [DesktopScan.Display] {
+        NSScreen.screens.map { screen -> DesktopScan.Display in
             let id = (screen.deviceDescription[NSDeviceDescriptionKey("NSScreenNumber")] as? NSNumber)?.uint32Value ?? 0
             var notch: CGRect?
             if let left = screen.auxiliaryTopLeftArea, let right = screen.auxiliaryTopRightArea, right.minX > left.maxX {
@@ -65,6 +72,11 @@ struct PetSenses {
             }
             return DesktopScan.Display(id: id, frame: screen.frame, visible: screen.visibleFrame, notch: notch)
         }
+    }
+
+    /// The desktop as macOS shows it now: on-screen windows only, so the list stays short.
+    static func readScan() -> DesktopScan {
+        let displays = readDisplays()
         let info = CGWindowListCopyWindowInfo([.optionOnScreenOnly], kCGNullWindowID) as? [[String: Any]] ?? []
         func pid(_ bundle: String) -> pid_t? { NSRunningApplication.runningApplications(withBundleIdentifier: bundle).first?.processIdentifier }
         return DesktopScan.read(info, displays: displays, own: ProcessInfo.processInfo.processIdentifier,
@@ -148,6 +160,7 @@ struct PetSenses {
     private var blinker = Blinker()
     private var world: PetWorld
     private var signals: PetSignals?
+    private var sinceDisplayCheck = 0.0
     private var time = 0.0, planAge = 0.0, sinceRead = 0.0, sinceWorld = 0.0, hover = 0.0, busyFor = 0.0
     private var waiting: [PetEvent] = []
     private var rhythm = TypingRhythm()
@@ -196,12 +209,22 @@ struct PetSenses {
         updateVisibility()
         mind.personality = model.data.pet.personality
         mind.drift(dt: dt, hour: signals?.hour ?? 12)
+        guard visible else {
+            // Keep the break reminder clock running, without scanning the desktop or animating.
+            sinceRead += dt
+            if sinceRead >= 1 { sinceRead = 0; readSignals() }
+            sinceWorld = 2
+            frameRate = 0
+            isLively = false
+            onFrame?(motion.rig, 1, look, shape, dt)
+            return
+        }
         // News that came while falling is told once Nimbus stands again.
         if !waiting.isEmpty && body.support != nil && !held {
             let news = waiting; waiting = []
             tell(news)
         }
-        // The Window under Nimbus every frame; the whole desktop twice a second.
+        // Always track the support window every frame.
         rideSupportWindow(dt)
         loseSupport(dt)
         // Walked away from where the owner put it: no longer "put there".
@@ -211,7 +234,15 @@ struct PetSenses {
         sinceWorld += dt
         // Off the Display it was on (carried, flung, placed): the new Display's Room at once, not at the next look.
         let room = lastScan.displays.first { $0.id == world.display }?.frame
-        if sinceWorld >= 0.5 || (room.map { !belongs(body.position, to: $0) } ?? false) { refreshWorld() }
+        sinceDisplayCheck += dt
+        if sinceWorld >= 2 || (room.map { !belongs(body.position, to: $0) } ?? false) {
+            refreshWorld()
+        } else if sinceDisplayCheck >= 0.5 {
+            sinceDisplayCheck = 0
+            let resting = !held && trip == nil && body.velocity == .zero &&
+                (body.pinned != nil || body.support?.kind == .floor || body.support?.kind == .dock)
+            if !resting || senses.displays?() != lastScan.displays { refreshWorld() }
+        }
         sinceRead += dt
         if sinceRead >= 1 { sinceRead = 0; readSignals() }
         if freeChoice, canReact, appReactionUntil > contextTime { respondToApp() }
@@ -265,9 +296,11 @@ struct PetSenses {
         motion.step(toward: target, spring: [.hop, .party, .cheer, .surprised].contains(showing) ? .snappy : .gentle, dt: dt)
         blinker.pace = mind.feeling.blinkPace
         let blink = blinker.step(dt: dt, random: &random)
-        let moving = body.support == nil || body.velocity != .zero || held
+        let moving = (body.support == nil && body.pinned == nil) || body.velocity != .zero || held
         isLively = moving || trip != nil || arriving != nil || !showing.isStill
-        frameRate = visible ? (isLively ? 60 : 12) : 0
+        // Travel and entrances use the display clock. In-place gestures only need the picture rate.
+        let travel = moving || trip != nil || arriving != nil || showing.moves || wobble != nil
+        frameRate = !visible ? 0 : !isLively ? 12 : travel ? 60 : PetDrawGate.mostPerSecond
         // Saving energy (Low Power Mode, heat, a low battery): at most 30 frames a second.
         if signals?.energySaving == true { frameRate = min(frameRate, 30) }
         // How lively the last ten minutes were (on Nimbus's own clock).
@@ -551,6 +584,7 @@ struct PetSenses {
     /// Forget the previous app's props on every switch, including a switch to an unknown app.
     func activate(_ kind: AppKind) {
         front = kind
+        sinceWorld = 2
         invalidateCaret()
         updateVisibility()
         guard visible else { return }
@@ -597,8 +631,15 @@ struct PetSenses {
 
     private var canReact: Bool {
         visible && !locked && !held && arriving == nil && trip == nil && followUps.isEmpty &&
-        (body.pinned != nil || (body.support != nil && body.hold == .standing)) &&
+        (body.pinned != nil || (body.support != nil && (body.hold == .standing || (rhythm.isTyping && canStandToType)))) &&
         signals?.sleepsNow != true && !(signals?.isFocusing == true && model.data.pet.quietFocus)
+    }
+
+    private var canStandToType: Bool {
+        switch body.hold {
+        case .edgeSitting, .lying: true
+        default: false
+        }
     }
 
     private var quietContext: Bool {
@@ -609,10 +650,12 @@ struct PetSenses {
     private func senseTyping() {
         guard visible, contextTime >= pollAt - 1e-8 else { return }
         pollAt = contextTime - pollAt >= 0.1 ? contextTime + 0.1 : pollAt + 0.1
+        let wasTyping = rhythm.isTyping
         rhythm.observe(secondsSinceKey: senses.secondsSinceKey(), at: contextTime)
+        if !wasTyping && rhythm.isTyping { sinceWorld = max(sinceWorld, 1.5) }
         if !rhythm.isTyping { stretchAt = 2400 }
         guard freeChoice, canReact, !front.quiet else { return }
-        if reactingToApp && rhythm.band != .fast && rhythm.band != .long { return }
+        if reactingToApp && rhythm.reactionBand != .fast && rhythm.reactionBand != .long { return }
         if rhythm.band == .stopped {
             start(PetPlan(activity: PetBrain.typing(.stopped, quiet: quietContext), seconds: 1.6, direction: plan.direction, speed: 1), free: true, context: true)
         } else if rhythm.isTyping { respondToTyping() }
@@ -624,7 +667,7 @@ struct PetSenses {
     }
 
     private func respondToTyping() {
-        var action = PetBrain.typing(rhythm.band, quiet: quietContext)
+        var action = PetBrain.typing(rhythm.reactionBand, quiet: quietContext)
         if action == .coffeeSip && rhythm.steadySeconds >= stretchAt {
             stretchAt += 900
             start(PetPlan(activity: .stretchLong, seconds: 3.5, direction: plan.direction, speed: 1), context: true)
@@ -886,7 +929,7 @@ struct PetSenses {
     private func drive() {
         guard let ground = body.support else { return }
         let gait: CGFloat = switch plan.activity { case .run: 2.4; case .crawl: 0.5; case .tiptoe: 0.6; case .sneak: 0.45; case .rollFloor: 1.6; case .dockSkate: 2; default: 1.1 }
-        let pace = size * gait * plan.speed * (senses.reduceMotion() ? 0.5 : 1)
+        func pace() -> CGFloat { size * gait * plan.speed * (senses.reduceMotion() ? 0.5 : 1) }
         switch plan.activity {
         case .walk, .run, .peek, .crawl, .tiptoe, .sneak, .rollFloor, .dockSkate:
             // Turn back at an edge instead of falling off.
@@ -896,12 +939,12 @@ struct PetSenses {
             let reachesEdge = (ground.kind == .floor || ground.kind == .dock) && abs((side == .right ? ground.maxX : ground.minX) - edge) < 1
             let nextDoor = reachesEdge && PetWorld.neighbour(of: world.display, side: side, in: lastScan) != nil
             if !nextDoor && (ahead < ground.minX || ahead > ground.maxX || ahead < world.screen.minX || ahead > world.screen.maxX) { plan.direction *= -1 }
-            body.velocity.x = Double(plan.direction) * pace
+            body.velocity.x = Double(plan.direction) * pace()
         case .followPointer, .pointerChase:
             guard let p = trail.last?.point else { body.velocity.x = 0; return }
             let dx = p.x - body.position.x, direction: CGFloat = dx > 0 ? 1 : -1
             let ahead = body.position.x + direction * size * 0.5
-            body.velocity.x = abs(dx) > size && ground.holds(ahead) && ahead >= world.screen.minX && ahead <= world.screen.maxX ? direction * pace : 0
+            body.velocity.x = abs(dx) > size && ground.holds(ahead) && ahead >= world.screen.minX && ahead <= world.screen.maxX ? direction * pace() : 0
         default:
             body.velocity.x = 0
         }
@@ -909,6 +952,7 @@ struct PetSenses {
 
     private func refreshWorld() {
         sinceWorld = 0
+        sinceDisplayCheck = 0
         // One window list a refresh: it costs the Mac a little each time.
         var scan = senses.scan()
         if scan.displays.isEmpty { scan.displays = [DesktopScan.Display(id: world.display, frame: world.screen, visible: world.screen, notch: nil)] }
@@ -1061,6 +1105,8 @@ struct PetSenses {
 
     private var bodyRect: CGRect { PetScreen.bodyRect(feet: body.position, size: size, hold: body.hold) }
     private var centre: CGPoint { CGPoint(x: bodyRect.midX, y: bodyRect.midY) }
+
+    var pointerPosition: CGPoint? { trail.last?.point }
 
     private func sensePointer(_ dt: Double) {
         guard visible, !held else {

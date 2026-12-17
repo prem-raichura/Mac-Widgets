@@ -27,6 +27,10 @@ import SceneKit
     private let queue: MTLCommandQueue?
     private let renderer: SCNRenderer
     private var smooth: MTLTexture?, depth: MTLTexture?
+    private var pictures: [(pose: PetFrame, texture: MTLTexture)] = []
+    private var displayed: PetFrame?
+    private static let pictureLimit = 16 * 1024 * 1024
+    public private(set) var cachedPictureBytes = 0
 
     public init(stage: NimbusStage) {
         self.stage = stage
@@ -40,7 +44,8 @@ import SceneKit
         picture.device = device
         picture.pixelFormat = .bgra8Unorm_srgb
         picture.isOpaque = false
-        picture.framebufferOnly = true
+        // A pose can be copied between drawables through a private Metal texture.
+        picture.framebufferOnly = false
         // Breathing grows from the feet.
         picture.anchorPoint = CGPoint(x: 0.5, y: 0.22)
         layer?.addSublayer(picture)
@@ -65,17 +70,55 @@ import SceneKit
     }
 
     /// Draws one picture and shows it.
-    public func draw(time: Double) {
+    public func draw(time: Double, reusing pose: PetFrame? = nil, prepare: () -> Void = {}) {
         layoutSubtreeIfNeeded()
         let scale = window?.backingScaleFactor ?? 2
         let size = CGSize(width: (bounds.width * scale).rounded(), height: (bounds.height * scale).rounded())
-        guard size.width >= 1, size.height >= 1, let queue, let buffer = queue.makeCommandBuffer() else { return }
-        if picture.drawableSize != size { picture.drawableSize = size }
-        guard let drawable = picture.nextDrawable() else { return }
-        encode(to: drawable.texture, in: buffer, time: time)
+        guard size.width >= 1, size.height >= 1, let queue else { return }
+        if picture.drawableSize != size {
+            picture.drawableSize = size
+            pictures.removeAll()
+            displayed = nil
+            cachedPictureBytes = 0
+        }
+        // Compare to the actual picture on screen so gradual changes accumulate.
+        if let pose, let displayed, pose.matchesPicture(displayed) { return }
+        guard let buffer = queue.makeCommandBuffer(), let drawable = picture.nextDrawable() else { return }
+        if let pose, let index = pictures.lastIndex(where: { pose.matchesPicture($0.pose) }),
+           let copy = buffer.makeBlitCommandEncoder() {
+            let hit = pictures.remove(at: index)
+            copy.copy(from: hit.texture, to: drawable.texture)
+            copy.endEncoding()
+            pictures.append(hit)
+            displayed = hit.pose
+        } else {
+            prepare()
+            encode(to: drawable.texture, in: buffer, time: time)
+            displayed = pose
+            if let pose { remember(pose, from: drawable.texture, in: buffer) }
+        }
         buffer.present(drawable)
         buffer.commit()
         draws += 1
+    }
+
+    /// Never hold a drawable. All copies use the same ordered queue as rendering, with no CPU readback.
+    private func remember(_ pose: PetFrame, from source: MTLTexture, in buffer: MTLCommandBuffer) {
+        let texture: MTLTexture
+        if let first = pictures.first, pictures.count >= 64 || cachedPictureBytes + first.texture.allocatedSize > Self.pictureLimit {
+            texture = pictures.removeFirst().texture
+            cachedPictureBytes -= texture.allocatedSize
+        } else {
+            let d = MTLTextureDescriptor.texture2DDescriptor(pixelFormat: source.pixelFormat, width: source.width, height: source.height, mipmapped: false)
+            d.storageMode = .private
+            guard let made = device?.makeTexture(descriptor: d) else { return }
+            texture = made
+        }
+        guard cachedPictureBytes + texture.allocatedSize <= Self.pictureLimit, let copy = buffer.makeBlitCommandEncoder() else { return }
+        copy.copy(from: source, to: texture)
+        copy.endEncoding()
+        pictures.append((pose, texture))
+        cachedPictureBytes += texture.allocatedSize
     }
 
     /// The same picture as an image, for checks. Waits until the shaders are ready.

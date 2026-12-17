@@ -8,6 +8,13 @@ public struct TypingRhythm: Sendable {
     public private(set) var band: Band = .calm
     public private(set) var steadySeconds = 0.0
     public var keysPerMinute: Double { Double(count) * 3 }
+    /// React to a short message before the 20-second speed estimate has filled.
+    /// Three resets in two seconds exclude isolated shortcuts. Reuse the aggregate buckets.
+    private var burstUntil = -Double.infinity
+    public var reactionBand: Band {
+        guard isTyping, band != .long, let previous, previous < burstUntil else { return band }
+        return .fast
+    }
 
     public init() {}
 
@@ -30,6 +37,14 @@ public struct TypingRhythm: Sendable {
         if reset {
             count += 1
             buckets[cursor] += 1
+            var recent = 0
+            for offset in 0..<20 {
+                recent += buckets[(cursor + buckets.count - offset) % buckets.count]
+                if recent >= 3 {
+                    burstUntil = now - age + 1.5
+                    break
+                }
+            }
             if !isTyping || previousAge + elapsed - age >= 6 { steadySeconds = 0 }
             else { steadySeconds += elapsed }
             isTyping = true

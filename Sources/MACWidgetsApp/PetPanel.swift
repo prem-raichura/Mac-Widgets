@@ -100,7 +100,9 @@ import SceneKit
         last = now
         controller.tick(dt: dt)
         let rate = Float(max(controller.frameRate, 2))
-        link.preferredFrameRateRange = CAFrameRateRange(minimum: rate / 2, maximum: rate, preferred: rate)
+        if link.preferredFrameRateRange.preferred != rate {
+            link.preferredFrameRateRange = CAFrameRateRange(minimum: rate / 2, maximum: rate, preferred: rate)
+        }
     }
 
     private func draw(_ rig: PetRig, blink: Double, look: PetLook, shape: PetShape, dt: Double) {
@@ -122,10 +124,11 @@ import SceneKit
         Self.place(view, at: CGRect(x: feet.x - side / 2 - panel.frame.minX, y: feet.y - side * NimbusStage.feetLine(for: shape, upsideDown: controller.body.hold == .upsideDown) - panel.frame.minY, width: side, height: side))
         outline(on: panel, dt: dt)
         // Clicks reach Nimbus only where Nimbus is.
-        let pointer = NSEvent.mouseLocation
+        let pointer = controller.pointerPosition ?? NSEvent.mouseLocation
         let body = Self.bodyRect(feet: feet, size: controller.size, hold: controller.held ? .held : controller.body.hold)
         let cover = controller.held ? [] : controller.cover
-        panel.ignoresMouseEvents = !Self.takesClick(at: pointer, body: body, cover: cover) && !controller.held
+        let passThrough = !controller.held && !Self.takesClick(at: pointer, body: body, cover: cover)
+        if panel.ignoresMouseEvents != passThrough { panel.ignoresMouseEvents = passThrough }
         // Behind a Window in front of its Support, Nimbus is hidden.
         if cover != shownCover, let content = panel.contentView {
             shownCover = cover
@@ -142,12 +145,13 @@ import SceneKit
         view.breathe(frame.breathing)
         let entering = controller.entranceFrame
         guard gate.shouldDraw(frame, dt: dt, visible: true, surfaceChanged: view.wantsPicture || entering != nil || wasEntering) else { return }
-        stage.reshape(shape, look: look)
-        stage.nimbus.apply(frame.rig, blink: blink, look: look, dt: time - appliedAt, time: time)
-        stage.entrance(entering)
+        view.draw(time: time, reusing: gate.canReusePicture ? frame : nil) {
+            stage.reshape(shape, look: look)
+            stage.nimbus.apply(frame.rig, blink: blink, look: look, dt: time - appliedAt, time: time)
+            if entering != nil || wasEntering { stage.entrance(entering) }
+        }
         wasEntering = entering != nil
         appliedAt = time
-        view.draw(time: time)
     }
 
     /// The outline of what Nimbus sees, four times a second while switched on.

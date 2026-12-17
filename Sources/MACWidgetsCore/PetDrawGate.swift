@@ -14,15 +14,19 @@ public struct PetDrawGate: Sendable {
     private var seen = 0.0
     private var fullUntil = PetDrawGate.warmUp
     private var lastPicture = -1.0
+    /// Only settled pictures can be shared. Entrances request a fresh surface every frame.
+    public private(set) var canReusePicture = false
 
     public init() {}
 
     /// True when a new picture is needed. `surfaceChanged`: the picture's size or screen scale no longer fits.
     public mutating func shouldDraw(_ frame: PetFrame, dt: Double, visible: Bool, surfaceChanged: Bool) -> Bool {
+        canReusePicture = false
         guard visible else { return false }
         seen += dt
         if let drawn, frame.look != drawn.look || frame.shape != drawn.shape { fullUntil = max(fullUntil, seen + Self.blend) }
         let full = seen <= fullUntil || surfaceChanged
+        canReusePicture = !full && !frame.movesOnItsOwn && frame.rig.formProgress == 1
         let wanted = full || frame.movesOnItsOwn || frame.needsDraw(after: drawn)
         // Within a thirtieth of a second of the last picture, wait for the next frame (a little slack for clock jitter).
         let draw = wanted && (full || seen - lastPicture >= 1 / Self.mostPerSecond - 0.004)
