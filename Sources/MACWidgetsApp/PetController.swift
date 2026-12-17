@@ -19,6 +19,7 @@ struct PetSenses {
     /// Where the Dock's icons are; empty unless the Accessibility switch is on and allowed.
     var dockIcons: () -> [CGRect]
     var secondsSinceKey: () -> Double
+    var keyCount: () -> UInt32?
     var requestCaret: @MainActor (@escaping @MainActor (CGRect?) -> Void) -> Void
     var uptime: (() -> Double)?
     /// Low Power Mode is on, or the Mac is hot; the Mac shows dark mode.
@@ -34,6 +35,7 @@ struct PetSenses {
          reduceMotion: @escaping () -> Bool = { NSWorkspace.shared.accessibilityDisplayShouldReduceMotion },
          dockIcons: @escaping () -> [CGRect] = { [] },
          secondsSinceKey: @escaping () -> Double = { .infinity },
+         keyCount: @escaping () -> UInt32? = { nil },
          requestCaret: @escaping @MainActor (@escaping @MainActor (CGRect?) -> Void) -> Void = { $0(nil) },
          uptime: (() -> Double)? = nil,
          lowPower: @escaping () -> Bool = { ProcessInfo.processInfo.isLowPowerModeEnabled || ProcessInfo.processInfo.thermalState.rawValue >= ProcessInfo.ThermalState.serious.rawValue },
@@ -43,6 +45,7 @@ struct PetSenses {
         self.window = window; self.exists = exists
         self.reduceMotion = reduceMotion; self.dockIcons = dockIcons; self.lowPower = lowPower; self.dark = dark
         self.secondsSinceKey = secondsSinceKey
+        self.keyCount = keyCount
         self.requestCaret = requestCaret; self.uptime = uptime
     }
 
@@ -651,7 +654,7 @@ struct PetSenses {
         guard visible, contextTime >= pollAt - 1e-8 else { return }
         pollAt = contextTime - pollAt >= 0.1 ? contextTime + 0.1 : pollAt + 0.1
         let wasTyping = rhythm.isTyping
-        rhythm.observe(secondsSinceKey: senses.secondsSinceKey(), at: contextTime)
+        rhythm.observe(secondsSinceKey: senses.secondsSinceKey(), at: contextTime, keyCount: senses.keyCount())
         if !wasTyping && rhythm.isTyping { sinceWorld = max(sinceWorld, 1.5) }
         if !rhythm.isTyping { stretchAt = 2400 }
         guard freeChoice, canReact, !front.quiet else { return }

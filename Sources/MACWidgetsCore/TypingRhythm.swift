@@ -1,9 +1,10 @@
-/// A rolling count in 100 ms buckets. Only the system's idle interval reaches this type.
+/// A rolling count in 100 ms buckets. Only system totals and elapsed time reach this type.
 public struct TypingRhythm: Sendable {
     public enum Band: Sendable { case calm, attentive, fast, long, stopped }
     private var buckets = [Int](repeating: 0, count: 200)
     private var count = 0, cursor = 0
     private var previous: Double?, previousAge = Double.infinity
+    private var previousCount: UInt32?
     public private(set) var isTyping = false
     public private(set) var band: Band = .calm
     public private(set) var steadySeconds = 0.0
@@ -18,13 +19,21 @@ public struct TypingRhythm: Sendable {
 
     public init() {}
 
-    public mutating func observe(secondsSinceKey age: Double, at now: Double) {
-        guard now.isFinite, age.isFinite, age >= 0 else {
+    public mutating func observe(secondsSinceKey reportedAge: Double, at now: Double, keyCount: UInt32? = nil) {
+        let timerAvailable = reportedAge.isFinite && reportedAge >= 0
+        guard now.isFinite, timerAvailable || keyCount != nil else {
             if previous != nil { self = Self() }
             return
         }
         if let previous, now < previous { self = Self() }
         let elapsed = now - (previous ?? now)
+        // Some sessions report a stale key-down time while their total keeps changing.
+        // Establish a new baseline on startup, a gap in polling or a counter reset.
+        var added = 0
+        if let old = previousCount, let keyCount, elapsed <= 1, keyCount > old {
+            added = Int(keyCount - old)
+        }
+        previousCount = keyCount
         let steps = min(200, (now * 10 + 1e-6).rounded(.down) - ((previous ?? now) * 10 + 1e-6).rounded(.down))
         for _ in 0..<Int(steps) {
             cursor = (cursor + 1) % buckets.count
@@ -32,11 +41,18 @@ public struct TypingRhythm: Sendable {
             buckets[cursor] = 0
         }
         // An unchanged idle clock advances with us. Allow a little scheduling jitter.
-        let reset = age < 6 && (previous == nil ? age <= 0.1 : age <= elapsed + 0.005 && age < previousAge + elapsed - 0.005)
+        let timer = timerAvailable ? reportedAge : .infinity
+        let timerReset = timer < 6 && (previous == nil ? timer <= 0.1 : timer <= elapsed + 0.005 && timer < previousAge + elapsed - 0.005)
+        // A stale timer can also freeze below six seconds. Time a pause from the last detection.
+        let age: Double
+        if timerReset || previous == nil { age = timer }
+        else if added > 0 { age = 0 }
+        else { age = previousAge + elapsed }
         let wasTyping = isTyping
-        if reset {
-            count += 1
-            buckets[cursor] += 1
+        if timerReset || added > 0 {
+            let presses = max(1, added)
+            count += presses
+            buckets[cursor] += presses
             var recent = 0
             for offset in 0..<20 {
                 recent += buckets[(cursor + buckets.count - offset) % buckets.count]

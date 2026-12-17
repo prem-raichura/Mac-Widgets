@@ -77,7 +77,7 @@ git pull && ./scripts/build.sh                            # Git, in the Mac-Widg
 
 - Everything stays on your Mac, in `~/Library/Application Support/MAC Widgets`. No account, no tracking.
 - Only what you switch on is sent anywhere: GitHub contribution counts, and your city's position to [Open-Meteo](https://open-meteo.com/) for the weather. Once a day the app asks GitHub for the newest version number.
-- Nimbus uses window positions and the pointer location. It checks the time since the last key press to estimate typing speed. It never reads keys, typed text, window titles or screen contents.
+- Nimbus uses window positions and the pointer location. For typing, it checks the time since the last key press and the change in macOS’s total key-press count. This lets it respond even when the timer misses a press. It never reads which keys you press, typed text, window titles or screen contents.
 - When you switch apps, Nimbus uses the app’s category and bundle identifier to choose a reaction. Typing speed and app activity stay in memory. No typing or app history is saved.
 - The optional **Sees the Dock and text cursor** switch in **Vibe › Pet** asks for Accessibility access to find Dock icons and the text cursor. With it off, Nimbus looks toward the front window while you type. No Input Monitoring permission is needed.
 
