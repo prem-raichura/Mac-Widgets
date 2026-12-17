@@ -38,7 +38,7 @@ public enum PetActivity: String, CaseIterable, Sendable {
     /// meditating when relaxed, a puzzled look when confused.
     case dream, hugSelf, laugh, meditate, confusedLook
     case attentiveWatch, glassesOn, typeAlong, coffeeSip, curiousPause
-    case laptopWork, terminalWork, notebookWrite, brushPaint, cinemaSit, musicSway
+    case notebookWrite, brushPaint, cinemaSit, musicSway
     case pointerChase, pointerCatch, sitBesidePointer, fallBackPlayfully
 
     /// It goes somewhere while doing it.
@@ -125,8 +125,6 @@ public struct PetBrain: Sendable {
 
     public static func reaction(to app: AppKind) -> PetActivity? {
         switch app {
-        case .code: .laptopWork
-        case .terminal: .terminalWork
         case .notes: .notebookWrite
         case .design: .brushPaint
         case .video: .cinemaSit

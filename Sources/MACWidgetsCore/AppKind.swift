@@ -1,10 +1,9 @@
 /// Only this classification lasts until the next activation.
 public enum AppKind: Sendable, CaseIterable {
-    case code, terminal, browser, music, video, notes, design, finder, calendar, calls, presentation, other
+    case browser, music, video, notes, design, finder, calendar, calls, presentation, other
 
     public static func classify(bundleID: String, category: String?) -> AppKind {
         switch category {
-        case "public.app-category.developer-tools": return .code
         case "public.app-category.graphics-design": return .design
         case "public.app-category.music": return .music
         case "public.app-category.video": return .video
@@ -12,8 +11,6 @@ public enum AppKind: Sendable, CaseIterable {
         }
         // Broad categories such as productivity include both Notes and Keynote.
         switch bundleID.lowercased() {
-        case "com.apple.dt.xcode", "com.microsoft.vscode": return .code
-        case "com.apple.terminal", "com.googlecode.iterm2", "com.mitchellh.ghostty": return .terminal
         case "com.apple.safari", "com.google.chrome", "org.mozilla.firefox", "com.microsoft.edgemac": return .browser
         case "com.apple.music", "com.spotify.client": return .music
         case "com.apple.tv", "com.apple.quicktimeplayerx", "org.videolan.vlc", "com.colliderli.iina": return .video

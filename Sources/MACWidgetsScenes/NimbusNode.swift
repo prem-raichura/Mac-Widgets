@@ -124,7 +124,7 @@ import simd
         glasses.fade(to: CGFloat(rig.glasses))
         // Two springs can be partway through a switch. Only the stronger prop is visible.
         let equipment: [(PropKind, Double)] = [(.book, rig.book), (.keyboard, rig.keyboard), (.cup, rig.cup), (.umbrella, rig.umbrella),
-            (.laptop, rig.laptop), (.workstation, rig.workstation), (.notebook, rig.notebook), (.brush, rig.brush), (.cinemaSeat, rig.cinemaSeat)]
+            (.notebook, rig.notebook), (.brush, rig.brush), (.cinemaSeat, rig.cinemaSeat)]
         let active = equipment.max { $0.1 < $1.1 }?.0
         for (kind, amount) in equipment {
             guard let prop = show(kind, kind == active ? amount : 0), !prop.isHidden else { continue }

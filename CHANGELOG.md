@@ -7,7 +7,7 @@ All notable changes to MAC Widgets. Versions follow [Semantic Versioning](https:
 ### Added
 
 - Nimbus puts on glasses and types along after three detected presses in two seconds, even during a short message. It takes coffee breaks during long sessions. When the keyboard timer misses presses, Nimbus uses the change in the system’s total key-press count. It never reads or saves what you type.
-- Nimbus briefly brings out a laptop for coding, a monitor for Terminal, a notebook for notes or a brush for design. It stays quiet for calls and video and hides while Keynote or PowerPoint is in front. Other full-screen apps keep their desktop entrances.
+- Nimbus briefly brings out a notebook for notes or a brush for design. It stays quiet for calls and video and hides while Keynote or PowerPoint is in front. Other full-screen apps keep their desktop entrances.
 - Nimbus follows the pointer with its eyes and turns when it comes close. Curious occasionally approaches, Playful and Explorer chase and catch, and three close passes make it step aside. A click makes it tumble in place. While you type, it looks toward the front window or, with Accessibility enabled, the text cursor.
 
 ### Changed

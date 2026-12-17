@@ -34,7 +34,7 @@ public struct PetRig: Equatable, Sendable {
     /// A blanket over it while it sleeps; a little lamp beside it in dark mode.
     public var blanket = 0.0, lamp = 0.0
     public var keyboard = 0.0, cup = 0.0
-    public var laptop = 0.0, workstation = 0.0, notebook = 0.0, brush = 0.0, cinemaSeat = 0.0
+    public var notebook = 0.0, brush = 0.0, cinemaSeat = 0.0
     /// The Form asked for, the Form it comes from, and how far the change has got (`PetFormTimeline`). Not springs.
     public var form = PetForm.body, formFrom = PetForm.body
     public var formProgress = 1.0
@@ -43,7 +43,7 @@ public struct PetRig: Equatable, Sendable {
 
     public nonisolated(unsafe) static let fields: [WritableKeyPath<PetRig, Double>] = [\.squash, \.tilt, \.turn, \.handLeft, \.handRight, \.hold, \.footLeft, \.footRight,
         \.eyeOpen, \.lookX, \.lookY, \.mouthOpen, \.mouthRound, \.brows, \.blush, \.glasses, \.book, \.umbrella, \.heart, \.confetti, \.keyboard, \.cup,
-        \.laptop, \.workstation, \.notebook, \.brush, \.cinemaSeat,
+        \.notebook, \.brush, \.cinemaSeat,
         \.sparkles, \.glow, \.bob, \.dizzy, \.armLeft, \.armRight, \.armAngleLeft, \.armAngleRight, \.legDangle, \.upsideDown, \.lean, \.airborne, \.blanket, \.lamp]
 
     /// How Nimbus feels, laid over any pose: head tilt, eyes, brows, blush and posture. Relaxed changes nothing.
@@ -112,10 +112,8 @@ public struct PetRig: Equatable, Sendable {
             r.eyeOpen = 0.95; r.lookY = 0.28; r.tilt = 0.055; r.handLeft = 0.13; r.handRight = 0.13
         case .glassesOn:
             r.glasses = min(1, t * 3); r.handLeft = 0.9; r.handRight = 0.9; r.hold = 0.6; r.eyeOpen = 0.65
-        case .typeAlong, .laptopWork, .terminalWork:
-            if action == .laptopWork { r.laptop = 1 }
-            else if action == .terminalWork { r.workstation = 1 }
-            else { r.keyboard = 1 }
+        case .typeAlong:
+            r.keyboard = 1
             r.glasses = 1; r.hold = 1; r.lookY = -0.4
             r.handLeft = 0.14 + 0.13 * sin(14 * t); r.handRight = 0.28 - r.handLeft
             r.tilt = 0.04 * sin(7 * t)
