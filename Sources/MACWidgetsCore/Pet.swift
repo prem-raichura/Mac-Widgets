@@ -7,6 +7,24 @@ public enum PetSize: String, Codable, CaseIterable, Sendable {
     public var points: CGFloat { switch self { case .small: 64; case .medium: 88; case .large: 120 } }
 }
 
+public enum PetRange: String, Codable, Sendable { case oneDisplay, all }
+public enum PetRest: String, Codable, Sendable { case anywhere, favourite, corner }
+public enum PetVisibility: String, Codable, Sendable { case always, contextual }
+
+public struct PetSleepSchedule: Codable, Equatable, Sendable {
+    public var start: Int
+    public var end: Int
+
+    public init(start: Int = 23, end: Int = 7) {
+        self.start = start
+        self.end = end
+    }
+
+    public func contains(_ hour: Int) -> Bool {
+        start > end ? hour >= start || hour < end : hour >= start && hour < end
+    }
+}
+
 public struct PetSettings: Codable, Equatable, Sendable {
     public static let standardName = "Nimbus"
     public static let longestName = 16
@@ -47,6 +65,25 @@ public struct PetSettings: Codable, Equatable, Sendable {
     public var seenVersion: String?
     /// Nimbus's character (Vibe › Pet).
     public var personality = PetPersonality.curious
+    public var movement = 1.0
+    public var intensity = 1.0
+    public var gravity = 1.0
+    public var range = PetRange.all
+    public var cursorPlay = true
+    public var typingReactions = true
+    public var appReactions = true
+    public var sleepSchedule = PetSleepSchedule()
+    public var sounds = false
+    public var quietMode = false
+    public var batterySaving = false
+    public var privacyMode = false
+    public var restingPlace = PetRest.anywhere
+    public var visibility = PetVisibility.contextual
+
+    public var followsPointer: Bool { cursorPlay && !privacyMode && !quietMode }
+    public var followsTyping: Bool { typingReactions && !privacyMode && !quietMode }
+    public var followsApps: Bool { appReactions && !privacyMode && !quietMode }
+    public var fallAcceleration: CGFloat { 2400 * gravity }
 
     /// Never empty, never too long.
     public var name: String {
@@ -64,7 +101,9 @@ public struct PetSettings: Codable, Equatable, Sendable {
         roams && !locked && !hidesWhileSharing && (hiddenUntil.map { $0 <= date } ?? true)
     }
 
-    private enum CodingKeys: String, CodingKey { case name, roams, size, quietFocus, hiddenUntil, look, shape, sleepsOnSaver, seesSystem, usesWindows, usesWidgets, climbs, showsWhatItSees, sleepsAtNight, calm, entrance, breakReminder, hidesWhileSharing, seenVersion, personality }
+    private enum CodingKeys: String, CodingKey { case name, roams, size, quietFocus, hiddenUntil, look, shape, sleepsOnSaver, seesSystem, usesWindows, usesWidgets, climbs, showsWhatItSees, sleepsAtNight, calm, entrance, breakReminder, hidesWhileSharing, seenVersion, personality,
+        movement, intensity, gravity, range, cursorPlay, typingReactions, appReactions, sleepSchedule, sounds, quietMode, batterySaving, privacyMode, restingPlace, visibility
+    }
 
     public init(from decoder: any Decoder) throws {
         let values = try decoder.container(keyedBy: CodingKeys.self)
@@ -90,6 +129,21 @@ public struct PetSettings: Codable, Equatable, Sendable {
         hidesWhileSharing = values.value(.hidesWhileSharing, or: false)
         seenVersion = try? values.decodeIfPresent(String.self, forKey: .seenVersion)
         personality = (try? values.decodeIfPresent(PetPersonality.self, forKey: .personality)) ?? .curious
+        movement = min(1, max(0, values.value(.movement, or: 1.0)))
+        intensity = min(1, max(0, values.value(.intensity, or: 1.0)))
+        gravity = min(1.5, max(0.5, values.value(.gravity, or: 1.0)))
+        range = values.value(.range, or: PetRange.all)
+        cursorPlay = values.value(.cursorPlay, or: true)
+        typingReactions = values.value(.typingReactions, or: true)
+        appReactions = values.value(.appReactions, or: true)
+        sleepSchedule = values.value(.sleepSchedule, or: PetSleepSchedule())
+        sounds = values.value(.sounds, or: false)
+        quietMode = values.value(.quietMode, or: false)
+        batterySaving = values.value(.batterySaving, or: false)
+        privacyMode = values.value(.privacyMode, or: false)
+        restingPlace = values.value(.restingPlace, or: PetRest.anywhere)
+        visibility = values.value(.visibility, or: PetVisibility.contextual)
+        if !(0...23).contains(sleepSchedule.start) || !(0...23).contains(sleepSchedule.end) { sleepSchedule = .init() }
     }
 
     public func encode(to encoder: any Encoder) throws {
@@ -114,6 +168,20 @@ public struct PetSettings: Codable, Equatable, Sendable {
         try values.encode(hidesWhileSharing, forKey: .hidesWhileSharing)
         try values.encodeIfPresent(seenVersion, forKey: .seenVersion)
         try values.encode(personality, forKey: .personality)
+        try values.encode(movement, forKey: .movement)
+        try values.encode(intensity, forKey: .intensity)
+        try values.encode(gravity, forKey: .gravity)
+        try values.encode(range, forKey: .range)
+        try values.encode(cursorPlay, forKey: .cursorPlay)
+        try values.encode(typingReactions, forKey: .typingReactions)
+        try values.encode(appReactions, forKey: .appReactions)
+        try values.encode(sleepSchedule, forKey: .sleepSchedule)
+        try values.encode(sounds, forKey: .sounds)
+        try values.encode(quietMode, forKey: .quietMode)
+        try values.encode(batterySaving, forKey: .batterySaving)
+        try values.encode(privacyMode, forKey: .privacyMode)
+        try values.encode(restingPlace, forKey: .restingPlace)
+        try values.encode(visibility, forKey: .visibility)
     }
 }
 

@@ -1,6 +1,6 @@
 import Foundation
 
-/// One pose of Nimbus. Values are 0...1 unless noted; the drawing turns them into movement.
+  /// One pose of Nimbus. Values are 0...1 unless noted; the drawing turns them into movement.
 public struct PetRig: Equatable, Sendable {
     /// Positive squashes, negative stretches (-1...1).
     public var squash = 0.0
@@ -40,6 +40,15 @@ public struct PetRig: Equatable, Sendable {
     public var formProgress = 1.0
 
     public init() {}
+
+    /// Keep contact points, gaze and prop placement intact at every intensity.
+    public mutating func scaleExpression(_ amount: Double) {
+        bob *= amount
+        squash *= amount
+        tilt *= amount
+        blush *= amount
+        glow *= amount
+    }
 
     public nonisolated(unsafe) static let fields: [WritableKeyPath<PetRig, Double>] = [\.squash, \.tilt, \.turn, \.handLeft, \.handRight, \.hold, \.footLeft, \.footRight,
         \.eyeOpen, \.lookX, \.lookY, \.mouthOpen, \.mouthRound, \.brows, \.blush, \.glasses, \.book, \.umbrella, \.heart, \.confetti, \.keyboard, \.cup,

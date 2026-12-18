@@ -4,6 +4,31 @@ import MACWidgetsScenes
 import QuartzCore
 import SceneKit
 
+/// A short sine tone with a raised-cosine envelope. Created only after the owner opts in.
+@MainActor enum PetChime {
+    static let samples: [Double] = (0...3528).map { i in
+        let phase = Double(i) / 3528
+        let envelope = 0.5 - 0.5 * cos(2 * .pi * phase)
+        return 0.10 * envelope * sin(2 * .pi * 660 * Double(i) / 44100)
+    }
+    private static let sound: NSSound? = {
+        var data = Data()
+        func write<T: FixedWidthInteger>(_ value: T) {
+            withUnsafeBytes(of: value.littleEndian) { data.append(contentsOf: $0) }
+        }
+        let bytes = UInt32(samples.count * 2)
+        data.append(contentsOf: "RIFF".utf8); write(bytes + 36)
+        data.append(contentsOf: "WAVEfmt ".utf8); write(UInt32(16))
+        write(UInt16(1)); write(UInt16(1)); write(UInt32(44100)); write(UInt32(88200))
+        write(UInt16(2)); write(UInt16(16))
+        data.append(contentsOf: "data".utf8); write(bytes)
+        for sample in samples { write(Int16(sample * 32767)) }
+        return NSSound(data: data)
+    }()
+
+    static func play() { sound?.play() }
+}
+
 /// Nimbus above all windows: a see-through panel over the screen with a small 3D view that moves.
 /// Clicks pass through everywhere except Nimbus itself, and the panel never takes focus from the app in front.
 @MainActor final class PetScreen: NSObject {
@@ -302,7 +327,11 @@ import SceneKit
         if !controller.held { controller.pickUp(at: start) }
         controller.drag(to: point)
     }
-    fileprivate func released(dragged: Bool) { if dragged { controller.drop() } else { controller.poke() } }
+    fileprivate func released(dragged: Bool) {
+        if dragged { controller.drop(); return }
+        controller.poke()
+        if model.data.pet.sounds && !model.data.pet.quietMode && controller.visible { PetChime.play() }
+    }
 
     func menu() -> NSMenu {
         let menu = NSMenu()

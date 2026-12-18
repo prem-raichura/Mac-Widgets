@@ -48,7 +48,8 @@ public struct PetSignals: Equatable, Sendable {
     /// The owner lets Nimbus sleep at night (Vibe › Pet). Not part of what is read; the app sets it.
     public var nightSleep = true
     /// Night, and sleeping at night is on.
-    public var sleepsNow: Bool { isNight && nightSleep }
+    public var sleepsNow: Bool { nightSleep && sleepSchedule.contains(hour) }
+    public var sleepSchedule = PetSleepSchedule()
     /// Low Power Mode is on, or the Mac is hot (the app sets these; they are not part of what is read).
     public var lowPower = false
     /// The Mac shows dark mode.

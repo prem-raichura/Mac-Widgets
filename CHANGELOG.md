@@ -4,6 +4,12 @@ All notable changes to MAC Widgets. Versions follow [Semantic Versioning](https:
 
 ## Unreleased
 
+### Added
+
+- In Vibe › Pet, browse 93 movements, pause the preview or use the arrows to try another. With Reduce Motion, the gallery shows still poses.
+- Choose how often Nimbus moves, how expressive it is, how strongly gravity pulls, where it explores and rests, and when it sleeps. A soft click sound is optional and starts off.
+- Control typing, pointer and app reactions separately. Quiet mode pauses automatic reactions. Privacy mode also stops keyboard checks, Dock and text cursor lookups, and learning favourite places. Presentation hiding has its own switch.
+
 ## 2.13.0 (2026-12-17)
 
 ### Added

@@ -170,7 +170,10 @@ struct PetSenses {
     private var contextTime = 0.0, pollAt = 0.1, stretchAt = 2400.0
     private var contextPlan = false
     private var freeChoice = true
-    private var front = AppKind.other
+    private var activeApp = AppKind.other
+    private var front: AppKind { model.data.pet.followsApps ? activeApp : .other }
+    private var wasFollowingTyping = false
+    private var wasQuiet = false
     private var appReactionUntil = 0.0
     private var reactingToApp = false
     private var approachAfter = 0.0, playAfter = 0.0, playUntil = 0.0
@@ -195,7 +198,7 @@ struct PetSenses {
         pollAt = contextTime + 0.1
         brain = PetBrain(seed: seed); random = SeededRandom(seed: seed &+ 1)
         let scan = senses.scan()
-        icons = senses.dockIcons(); iconsFloor = scan.displays.first?.visible.minY ?? .nan; iconsReadAt = 0
+        icons = model.data.pet.privacyMode ? [] : senses.dockIcons(); iconsFloor = scan.displays.first?.visible.minY ?? .nan; iconsReadAt = 0
         world = scan.displays.isEmpty ? PetWorld(screen: CGRect(x: 0, y: 0, width: 1440, height: 900), windows: [])
                                       : PetWorld(scan: Self.used(scan, by: model.data.pet), display: scan.displays[0].id, dockIcons: icons)
         lastScan = scan
@@ -210,7 +213,9 @@ struct PetSenses {
         // Animation steps are capped. Input timing and cooldowns use real elapsed seconds.
         contextTime = senses.uptime?() ?? time
         updateVisibility()
-        mind.personality = model.data.pet.personality
+        let preferences = model.data.pet
+        mind.personality = preferences.personality
+        applyPreferences(preferences)
         mind.drift(dt: dt, hour: signals?.hour ?? 12)
         guard visible else {
             // Keep the break reminder clock running, without scanning the desktop or animating.
@@ -252,7 +257,7 @@ struct PetSenses {
         senseTyping()
         sensePointer(dt)
         if !held, var current = trip {
-            showing = current.step(&body, world: world, size: size, dt: dt, random: &random)
+            showing = current.step(&body, world: world, size: size, dt: dt, random: &random, gravity: preferences.fallAcceleration)
             if plan.activity == .slideRoundEdge { showing = .slideRoundEdge }
             trip = current
             if current.finished || current.failed {
@@ -266,7 +271,7 @@ struct PetSenses {
             crossDisplays()
             // Swinging under the Ceiling: a little to and fro by the hands.
             if plan.activity == .swing, body.hold == .upsideDown { body.traverse(sin(planAge * 2.2) >= 0 ? 1 : -1) }
-            body.step(dt, world: world, size: size)
+            body.step(dt, world: world, gravity: preferences.fallAcceleration, size: size)
             if Self.ceilingPlay.contains(plan.activity), body.hold == .falling {
                 plan = PetPlan(activity: .dropFromCeiling, seconds: 8, direction: plan.direction, speed: 1); planAge = 0
                 body.fallCap = size * 6
@@ -295,6 +300,7 @@ struct PetSenses {
         }
         lookAtPointer(&target)
         target.express(mind.feeling)
+        target.scaleExpression(preferences.intensity)
         motion.reduceMotion = senses.reduceMotion()
         motion.step(toward: target, spring: [.hop, .party, .cheer, .surprised].contains(showing) ? .snappy : .gentle, dt: dt)
         blinker.pace = mind.feeling.blinkPace
@@ -305,7 +311,7 @@ struct PetSenses {
         let travel = moving || trip != nil || arriving != nil || showing.moves || wobble != nil
         frameRate = !visible ? 0 : !isLively ? 12 : travel ? 60 : PetDrawGate.mostPerSecond
         // Saving energy (Low Power Mode, heat, a low battery): at most 30 frames a second.
-        if signals?.energySaving == true { frameRate = min(frameRate, 30) }
+        if preferences.batterySaving || signals?.energySaving == true { frameRate = min(frameRate, 30) }
         // How lively the last ten minutes were (on Nimbus's own clock).
         if isLively && visible { lively.spend(dt, at: Date(timeIntervalSince1970: time)) }
         onFrame?(motion.rig, blink, look, shape, dt)
@@ -408,6 +414,7 @@ struct PetSenses {
         var new = read(clock(), away, battery.level, battery.charging)
         new.macFocus = macFocus
         new.nightSleep = model.data.pet.sleepsAtNight
+        new.sleepSchedule = model.data.pet.sleepSchedule
         new.lowPower = senses.lowPower(); new.dark = senses.dark()
         // Working without a five-minute break: with the switch on, a stretch every ninety minutes.
         let now = clock(), elapsed = lastRead.map { max(0, now.timeIntervalSince($0)) } ?? 0
@@ -549,10 +556,14 @@ struct PetSenses {
     }
 
     /// Something the Mac did (an app opened or quit, …): Nimbus reacts.
-    func notice(_ event: PetEvent) { tell([event]) }
+    func notice(_ event: PetEvent) {
+        if !model.data.pet.followsApps && (event == .appLaunched || event == .appQuit) { return }
+        tell([event])
+    }
 
     /// Its settings window opened: Nimbus walks over below it and looks up at it.
     func settingsOpened(at window: CGRect) {
+        guard model.data.pet.followsApps, model.data.pet.movement > 0 else { return }
         guard !held, let ledge = body.support, body.hold == .standing else { return }
         let sides = [window.minX - size * 0.6, window.maxX + size * 0.6].map { min(max($0, ledge.minX), ledge.maxX) }
         guard let x = sides.min(by: { abs($0 - body.position.x) < abs($1 - body.position.x) }) else { return }
@@ -576,7 +587,7 @@ struct PetSenses {
     private func tell(_ events: [PetEvent]) {
         let focusing = signals?.isFocusing ?? false
         for event in events { mind.nudge(event) }
-        guard front != .presentation else { return }
+        guard front != .presentation, !model.data.pet.quietMode else { return }
         let allowed = events.filter { !front.quiet || PetPriority.of($0) >= .system || $0 == .focusStarted || $0 == .bedtime }
         let plans = allowed.compactMap { brain.react(to: $0, quietFocus: model.data.pet.quietFocus, focusing: focusing, personality: mind.personality) }
         guard let first = plans.first else { return }
@@ -586,12 +597,12 @@ struct PetSenses {
 
     /// Forget the previous app's props on every switch, including a switch to an unknown app.
     func activate(_ kind: AppKind) {
-        front = kind
+        activeApp = kind
         sinceWorld = 2
         invalidateCaret()
         updateVisibility()
         guard visible else { return }
-        appReactionUntil = PetBrain.reaction(to: kind) != nil ? contextTime + 8 : 0
+        appReactionUntil = PetBrain.reaction(to: front) != nil ? contextTime + 8 : 0
         if !held && arriving == nil && (reactingToApp || (front.quiet && (freeChoice || contextPlan))) {
             quietIdle()
         }
@@ -608,8 +619,33 @@ struct PetSenses {
         start(PetPlan(activity: action, seconds: 3, direction: plan.direction, speed: 1), free: true)
     }
 
+    /// Drop stale input and props as soon as an owner turns off their source.
+    private func applyPreferences(_ settings: PetSettings) {
+        if !settings.followsTyping && wasFollowingTyping {
+            rhythm = TypingRhythm()
+            stretchAt = 2400
+            invalidateCaret()
+        }
+        wasFollowingTyping = settings.followsTyping
+        if !settings.followsApps { appReactionUntil = 0 }
+        defer { wasQuiet = settings.quietMode }
+        guard !held, visible, arriving == nil else { return }
+        if settings.quietMode {
+            if !wasQuiet || trip != nil || (!plan.activity.isStill && body.hold == .standing) {
+                followUps.removeAll()
+                quietIdle()
+            }
+            return
+        }
+        if reactingToApp && !settings.followsApps { quietIdle() }
+        if contextPlan && !reactingToApp {
+            let pointer = [PetActivity.pointerChase, .pointerCatch, .followPointer, .sitBesidePointer].contains(plan.activity)
+            if pointer ? !settings.followsPointer : !settings.followsTyping { quietIdle() }
+        }
+    }
+
     private func updateVisibility() {
-        let shown = front != .presentation && model.data.pet.isShown(at: clock(), locked: locked)
+        let shown = (activeApp != .presentation || model.data.pet.visibility == .always) && model.data.pet.isShown(at: clock(), locked: locked)
         guard shown != visible else { return }
         visible = shown
         if !visible {
@@ -646,12 +682,12 @@ struct PetSenses {
     }
 
     private var quietContext: Bool {
-        front.quiet || model.data.pet.personality == .minimal || senses.reduceMotion() ||
+        model.data.pet.quietMode || front.quiet || model.data.pet.personality == .minimal || senses.reduceMotion() ||
         (model.data.pet.calm && livelyShare >= PetBrain.livelyBudget)
     }
 
     private func senseTyping() {
-        guard visible, contextTime >= pollAt - 1e-8 else { return }
+        guard model.data.pet.followsTyping, visible, contextTime >= pollAt - 1e-8 else { return }
         pollAt = contextTime - pollAt >= 0.1 ? contextTime + 0.1 : pollAt + 0.1
         let wasTyping = rhythm.isTyping
         rhythm.observe(secondsSinceKey: senses.secondsSinceKey(), at: contextTime, keyCount: senses.keyCount())
@@ -685,6 +721,13 @@ struct PetSenses {
     }
 
     private func nextPlan() {
+        let settings = model.data.pet
+        if settings.quietMode {
+            if signals?.sleepsNow == true {
+                start(PetPlan(activity: .sleep, seconds: 10, direction: plan.direction, speed: 1))
+            } else { quietIdle() }
+            return
+        }
         if !followUps.isEmpty { start(followUps.removeFirst()); return }
         if canReact && appReactionUntil > contextTime { respondToApp(); return }
         if front.quiet && signals?.sleepsNow != true && !(signals?.isFocusing == true && model.data.pet.quietFocus) {
@@ -692,6 +735,10 @@ struct PetSenses {
             return
         }
         if rhythm.isTyping && canReact { respondToTyping(); return }
+        if settings.movement < 1, canReact, Double.random(in: 0..<1, using: &random) >= settings.movement {
+            quietIdle()
+            return
+        }
         start(brain.next(signals ?? quiet, quietFocus: model.data.pet.quietFocus, reduceMotion: senses.reduceMotion(), busy: busyFor >= 120,
                          place: currentPlace(), mind: mind), free: true)
     }
@@ -731,10 +778,7 @@ struct PetSenses {
             if spots.contains(where: { abs($0.point.x - body.position.x) < size && $0.surface == body.support }) || !cover.isEmpty { arrived() }
             else if let moves = route(toAny: spots) { trip = PetTrip(moves) } else { plan.activity = .sit }
         case .wallLean, .cornerSit:
-            let corners = world.spots.filter { $0.kind == .corner }.map { spot -> PetSpot in
-                let inward: CGFloat = abs(spot.point.x - spot.surface.minX) < 1 ? 1 : -1
-                return PetSpot(point: CGPoint(x: spot.point.x + inward * size * 0.45, y: spot.point.y), kind: .corner, surface: spot.surface)
-            }
+            let corners = cornerSpots
             if corners.contains(where: { abs($0.point.x - body.position.x) < 2 && $0.surface == body.support }) { break }
             if let moves = route(toAny: corners) { trip = PetTrip(moves) } else { plan.activity = .sit }
         case .wallCling:
@@ -806,6 +850,7 @@ struct PetSenses {
     /// Walking along the floor into the edge of the screen, with another Display next door: over onto that one's floor,
     /// stepping down or up to it.
     private func crossDisplays() {
+        guard model.data.pet.range == .all else { return }
         guard body.hold == .standing, let ground = body.support, ground.kind == .floor || ground.kind == .dock, body.velocity.x != 0 else { return }
         let side: Side = body.velocity.x > 0 ? .right : .left
         let edge = side == .right ? world.screen.maxX : world.screen.minX
@@ -873,8 +918,16 @@ struct PetSenses {
     /// A Route to a Spot worth going to, at least twice its size away; nil when none can be reached.
     /// A rest counts for its spot.
     private func noteRest() {
+        guard !model.data.pet.privacyMode else { return }
         guard body.support != nil, !held else { return }
         model.noteRest(at: CGRect(x: body.position.x - size / 2, y: body.position.y, width: size, height: size), display: world.display)
+    }
+
+    private var cornerSpots: [PetSpot] {
+        world.spots.filter { $0.kind == .corner }.map { spot -> PetSpot in
+            let inward: CGFloat = abs(spot.point.x - spot.surface.minX) < 1 ? 1 : -1
+            return PetSpot(point: CGPoint(x: spot.point.x + inward * size * 0.45, y: spot.point.y), kind: .corner, surface: spot.surface)
+        }
     }
 
     /// Rests that may first walk to a favourite place.
@@ -885,8 +938,15 @@ struct PetSenses {
     private func favouriteRoute() -> [PetMove]? {
         // Not when Calm's budget is spent, and not for a Minimal Nimbus: both keep still.
         if model.data.pet.personality == .minimal || (model.data.pet.calm && livelyShare >= PetBrain.livelyBudget) { return nil }
+        let settings = model.data.pet
+        guard !settings.quietMode, settings.movement > 0 else { return nil }
+        if settings.restingPlace == .corner {
+            guard !cornerSpots.contains(where: { abs($0.point.x - body.position.x) < 2 && $0.surface == body.support }) else { return nil }
+            return route(toAny: cornerSpots)
+        }
+        guard !settings.privacyMode else { return nil }
         let places = model.favourites.places(display: world.display).filter { hypot($0.rect.midX - body.position.x, $0.rect.minY - body.position.y) > size * 2 }
-        guard !places.isEmpty, Double.random(in: 0..<1, using: &random) < 0.35 else { return nil }
+        guard !places.isEmpty, settings.restingPlace == .favourite || Double.random(in: 0..<1, using: &random) < 0.35 else { return nil }
         let spots = places.prefix(3).compactMap { place -> PetSpot? in
             guard let surface = world.surfaces.first(where: { $0.y >= place.rect.minY - 1 && $0.y < place.rect.minY + FavouriteSpots.grid && $0.holds(place.rect.midX) })
             else { return nil }
@@ -925,7 +985,7 @@ struct PetSenses {
             guard let land = [forward, backward].first(where: { $0 > here.minX + size / 2 && $0 < here.maxX - size / 2 }) else { plan.activity = .walk; return }
             target = here; x = land
         }
-        body.velocity = PetBody.jumpVelocity(from: body.position, to: CGPoint(x: x, y: target.y), apex: size * 1.2, gravity: 2400)
+        body.velocity = PetBody.jumpVelocity(from: body.position, to: CGPoint(x: x, y: target.y), apex: size * 1.2, gravity: model.data.pet.fallAcceleration)
         body.support = nil
     }
 
@@ -940,7 +1000,7 @@ struct PetSenses {
             let side: Side = plan.direction > 0 ? .right : .left
             let edge = side == .right ? world.screen.maxX : world.screen.minX
             let reachesEdge = (ground.kind == .floor || ground.kind == .dock) && abs((side == .right ? ground.maxX : ground.minX) - edge) < 1
-            let nextDoor = reachesEdge && PetWorld.neighbour(of: world.display, side: side, in: lastScan) != nil
+            let nextDoor = model.data.pet.range == .all && reachesEdge && PetWorld.neighbour(of: world.display, side: side, in: lastScan) != nil
             if !nextDoor && (ahead < ground.minX || ahead > ground.maxX || ahead < world.screen.minX || ahead > world.screen.maxX) { plan.direction *= -1 }
             body.velocity.x = Double(plan.direction) * pace()
         case .followPointer, .pointerChase:
@@ -964,7 +1024,14 @@ struct PetSenses {
         let inside = mine.first { belongs(body.position, to: $0.frame) }
         let here = inside ?? scan.displays.first { $0.id == world.display } ?? scan.displays[0]
         // The Dock's icons change rarely: read again every 5 s, or when the Dock grew or shrank.
-        if time - iconsReadAt >= 5 || here.visible.minY != iconsFloor { icons = senses.dockIcons(); iconsReadAt = time; iconsFloor = here.visible.minY }
+        if model.data.pet.privacyMode {
+            icons = []
+            iconsReadAt = -.infinity
+        } else if time - iconsReadAt >= 5 || here.visible.minY != iconsFloor {
+            icons = senses.dockIcons()
+            iconsReadAt = time
+            iconsFloor = here.visible.minY
+        }
         let fresh = PetWorld(scan: Self.used(scan, by: model.data.pet), display: here.id, dockIcons: icons)
         let stood = body.support != nil
         let onFloor = body.support.map { $0.kind == .floor || $0.kind == .dock } ?? false, oldFloor = world.surfaces[0].y
@@ -1112,7 +1179,7 @@ struct PetSenses {
     var pointerPosition: CGPoint? { trail.last?.point }
 
     private func sensePointer(_ dt: Double) {
-        guard visible, !held else {
+        guard model.data.pet.followsPointer, visible, !held else {
             trail.removeAll()
             closePasses.removeAll()
             hover = 0; insidePass = false
@@ -1188,8 +1255,9 @@ struct PetSenses {
     }
 
     private func lookAtPointer(_ rig: inout PetRig) {
-        guard rig.eyeOpen > 0.3, visible, !held, let p = trail.last?.point else { return }
-        let dx = p.x - centre.x, dy = p.y - centre.y, d = hypot(dx, dy)
+        guard rig.eyeOpen > 0.3, visible, !held else { return }
+        let offset = trail.last.map { CGPoint(x: $0.point.x - centre.x, y: $0.point.y - centre.y) } ?? .zero
+        let dx = offset.x, dy = offset.y, d = hypot(dx, dy)
         if showing == .pointerCatch && plan.direction < 0 {
             rig.armLeft = rig.armRight; rig.armRight = 0; rig.armAngleLeft = rig.armAngleRight
         }

@@ -41,26 +41,26 @@ public struct PetTrip: Sendable {
     }
 
     /// One step of the trip, the body moved along; the Activity to show now.
-    public mutating func step(_ body: inout PetBody, world: PetWorld, size: CGFloat, dt: Double, random: inout SeededRandom) -> PetActivity {
+    public mutating func step(_ body: inout PetBody, world: PetWorld, size: CGFloat, dt: Double, random: inout SeededRandom, gravity: CGFloat = 2400) -> PetActivity {
         guard !finished, !failed else { return .sit }
         elapsed += dt
         guard elapsed <= Self.longest else { failed = true; return .sit }
         if celebrating > 0 {
             celebrating -= dt
-            body.step(dt, world: world, size: size)
+            body.step(dt, world: world, gravity: gravity, size: size)
             return .reachTop
         }
         switch moves[index] {
         case .walk(let x):
-            return walk(to: x, under: false, &body, world: world, size: size, dt: dt)
+            return walk(to: x, under: false, &body, world: world, size: size, dt: dt, gravity: gravity)
         case .traverse(let x):
-            return walk(to: x, under: true, &body, world: world, size: size, dt: dt)
+            return walk(to: x, under: true, &body, world: world, size: size, dt: dt, gravity: gravity)
         case .jump(let to):
             if phase == .begin {
-                body.velocity = PetBody.jumpVelocity(from: body.position, to: to, apex: size * 1.2, gravity: 2400)
+                body.velocity = PetBody.jumpVelocity(from: body.position, to: to, apex: size * 1.2, gravity: gravity)
                 phase = .going
             }
-            body.step(dt, world: world, size: size)
+            body.step(dt, world: world, gravity: gravity, size: size)
             if body.hold == .standing {
                 if abs(body.position.y - to.y) < 1 && abs(body.position.x - to.x) < size { advance() } else { failed = true }
             }
@@ -71,15 +71,15 @@ public struct PetTrip: Sendable {
                 body.velocity.x = (x >= body.position.x ? 1 : -1) * size * 0.4
                 phase = .going
             }
-            body.step(dt, world: world, size: size)
+            body.step(dt, world: world, gravity: gravity, size: size)
             if body.hold == .standing, body.support != from { body.velocity.x = 0; advance() }
             return body.hold == .falling ? .jump : .explore
         case .climb(let wall, let toY):
-            return climb(wall, toY: toY, &body, world: world, size: size, dt: dt, random: &random)
+            return climb(wall, toY: toY, &body, world: world, size: size, dt: dt, random: &random, gravity: gravity)
         }
     }
 
-    private mutating func walk(to x: CGFloat, under: Bool, _ body: inout PetBody, world: PetWorld, size: CGFloat, dt: Double) -> PetActivity {
+    private mutating func walk(to x: CGFloat, under: Bool, _ body: inout PetBody, world: PetWorld, size: CGFloat, dt: Double, gravity: CGFloat) -> PetActivity {
         let gap = x - body.position.x
         if abs(gap) <= 0.5 {
             body.position.x = x
@@ -89,29 +89,29 @@ public struct PetTrip: Sendable {
         }
         if under {
             body.traverse(gap > 0 ? 1 : -1)
-            body.step(dt, world: world, size: size)
+            body.step(dt, world: world, gravity: gravity, size: size)
             if body.hold != .upsideDown { failed = true }
             return .hang
         }
         // Never past the target in one step.
         let speed = min(size * pace, abs(gap) / dt)
         body.velocity.x = gap > 0 ? speed : -speed
-        body.step(dt, world: world, size: size)
+        body.step(dt, world: world, gravity: gravity, size: size)
         if body.hold != .standing { failed = true }
         return walkAs
     }
 
-    private mutating func climb(_ wall: PetWall, toY: CGFloat, _ body: inout PetBody, world: PetWorld, size: CGFloat, dt: Double, random: inout SeededRandom) -> PetActivity {
+    private mutating func climb(_ wall: PetWall, toY: CGFloat, _ body: inout PetBody, world: PetWorld, size: CGFloat, dt: Double, random: inout SeededRandom, gravity: CGFloat) -> PetActivity {
         switch phase {
         case .begin:
             // A small hop up to the Wall's foot, then grab it.
             let up = max(0, wall.minY + size * 0.1 - body.position.y)
-            body.velocity = CGPoint(x: 0, y: max(200, sqrt(2 * 2400 * up)))
+            body.velocity = CGPoint(x: 0, y: max(200, sqrt(2 * gravity * up)))
             phase = .hopping
-            body.step(dt, world: world, size: size)
+            body.step(dt, world: world, gravity: gravity, size: size)
             return .jump
         case .hopping:
-            body.step(dt, world: world, size: size)
+            body.step(dt, world: world, gravity: gravity, size: size)
             if body.hold == .falling, body.velocity.y <= 0 || body.position.y >= wall.minY {
                 if body.grab(world, size: size, random: &random) {
                     if body.hold == .hanging { body.pullUp() } else { body.climb(1) }
@@ -122,7 +122,7 @@ public struct PetTrip: Sendable {
             }
             return .jump
         case .holding, .going:
-            body.step(dt, world: world, size: size)
+            body.step(dt, world: world, gravity: gravity, size: size)
             switch body.hold {
             case .standing:
                 celebrating = Self.celebration
