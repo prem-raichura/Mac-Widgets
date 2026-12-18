@@ -81,6 +81,11 @@ public struct PetRig: Equatable, Sendable {
             r.handLeft = 0.2 + 0.15 * sin(t * pace); r.handRight = 0.2 - 0.15 * sin(t * pace)
             r.tilt = sin(t * pace) * 0.04 + (action == .peek ? 0.3 : 0)
             r.bob += abs(sin(t * pace)) * 0.02
+            if action == .followPointer {
+                r.brows = 0.35; r.handRight += 0.3
+            } else if action == .pointerChase {
+                r.armRight = 0.65; r.armAngleRight = 0.2; r.mouthOpen = 0.35
+            }
         case .pointerCatch:
             r.armRight = min(1, t * 5); r.armAngleRight = 0.25; r.lookX = 0.8
             r.brows = 0.42; r.mouthOpen = 0.4; r.blush = 0.5
