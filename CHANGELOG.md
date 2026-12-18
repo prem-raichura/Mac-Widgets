@@ -17,6 +17,7 @@ All notable changes to MAC Widgets. Versions follow [Semantic Versioning](https:
 
 ### Fixed
 
+- Nimbus’s rounded arms stay attached to its shoulders as it stretches to climb.
 - Rearranging displays releases clicks on the previous display. Desktop changes while Nimbus is hidden no longer trigger a window scan.
 - Turning off typing reactions leaves pointer play working. Nimbus reaches left when chasing the pointer to the left.
 - Nimbus can finish a ceiling walk in battery saving mode. A long Spin in the gallery settles without spinning backwards.

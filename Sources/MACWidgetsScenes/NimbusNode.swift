@@ -111,7 +111,10 @@ import simd
             at.x = min(max(at.x, -1.4), 1.4)        // The hands stay inside the picture.
             hand.simdPosition = at
             hand.scale = SCNVector3(limbs, limbs, limbs); hand.isHidden = limbs < 0.02
-            Self.stretch(arms[i], from: armRoots[i], to: at, shown: reach > 0.02 && limbs >= 0.02)
+            // Keep the shoulder inside the changing body, including halfway through a climb.
+            let extended = reach > 0.02 && limbs >= 0.02
+            let shoulder = extended && !forms.isEmpty ? NimbusForms.shift(armRoots[i], forms, shape: shape) : armRoots[i]
+            Self.stretch(arms[i], from: shoulder, to: at, shown: extended, thickness: limbs)
         }
         for (i, foot) in feet.enumerated() {
             let lift = Float(i == 0 ? rig.footLeft : rig.footRight), dangle = Float(rig.legDangle), base = baseFeet[i]
@@ -236,14 +239,14 @@ import simd
     /// The shadow's size and strength now.
     public var shadow: (scale: Double, opacity: Double) { (Double(shadowNode.scale.x), Double(shadowNode.opacity)) }
 
-    /// Places a stem from `a` to `b` (a cylinder 1 tall, stretched).
-    private static func stretch(_ stem: SCNNode, from a: SIMD3<Float>, to b: SIMD3<Float>, shown: Bool) {
+    /// The stem is one unit tall with its ends inside the body and the hand or foot.
+    private static func stretch(_ stem: SCNNode, from a: SIMD3<Float>, to b: SIMD3<Float>, shown: Bool, thickness: CGFloat = 1) {
         if stem.isHidden == shown { stem.isHidden = !shown }
         guard shown else { return }
         let d = b - a, length = max(simd_length(d), 0.001)
         stem.simdPosition = (a + b) / 2
         stem.simdOrientation = simd_quatf(from: SIMD3<Float>(0, 1, 0), to: d / length)
-        stem.scale.y = CGFloat(length)
+        stem.scale = SCNVector3(thickness, CGFloat(length), thickness)
     }
 
     // MARK: Building
@@ -330,7 +333,7 @@ import simd
         let toe = Self.constant(0.3, 0.3, 0.45, 0.5)
         for i in 0..<2 {
             let hand = SCNNode(); hand.simdPosition = baseHands[i]
-            Self.add(hand, SCNSphere(radius: CGFloat(shape.handRadius)), fur, SCNVector3(0, 0, 0), scale: SCNVector3(0.95, 1, 0.9))
+            Self.add(hand, SCNSphere(radius: CGFloat(shape.handRadius)), fur, SCNVector3(0, 0, 0))
             body.addChildNode(hand); hands.append(hand)
             let foot = SCNNode(); foot.simdPosition = baseFeet[i]
             let pad = Self.add(foot, SCNSphere(radius: 0.18), fur, SCNVector3(0, 0, 0), scale: SCNVector3(1.1, 0.8, 1.15))
@@ -340,9 +343,11 @@ import simd
             // Feet stand on the ground: they do not rise when the body squashes or breathes.
             addChildNode(foot); feet.append(foot)
             // Stems: from inside the body out to each hand, and down to each foot.
-            let arm = SCNNode(geometry: SCNCylinder(radius: CGFloat(shape.handRadius) * 0.45, height: 1)); arm.geometry?.materials = [fur]
+            let arm = SCNNode(geometry: SCNCapsule(capRadius: CGFloat(shape.handRadius) * 0.55, height: 1))
+            arm.geometry?.materials = [fur]
             arm.isHidden = true; body.addChildNode(arm); arms.append(arm)
-            armRoots.append(Self.inside(shape, from: baseHands[i], toward: [0, baseHands[i].y, baseHands[i].z * 0.5]))
+            armRoots.append(Self.inside(shape, from: baseHands[i], toward: [0, baseHands[i].y, baseHands[i].z * 0.5],
+                                        depth: shape.handRadius * 0.8))
             let leg = SCNNode(geometry: SCNCylinder(radius: 0.07, height: 1)); leg.geometry?.materials = [fur]
             leg.isHidden = true; addChildNode(leg); legs.append(leg)
             legRoots.append(Self.inside(shape, from: baseFeet[i], toward: [baseFeet[i].x * 0.8, 0, baseFeet[i].z * 0.6]))
@@ -359,10 +364,10 @@ import simd
     }
 
     /// A point just inside the body, found by walking from `from` toward `toward`.
-    private static func inside(_ shape: PetShape, from: SIMD3<Float>, toward: SIMD3<Float>) -> SIMD3<Float> {
+    private static func inside(_ shape: PetShape, from: SIMD3<Float>, toward: SIMD3<Float>, depth: Float = 0.03) -> SIMD3<Float> {
         for step in 0...40 {
             let p = from + (toward - from) * Float(step) / 40
-            if CloudMesh.distance(puffs: shape.puffs, to: p) < -0.03 { return p }
+            if CloudMesh.distance(puffs: shape.puffs, to: p) < -depth { return p }
         }
         return toward
     }
