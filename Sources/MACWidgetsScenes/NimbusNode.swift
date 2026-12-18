@@ -263,10 +263,16 @@ import simd
         return geometry.copy() as! SCNGeometry
     }
 
+    private var appliedColours: (SIMD3<Float>, SIMD3<Float>, SIMD3<Float>)?
+
     private func setColours(glowBoost: Float = 0) {
+        let glow = shownGlow * (1 + glowBoost * 0.6)
+        let colours = (shownBase, shownShade, glow)
+        if let appliedColours, appliedColours == colours { return }
+        appliedColours = colours
         fur.diffuse.contents = Self.colour(shownBase)
         fur.setValue(SCNVector3(shownShade), forKey: "deepColor")
-        fur.setValue(SCNVector3(shownGlow * (1 + glowBoost * 0.6)), forKey: "glowColor")
+        fur.setValue(SCNVector3(glow), forKey: "glowColor")
     }
 
     private func buildFace() {
@@ -613,7 +619,8 @@ import simd
     /// How far up a square view (0 bottom, 1 top) the bottom of the feet is drawn, for each Shape: the Surface line.
     /// Worked out from the camera, so Nimbus stands exactly on its Ledge.
     public static func feetLine(for shape: PetShape, upsideDown: Bool = false) -> CGFloat {
-        if let known = feetLines["\(shape)\(upsideDown)"] { return known }
+        let key = FootKey(shape: shape, upsideDown: upsideDown)
+        if let known = feetLines[key] { return known }
         let eye = SIMD3<Float>(0, 0.4, 7.2), target = SIMD3<Float>(0, 0.1, 0)
         let forward = simd_normalize(target - eye), right = simd_normalize(simd_cross(forward, SIMD3<Float>(0, 1, 0)))
         let up = simd_cross(right, forward), spread = tan(Float(26) / 2 * .pi / 180)
@@ -631,10 +638,14 @@ import simd
             }
         }
         let line = CGFloat(((upsideDown ? highest : lowest) + 1) / 2)
-        feetLines["\(shape)\(upsideDown)"] = line
+        feetLines[key] = line
         return line
     }
-    private static var feetLines: [String: CGFloat] = [:]
+    private struct FootKey: Hashable {
+        let shape: PetShape
+        let upsideDown: Bool
+    }
+    private static var feetLines: [FootKey: CGFloat] = [:]
 
     public func snapshot(size: CGFloat) async -> CGImage? {
         let r = renderer ?? SCNRenderer(device: MTLCreateSystemDefaultDevice(), options: nil)

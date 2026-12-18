@@ -10,6 +10,11 @@ All notable changes to MAC Widgets. Versions follow [Semantic Versioning](https:
 - Choose how often Nimbus moves, how expressive it is, how strongly gravity pulls, where it explores and rests, and when it sleeps. A soft click sound is optional and starts off.
 - Control typing, pointer and app reactions separately. Quiet mode pauses automatic reactions. Privacy mode also stops keyboard checks, Dock and text cursor lookups, and learning favourite places. Presentation hiding has its own switch.
 
+### Changed
+
+- Nimbus saves power when the Mac is hot, in Low Power Mode or running on 20% battery or less. Battery saving limits animation to 30 frames per second, reduces edge smoothing on supported Macs and hides particles. You can turn it on anytime in Vibe › Pet › Power.
+- Nimbus raises a hand when following the pointer and reaches out when chasing it.
+
 ## 2.13.0 (2026-12-17)
 
 ### Added

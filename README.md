@@ -64,6 +64,14 @@ git clone https://github.com/prem-raichura/Mac-Widgets.git && cd Mac-Widgets && 
 
 GitHub, songs, weather, Nimbus and the lock screen are set up in **Vibe**.
 
+## Nimbus
+
+Open **Vibe › Pet** to try a movement in the gallery. Use the arrows to browse all 93 activities or pause on a pose. With Reduce Motion on, the preview shows a still pose. Trying a movement leaves the desktop pet where it is.
+
+- **Character** and **World** control movement frequency, expression, gravity, displays and favourite resting places.
+- **Reactions** lets you turn typing, pointer play and app reactions on or off separately. Quiet mode pauses automatic reactions. Click sounds are optional and off by default.
+- **Power** lets you set sleep hours and turn on battery saving. Nimbus automatically limits drawing to 30 frames per second and hides particles when the Mac is hot, in Low Power Mode or running on 20% battery or less. The glasses and keyboard still appear when you type.
+
 ## Update
 
 The app tells you when a new version is out.
@@ -79,7 +87,8 @@ git pull && ./scripts/build.sh                            # Git, in the Mac-Widg
 - Only what you switch on is sent anywhere: GitHub contribution counts, and your city's position to [Open-Meteo](https://open-meteo.com/) for the weather. Once a day the app asks GitHub for the newest version number.
 - Nimbus uses window positions and the pointer location. For typing, it checks the time since the last key press and the change in macOS’s total key-press count. This lets it respond even when the timer misses a press. It never reads which keys you press, typed text, window titles or screen contents.
 - When you switch apps, Nimbus uses the app’s category and bundle identifier to choose a reaction. Typing speed and app activity stay in memory. No typing or app history is saved.
-- The optional **Sees the Dock and text cursor** switch in **Vibe › Pet** asks for Accessibility access to find Dock icons and the text cursor. With it off, Nimbus looks toward the front window while you type. No Input Monitoring permission is needed.
+- **Privacy mode** pauses typing checks, pointer play, app reactions, Dock and text cursor lookups, and use of favourite places. Presentation hiding still works. To clear saved resting places, choose **Forget favourite places**.
+- The optional **See the Dock and text cursor** switch in **Vibe › Pet** asks for Accessibility access to find Dock icons and the text cursor. With it off, Nimbus looks toward the front window while you type. No Input Monitoring permission is needed.
 
 ## Troubleshooting
 

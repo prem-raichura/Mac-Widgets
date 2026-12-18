@@ -24,6 +24,7 @@ struct PetSenses {
     var uptime: (() -> Double)?
     /// Low Power Mode is on, or the Mac is hot; the Mac shows dark mode.
     var lowPower: () -> Bool
+    var thermal: () -> Int
     var dark: () -> Bool
 
     init(awaySeconds: @escaping () -> Double = { CGEventSource.secondsSinceLastEventType(.combinedSessionState, eventType: CGEventType(rawValue: UInt32.max)!) },
@@ -38,12 +39,13 @@ struct PetSenses {
          keyCount: @escaping () -> UInt32? = { nil },
          requestCaret: @escaping @MainActor (@escaping @MainActor (CGRect?) -> Void) -> Void = { $0(nil) },
          uptime: (() -> Double)? = nil,
-         lowPower: @escaping () -> Bool = { ProcessInfo.processInfo.isLowPowerModeEnabled || ProcessInfo.processInfo.thermalState.rawValue >= ProcessInfo.ThermalState.serious.rawValue },
+         lowPower: @escaping () -> Bool = { ProcessInfo.processInfo.isLowPowerModeEnabled },
+         thermal: @escaping () -> Int = { ProcessInfo.processInfo.thermalState.rawValue },
          dark: @escaping () -> Bool = { MainActor.assumeIsolated { NSApplication.shared.effectiveAppearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua } }) {
         self.awaySeconds = awaySeconds; self.battery = battery; self.pointer = pointer; self.scan = scan ?? PetSenses.readScan
         if scan == nil { displays = PetSenses.readDisplays }
         self.window = window; self.exists = exists
-        self.reduceMotion = reduceMotion; self.dockIcons = dockIcons; self.lowPower = lowPower; self.dark = dark
+        self.reduceMotion = reduceMotion; self.dockIcons = dockIcons; self.lowPower = lowPower; self.thermal = thermal; self.dark = dark
         self.secondsSinceKey = secondsSinceKey
         self.keyCount = keyCount
         self.requestCaret = requestCaret; self.uptime = uptime
@@ -133,6 +135,7 @@ struct PetSenses {
     private(set) var plan = PetPlan(activity: .sit, seconds: 2, direction: 1, speed: 1)
     private(set) var recent: [PetActivity] = []
     private(set) var frameRate = 12.0
+    private(set) var quality = PetQuality.Level.full
     private(set) var look = PetLook.pearl, shape = PetShape.cloud
     private(set) var held = false
     private(set) var locked = false
@@ -311,7 +314,8 @@ struct PetSenses {
         let travel = moving || trip != nil || arriving != nil || showing.moves || wobble != nil
         frameRate = !visible ? 0 : !isLively ? 12 : travel ? 60 : PetDrawGate.mostPerSecond
         // Saving energy (Low Power Mode, heat, a low battery): at most 30 frames a second.
-        if preferences.batterySaving || signals?.energySaving == true { frameRate = min(frameRate, 30) }
+        quality = preferences.batterySaving ? .saving : (signals?.quality ?? .full)
+        frameRate = min(frameRate, quality.frameLimit)
         // How lively the last ten minutes were (on Nimbus's own clock).
         if isLively && visible { lively.spend(dt, at: Date(timeIntervalSince1970: time)) }
         onFrame?(motion.rig, blink, look, shape, dt)
@@ -415,6 +419,7 @@ struct PetSenses {
         new.macFocus = macFocus
         new.nightSleep = model.data.pet.sleepsAtNight
         new.sleepSchedule = model.data.pet.sleepSchedule
+        new.thermal = senses.thermal()
         new.lowPower = senses.lowPower(); new.dark = senses.dark()
         // Working without a five-minute break: with the switch on, a stretch every ninety minutes.
         let now = clock(), elapsed = lastRead.map { max(0, now.timeIntervalSince($0)) } ?? 0

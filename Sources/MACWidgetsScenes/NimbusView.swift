@@ -14,10 +14,30 @@ import SceneKit
     public private(set) var draws = 0
     public private(set) var breathing: PetFrame.Breathing?
     public var isBreathingAnimated: Bool { picture.animation(forKey: "breathing") != nil }
-    /// True when the last picture no longer fits: a new size, or a screen with another scale.
+    private var surfaceDirty = false
+    public var quality = PetQuality.Level.full {
+        didSet {
+            guard oldValue != quality else { return }
+            smooth = nil
+            depth = nil
+            discardPictures()
+            surfaceDirty = true
+        }
+    }
+
+    /// On devices without 2× MSAA, retain the 4× path used for normal drawing.
+    public var samples: Int { device?.supportsTextureSampleCount(quality.samples) == true ? quality.samples : 4 }
+
+    private func discardPictures() {
+        pictures.removeAll()
+        requested = nil
+        cachedPictureBytes = 0
+    }
+
+    /// The last picture is stale after a quality, size or scale change.
     public var wantsPicture: Bool {
         let scale = window?.backingScaleFactor ?? 2
-        return live.drawableSize != CGSize(width: (bounds.width * scale).rounded(), height: (bounds.height * scale).rounded())
+        return surfaceDirty || live.drawableSize != CGSize(width: (bounds.width * scale).rounded(), height: (bounds.height * scale).rounded())
     }
     /// The size the picture is shown at.
     public var shownSize: CGSize { picture.bounds.size }
@@ -107,9 +127,7 @@ import SceneKit
         guard size.width >= 1, size.height >= 1, let queue else { return }
         if live.drawableSize != size {
             live.drawableSize = size
-            pictures.removeAll()
-            requested = nil
-            cachedPictureBytes = 0
+            discardPictures()
         }
         if let pose, let requested, pose.matchesPicture(requested.pose) { return }
         if let pose, let index = pictures.lastIndex(where: { pose.matchesPicture($0.pose) }) {
@@ -153,6 +171,7 @@ import SceneKit
             if live.isHidden { show(nil) }
         }
         buffer.commit()
+        surfaceDirty = false
         draws += 1
     }
 
@@ -222,13 +241,13 @@ import SceneKit
         picture.add(animation, forKey: "breathing")
     }
 
-    /// 4× smoothing on the edges, as SceneKit's own view does, then resolved into the target.
+    /// Resolve the multisampled edges into the target at the current quality.
     private func encode(to target: MTLTexture, in buffer: MTLCommandBuffer, time: Double) {
         guard let device else { return }
         if smooth?.width != target.width || smooth?.height != target.height {
             func texture(_ format: MTLPixelFormat) -> MTLTexture? {
                 let d = MTLTextureDescriptor.texture2DDescriptor(pixelFormat: format, width: target.width, height: target.height, mipmapped: false)
-                d.textureType = .type2DMultisample; d.sampleCount = 4; d.usage = .renderTarget; d.storageMode = .private
+                d.textureType = .type2DMultisample; d.sampleCount = samples; d.usage = .renderTarget; d.storageMode = .private
                 return device.makeTexture(descriptor: d)
             }
             smooth = texture(.bgra8Unorm_srgb)

@@ -89,7 +89,7 @@ struct PetPage: View {
                     }
                 }.accessibilityHidden(true)
                 NimbusPreview(look: pet.look, shape: pet.shape, action: activity, paused: paused,
-                              reduced: reduceMotion, intensity: pet.intensity)
+                              reduced: reduceMotion, intensity: pet.intensity, saving: pet.batterySaving)
                     .frame(width: 272, height: 272).accessibilityHidden(true)
             }
             .frame(height: 268).clipShape(.rect(cornerRadius: 22))
@@ -232,7 +232,7 @@ struct PetPage: View {
 
     @ViewBuilder private var power: some View {
         option("Battery saving", \.batterySaving)
-        hint("Limit animation to 30 frames per second, even when plugged in.")
+        hint("Limit animation to 30 frames per second and hide particles. This also happens automatically in Low Power Mode, when the Mac is hot or on battery at 20% or less.")
         Divider()
         option("Sleep on the screen saver and lock screen", \.sleepsOnSaver)
         option("Follow a sleep schedule", \.sleepsAtNight)

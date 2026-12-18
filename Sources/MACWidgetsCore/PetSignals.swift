@@ -50,12 +50,16 @@ public struct PetSignals: Equatable, Sendable {
     /// Night, and sleeping at night is on.
     public var sleepsNow: Bool { nightSleep && sleepSchedule.contains(hour) }
     public var sleepSchedule = PetSleepSchedule()
-    /// Low Power Mode is on, or the Mac is hot (the app sets these; they are not part of what is read).
+    /// The app supplies these along with the power source.
+    public var thermal = 0
     public var lowPower = false
     /// The Mac shows dark mode.
     public var dark = false
-    /// Saving energy: Low Power Mode, heat, or a battery at 15% or less and not charging.
-    public var energySaving: Bool { lowPower || ((battery ?? 1) <= 0.15 && !charging) }
+    public var quality: PetQuality.Level {
+        PetQuality.choose(thermal: thermal, lowPower: lowPower, battery: battery, charging: charging)
+    }
+    /// Keep the sleepy reaction at 15% even though rendering gets lighter at 20%.
+    public var energySaving: Bool { lowPower || thermal >= 2 || ((battery ?? 1) <= 0.15 && !charging) }
     /// A focus round that runs. A paused round is not focusing: Nimbus puts the book away.
     /// macOS Focus is on (told by the owner's Shortcuts automation). Not saved: a fresh start assumes it is off.
     public var macFocus = false

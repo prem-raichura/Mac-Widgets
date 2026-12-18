@@ -29,6 +29,7 @@ struct NimbusPreview: NSViewRepresentable {
     let paused: Bool
     let reduced: Bool
     let intensity: Double
+    var saving = false
 
     func makeCoordinator() -> Driver { Driver() }
     func makeNSView(context: Context) -> NSView {
@@ -53,11 +54,14 @@ struct NimbusPreview: NSViewRepresentable {
         private var selected: PetActivity?
         private var stopped = false, intensity = 1.0, refresh = true
         private var lastBlink = 1.0
+        private var saving = false, automaticQuality = PetQuality.Level.full
+        private var nextPowerCheck = 0.0
 
         func update(_ settings: NimbusPreview) {
             let freeze = settings.paused || settings.reduced
             guard selected != settings.action || fixedLook != settings.look || fixedShape != settings.shape ||
-                  stopped != freeze || intensity != settings.intensity else { return }
+                  stopped != freeze || intensity != settings.intensity || saving != settings.saving else { return }
+            saving = settings.saving
             refresh = true
             if selected != settings.action || settings.reduced {
                 age = freeze ? 0.5 : 0
@@ -131,7 +135,14 @@ struct NimbusPreview: NSViewRepresentable {
                 lastBlink = blinker.step(dt: dt, random: &random)
             }
             let look = fixedLook ?? PetLook.automatic(calm, action: plan.activity), shape = fixedShape ?? .cloud
-            let frame = PetFrame(rig: motion.rig, blink: lastBlink, look: look, shape: shape,
+            if time >= nextPowerCheck {
+                let battery = PetSenses.readBattery(), system = ProcessInfo.processInfo
+                automaticQuality = PetQuality.choose(thermal: system.thermalState.rawValue, lowPower: system.isLowPowerModeEnabled,
+                                                      battery: battery.level, charging: battery.charging)
+                nextPowerCheck = time + 1
+            }
+            view.quality = saving ? .saving : automaticQuality
+            let frame = PetFrame(rig: view.quality.pose(motion.rig), blink: lastBlink, look: look, shape: shape,
                                  size: view.bounds.height, still: !plan.activity.moves)
             view.breathe(stopped ? nil : frame.breathing)
             guard gate.shouldDraw(frame, dt: dt, visible: true, surfaceChanged: refresh || view.wantsPicture) else { return }
