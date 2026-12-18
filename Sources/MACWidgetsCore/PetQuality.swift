@@ -9,6 +9,7 @@ public struct PetQuality {
         public func pose(_ rig: PetRig) -> PetRig {
             guard self == .saving else { return rig }
             var result = rig
+        result.showsParticles = false
             result.confetti = 0
             result.sparkles = 0
             result.dizzy = 0

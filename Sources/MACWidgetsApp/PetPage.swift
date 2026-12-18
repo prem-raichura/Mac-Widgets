@@ -134,7 +134,7 @@ struct PetPage: View {
         option("Show \(pet.name) on my desktop", \.roams)
         if let until = pet.hiddenUntil, until > .now {
             HStack {
-                Text("Hidden until \(until.formatted(date: .omitted, time: .shortened))").foregroundStyle(.secondary)
+                Text("Hidden until \(until.formatted(date: .omitted, time: .shortened))").foregroundStyle(.quiet)
                 Button("Show now") { model.showPet() }
             }
         }
@@ -257,7 +257,7 @@ struct PetPage: View {
     }
 
     private func hint(_ text: String) -> some View {
-        Text(text).font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+        Text(text).font(.callout).foregroundStyle(.quiet).fixedSize(horizontal: false, vertical: true)
     }
 
     private func slider(_ title: String, _ path: WritableKeyPath<PetSettings, Double>, range: ClosedRange<Double> = 0...1) -> some View {

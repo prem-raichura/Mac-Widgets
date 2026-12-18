@@ -91,6 +91,12 @@ public struct PetTrip: Sendable {
             body.traverse(gap > 0 ? 1 : -1)
             body.step(dt, world: world, gravity: gravity, size: size)
             if body.hold != .upsideDown { failed = true }
+            else if (x - body.position.x) * gap <= 0 {
+                // A large pet can cross the target in a single frame at 30 Hz.
+                body.position.x = x
+                body.traverse(0)
+                advance()
+            }
             return .hang
         }
         // Never past the target in one step.

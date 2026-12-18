@@ -103,7 +103,14 @@ import SceneKit
                 self.link = link
             }
         }
-        shownOn = nil      // Nimbus's view is placed again at the next frame.
+        // Release the old panel before forgetting it, even if that display stays connected.
+        if let old = shownOn.flatMap({ panels[$0] }) { Self.releasePanel(old) }
+        shownOn = nil
+    }
+
+    static func releasePanel(_ panel: NSPanel) {
+        panel.ignoresMouseEvents = true
+        panel.contentView?.layer?.mask = nil
     }
 
     /// The panel Nimbus's view belongs in. While it is being dragged it stays where the drag began: moving the view
@@ -136,7 +143,7 @@ import SceneKit
         time += dt
         // Nimbus moved to another Display: its view moves to that Display's panel (after a drag, once let go).
         if shownOn != home {
-            if let old = shownOn.flatMap({ panels[$0] }) { old.ignoresMouseEvents = true; old.contentView?.layer?.mask = nil }
+            if let old = shownOn.flatMap({ panels[$0] }) { Self.releasePanel(old) }
             view.removeFromSuperview()
             panel.contentView?.addSubview(view)
             panel.contentView?.layer?.mask = nil

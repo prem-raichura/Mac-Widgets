@@ -13,6 +13,8 @@ struct PetSenses {
     var displays: (() -> [DesktopScan.Display])?
     /// One Window's frame, while it is on screen; nil when it is gone or hidden.
     var window: (Int) -> CGRect?
+    /// Without a drag signal the support needs a position check every tick.
+    var dragging: (() -> Bool)?
     /// Whether a Window still exists (shown, or minimized): tells a minimized Window from a closed one.
     var exists: (Int) -> Bool
     var reduceMotion: () -> Bool
@@ -43,7 +45,10 @@ struct PetSenses {
          thermal: @escaping () -> Int = { ProcessInfo.processInfo.thermalState.rawValue },
          dark: @escaping () -> Bool = { MainActor.assumeIsolated { NSApplication.shared.effectiveAppearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua } }) {
         self.awaySeconds = awaySeconds; self.battery = battery; self.pointer = pointer; self.scan = scan ?? PetSenses.readScan
-        if scan == nil { displays = PetSenses.readDisplays }
+        if scan == nil {
+            displays = PetSenses.readDisplays
+            dragging = { NSEvent.pressedMouseButtons & 1 != 0 }
+        }
         self.window = window; self.exists = exists
         self.reduceMotion = reduceMotion; self.dockIcons = dockIcons; self.lowPower = lowPower; self.thermal = thermal; self.dark = dark
         self.secondsSinceKey = secondsSinceKey
@@ -171,14 +176,16 @@ struct PetSenses {
     private var waiting: [PetEvent] = []
     private var rhythm = TypingRhythm()
     private var contextTime = 0.0, pollAt = 0.1, stretchAt = 2400.0
-    private var contextPlan = false
+    private enum ReactionSource { case app, typing, pointer }
+    private var reaction: ReactionSource?
+    private var contextPlan: Bool { reaction != nil }
     private var freeChoice = true
     private var activeApp = AppKind.other
     private var front: AppKind { model.data.pet.followsApps ? activeApp : .other }
     private var wasFollowingTyping = false
     private var wasQuiet = false
     private var appReactionUntil = 0.0
-    private var reactingToApp = false
+    private var reactingToApp: Bool { reaction == .app }
     private var approachAfter = 0.0, playAfter = 0.0, playUntil = 0.0
     private var closePasses: [Double] = []
     private var insidePass = false
@@ -235,7 +242,7 @@ struct PetSenses {
             let news = waiting; waiting = []
             tell(news)
         }
-        // Always track the support window every frame.
+        // Follow dragged and moving windows every frame.
         rideSupportWindow(dt)
         loseSupport(dt)
         // Walked away from where the owner put it: no longer "put there".
@@ -326,6 +333,8 @@ struct PetSenses {
 
     /// A display came or went, or changed size.
     func screensChanged() {
+        updateVisibility()
+        guard visible else { return }
         let before = Set(lastScan.displays.map(\.id)), wasOn = world.display
         refreshWorld()
         let after = Set(lastScan.displays.map(\.id))
@@ -333,7 +342,7 @@ struct PetSenses {
         if !before.isSubset(of: after) {
             tell([.displayRemoved])
             // Its own Display went: it rolls in on the one it is on now.
-            if !after.contains(wasOn) && !held && !senses.reduceMotion() {
+            if !after.contains(wasOn) && !held && !senses.reduceMotion() && !model.data.pet.quietMode {
                 arriving = (.entrance(.rollingBall), 0, PetEntrance.rollingBall.duration); lastEntrance = .rollingBall
             }
         }
@@ -353,7 +362,7 @@ struct PetSenses {
             arriving = nil                 // An Entrance cut short: it wakes in its own body.
         }
         locked = value
-        refreshWorld()
+        updateVisibility()
         if !value && was { wakeUp() }
     }
 
@@ -443,7 +452,8 @@ struct PetSenses {
     /// macOS reports a Space change after the switch. Nimbus enters at its current spot, including in full screen.
     /// Reduce Motion uses a fade. When carried, Nimbus simply comes along.
     func spaceChanged() {
-        guard !held else { return }
+        updateVisibility()
+        guard visible, !held else { return }
         let spot = body.position, hovering = body.pinned != nil
         let put = putDownAt.map { abs($0.x - spot.x) <= 1 && abs($0.y - spot.y) <= 1 } ?? false
         refreshWorld()
@@ -457,7 +467,7 @@ struct PetSenses {
             body.hover(at: spot)
             comeDownAfterArrival = true
         }
-        if senses.reduceMotion() {
+        if senses.reduceMotion() || model.data.pet.quietMode {
             arriving = (.fade, 0, PetEntranceFrame.fadeDuration)
         } else {
             let kind = model.data.pet.entrance ?? PetEntrance.pick(previous: lastEntrance, random: &random)
@@ -520,6 +530,8 @@ struct PetSenses {
         let since = [lockedAt, sleptAt].compactMap { $0 }.min()
         let away = since.map { clock().timeIntervalSince($0) } ?? 0
         lockedAt = nil; sleptAt = nil
+        updateVisibility()
+        guard visible else { return }
         refreshWorld()
         trip = nil; losing = nil; wobble = nil
         if restoring || body.support == nil { body.letGo() }
@@ -540,7 +552,7 @@ struct PetSenses {
         } else {
             body.position = CGPoint(x: min(max(body.position.x, floor.minX + size / 2), floor.maxX - size / 2), y: floor.y); body.support = floor
         }
-        let reduce = senses.reduceMotion()
+        let reduce = senses.reduceMotion() || model.data.pet.quietMode
         arriving = reduce ? (.fade, 0, PetEntranceFrame.fadeDuration) : (.wake, 0, PetEntranceFrame.wakeDuration)
         start(PetPlan(activity: .sleep, seconds: arriving?.duration ?? 1, direction: plan.direction, speed: 1))
         followUps = [PetPlan(activity: .stretch, seconds: 2, direction: plan.direction, speed: 1),
@@ -626,11 +638,7 @@ struct PetSenses {
 
     /// Drop stale input and props as soon as an owner turns off their source.
     private func applyPreferences(_ settings: PetSettings) {
-        if !settings.followsTyping && wasFollowingTyping {
-            rhythm = TypingRhythm()
-            stretchAt = 2400
-            invalidateCaret()
-        }
+        if !settings.followsTyping && wasFollowingTyping { resetTyping() }
         wasFollowingTyping = settings.followsTyping
         if !settings.followsApps { appReactionUntil = 0 }
         defer { wasQuiet = settings.quietMode }
@@ -642,11 +650,17 @@ struct PetSenses {
             }
             return
         }
-        if reactingToApp && !settings.followsApps { quietIdle() }
-        if contextPlan && !reactingToApp {
-            let pointer = [PetActivity.pointerChase, .pointerCatch, .followPointer, .sitBesidePointer].contains(plan.activity)
-            if pointer ? !settings.followsPointer : !settings.followsTyping { quietIdle() }
+        switch reaction {
+        case .app where !settings.followsApps, .typing where !settings.followsTyping, .pointer where !settings.followsPointer:
+            quietIdle()
+        default: break
         }
+    }
+
+    private func resetTyping() {
+        rhythm = TypingRhythm()
+        stretchAt = 2400
+        invalidateCaret()
     }
 
     private func updateVisibility() {
@@ -654,9 +668,8 @@ struct PetSenses {
         guard shown != visible else { return }
         visible = shown
         if !visible {
-            rhythm = TypingRhythm()
-            stretchAt = 2400
-            invalidateCaret()
+            sinceWorld = 2
+            resetTyping()
             trail.removeAll(); closePasses.removeAll(); hover = 0; insidePass = false
             appReactionUntil = 0
             if contextPlan && !held { quietIdle() }
@@ -669,8 +682,7 @@ struct PetSenses {
         appReactionUntil = 0
         guard let action = PetBrain.reaction(to: front) else { return }
         let pose = quietContext && !action.isStill ? PetActivity.attentiveWatch : action
-        start(PetPlan(activity: pose, seconds: 7, direction: plan.direction, speed: 1), free: true, context: true)
-        reactingToApp = true
+        start(PetPlan(activity: pose, seconds: 7, direction: plan.direction, speed: 1), free: true, source: .app)
     }
 
     private var canReact: Bool {
@@ -701,7 +713,7 @@ struct PetSenses {
         guard freeChoice, canReact, !front.quiet else { return }
         if reactingToApp && rhythm.reactionBand != .fast && rhythm.reactionBand != .long { return }
         if rhythm.band == .stopped {
-            start(PetPlan(activity: PetBrain.typing(.stopped, quiet: quietContext), seconds: 1.6, direction: plan.direction, speed: 1), free: true, context: true)
+            start(PetPlan(activity: PetBrain.typing(.stopped, quiet: quietContext), seconds: 1.6, direction: plan.direction, speed: 1), free: true, source: .typing)
         } else if rhythm.isTyping { respondToTyping() }
     }
 
@@ -714,7 +726,7 @@ struct PetSenses {
         var action = PetBrain.typing(rhythm.reactionBand, quiet: quietContext)
         if action == .coffeeSip && rhythm.steadySeconds >= stretchAt {
             stretchAt += 900
-            start(PetPlan(activity: .stretchLong, seconds: 3.5, direction: plan.direction, speed: 1), context: true)
+            start(PetPlan(activity: .stretchLong, seconds: 3.5, direction: plan.direction, speed: 1), source: .typing)
             return
         }
         if action == .typeAlong && plan.activity != .typeAlong {
@@ -722,7 +734,7 @@ struct PetSenses {
             if plan.activity != .glassesOn { action = .glassesOn }
         }
         if plan.activity == action && planAge < plan.seconds { return }
-        start(PetPlan(activity: action, seconds: action == .glassesOn ? 0.55 : 8, direction: plan.direction, speed: 1), free: true, context: true)
+        start(PetPlan(activity: action, seconds: action == .glassesOn ? 0.55 : 8, direction: plan.direction, speed: 1), free: true, source: .typing)
     }
 
     private func nextPlan() {
@@ -749,10 +761,9 @@ struct PetSenses {
     }
 
     /// `free`: Nimbus's own choice; a reaction or a reply to the owner is not.
-    private func start(_ next: PetPlan, free: Bool = false, context: Bool = false) {
+    private func start(_ next: PetPlan, free: Bool = false, source: ReactionSource? = nil) {
         freeChoice = free
-        contextPlan = context
-        reactingToApp = false
+        reaction = source
         plan = next; planAge = 0
         recent = Array((recent + [next.activity]).suffix(20))
         // Floating ends with the plan, unless the owner put Nimbus there.
@@ -854,8 +865,10 @@ struct PetSenses {
 
     /// Walking along the floor into the edge of the screen, with another Display next door: over onto that one's floor,
     /// stepping down or up to it.
+    private var mayCrossDisplays: Bool { model.data.pet.range == .all && !senses.reduceMotion() }
+
     private func crossDisplays() {
-        guard model.data.pet.range == .all else { return }
+        guard mayCrossDisplays else { return }
         guard body.hold == .standing, let ground = body.support, ground.kind == .floor || ground.kind == .dock, body.velocity.x != 0 else { return }
         let side: Side = body.velocity.x > 0 ? .right : .left
         let edge = side == .right ? world.screen.maxX : world.screen.minX
@@ -1005,7 +1018,7 @@ struct PetSenses {
             let side: Side = plan.direction > 0 ? .right : .left
             let edge = side == .right ? world.screen.maxX : world.screen.minX
             let reachesEdge = (ground.kind == .floor || ground.kind == .dock) && abs((side == .right ? ground.maxX : ground.minX) - edge) < 1
-            let nextDoor = model.data.pet.range == .all && reachesEdge && PetWorld.neighbour(of: world.display, side: side, in: lastScan) != nil
+            let nextDoor = reachesEdge && mayCrossDisplays && PetWorld.neighbour(of: world.display, side: side, in: lastScan) != nil
             if !nextDoor && (ahead < ground.minX || ahead > ground.maxX || ahead < world.screen.minX || ahead > world.screen.maxX) { plan.direction *= -1 }
             body.velocity.x = Double(plan.direction) * pace()
         case .followPointer, .pointerChase:
@@ -1041,7 +1054,15 @@ struct PetSenses {
         let stood = body.support != nil
         let onFloor = body.support.map { $0.kind == .floor || $0.kind == .dock } ?? false, oldFloor = world.surfaces[0].y
         // While a lost Window is still being left (minimize ride, surprise), the old Support stays.
-        if losing == nil { body.follow(fresh) }
+        if losing == nil {
+            body.follow(fresh)
+            // A full scan may have already moved the ledge between two single-window checks.
+            if let last = ridden, body.support?.owner == .window(last.id),
+               let current = scan.windows.first(where: { $0.id == last.id && $0.onScreen }), current.frame != last.frame {
+                ridden = (last.id, current.frame)
+                trackUntil = contextTime + 0.25
+            }
+        }
         // The Dock showed under Nimbus: the floor rises and lifts it.
         let rose = onFloor && !held && fresh.surfaces[0].y > oldFloor + 10
         if rose { body.position.y = fresh.surfaces[0].y; body.support = fresh.surfaces[0] }
@@ -1116,7 +1137,9 @@ struct PetSenses {
     var traveling: Bool { trip != nil }
     var isWobbling: Bool { wobble != nil }
 
-    /// While Nimbus stands on a Window, that Window is read every frame and Nimbus moves with it.
+    private var supportReadAt = 0.0, trackUntil = 0.0
+
+    /// Follow each frame during a drag or recent movement. Check a stationary ledge at 12 Hz.
     private func rideSupportWindow(_ dt: Double) {
         // Clinging to a Window's side: along with the Window every frame; gone, nothing to hold.
         if !held, case .clinging(let wall) = body.hold, case .window(let id) = wall.owner {
@@ -1132,6 +1155,11 @@ struct PetSenses {
         }
         clung = nil
         guard !held, losing == nil, case .window(let id)? = body.support?.owner else { ridden = nil; return }
+        let dragging = model.data.pet.privacyMode || (senses.dragging?() ?? true)
+        let elapsed = contextTime - supportReadAt
+        if ridden?.id == id, !dragging, contextTime >= trackUntil, elapsed + 1e-8 < 1.0 / 12 { return }
+        supportReadAt = contextTime
+        if dragging { trackUntil = contextTime + 0.25 }
         guard let frame = senses.window(id) else {
             losing = (senses.exists(id) ? .minimized : .closed, 0)
             trip = nil
@@ -1140,6 +1168,7 @@ struct PetSenses {
             return
         }
         if let last = ridden, last.id == id, last.frame != frame, var support = body.support {
+            trackUntil = contextTime + 0.25
             if last.frame.size != frame.size {
                 // Resized: the parts of the top that reach the Window's ends grow and shrink with it.
                 let dx = frame.minX - last.frame.minX, dy = frame.maxY - last.frame.maxY
@@ -1149,7 +1178,8 @@ struct PetSenses {
                 support.maxX = reachesRight ? frame.maxX : support.maxX + dx
                 body.supportResized(to: support)
             } else {
-                switch body.ride(by: CGVector(dx: frame.minX - last.frame.minX, dy: frame.maxY - last.frame.maxY), dt: dt, size: size) {
+                let interval = dragging ? dt : max(dt, elapsed)
+                switch body.ride(by: CGVector(dx: frame.minX - last.frame.minX, dy: frame.maxY - last.frame.maxY), dt: interval, size: size) {
                 case .steady: break
                 case .wobble(let amount): wobble = (max(amount, wobble?.amount ?? 0), 0)
                 case .lost: start(PetPlan(activity: .surprised, seconds: 1.0, direction: plan.direction, speed: 1))
@@ -1231,30 +1261,30 @@ struct PetSenses {
                 let room = direction < 0 ? body.position.x - ground.minX : ground.maxX - body.position.x
                 if room > size * 0.75 {
                     let seconds = min(1.2, (room / size - 0.6) / 1.1)
-                    start(PetPlan(activity: .walk, seconds: seconds, direction: direction, speed: 1), context: true)
+                    start(PetPlan(activity: .walk, seconds: seconds, direction: direction, speed: 1), source: .pointer)
                 }
                 return
             }
         }
         if plan.activity == .pointerChase && distance <= 1.15 {
-            start(PetPlan(activity: .pointerCatch, seconds: 1.2, direction: dx < 0 ? -1 : 1, speed: 1), context: true)
+            start(PetPlan(activity: .pointerCatch, seconds: 1.2, direction: dx < 0 ? -1 : 1, speed: 1), source: .pointer)
             return
         }
         guard !playing, distance <= 4, abs(dy) <= size * 1.5 else { return }
         let idle = signals?.awaySeconds ?? 0
         if idle >= 10 && idle < PetSignals.awayAfter && distance <= 1.8 && !over {
             if plan.activity != .sitBesidePointer {
-                start(PetPlan(activity: .sitBesidePointer, seconds: 8, direction: plan.direction, speed: 1), context: true)
+                start(PetPlan(activity: .sitBesidePointer, seconds: 8, direction: plan.direction, speed: 1), source: .pointer)
             }
         } else if moved && distance >= 2 && idle < 10 && contextTime >= approachAfter {
             if playful && contextTime >= playAfter {
                 playAfter = contextTime + 300
                 playUntil = contextTime + 20
                 approachAfter = contextTime + 180
-                start(PetPlan(activity: .pointerChase, seconds: 18, direction: dx < 0 ? -1 : 1, speed: 1.8), context: true)
+                start(PetPlan(activity: .pointerChase, seconds: 18, direction: dx < 0 ? -1 : 1, speed: 1.8), source: .pointer)
             } else if mind.personality == .curious {
                 approachAfter = contextTime + 180
-                start(PetPlan(activity: .followPointer, seconds: 3, direction: dx < 0 ? -1 : 1, speed: 1), context: true)
+                start(PetPlan(activity: .followPointer, seconds: 3, direction: dx < 0 ? -1 : 1, speed: 1), source: .pointer)
             }
         }
     }
@@ -1263,7 +1293,7 @@ struct PetSenses {
         guard rig.eyeOpen > 0.3, visible, !held else { return }
         let offset = trail.last.map { CGPoint(x: $0.point.x - centre.x, y: $0.point.y - centre.y) } ?? .zero
         let dx = offset.x, dy = offset.y, d = hypot(dx, dy)
-        if showing == .pointerCatch && plan.direction < 0 {
+        if (showing == .pointerCatch && plan.direction < 0) || (showing == .pointerChase && dx < 0) {
             rig.armLeft = rig.armRight; rig.armRight = 0; rig.armAngleLeft = rig.armAngleRight
         }
         let local: CGFloat = body.hold == .upsideDown ? -1 : 1

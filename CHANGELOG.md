@@ -15,6 +15,13 @@ All notable changes to MAC Widgets. Versions follow [Semantic Versioning](https:
 - Nimbus saves power when the Mac is hot, in Low Power Mode or running on 20% battery or less. Battery saving limits animation to 30 frames per second, reduces edge smoothing on supported Macs and hides particles. You can turn it on anytime in Vibe › Pet › Power.
 - Nimbus raises a hand when following the pointer and reaches out when chasing it.
 
+### Fixed
+
+- Rearranging displays releases clicks on the previous display. Desktop changes while Nimbus is hidden no longer trigger a window scan.
+- Turning off typing reactions leaves pointer play working. Nimbus reaches left when chasing the pointer to the left.
+- Nimbus can finish a ceiling walk in battery saving mode. A long Spin in the gallery settles without spinning backwards.
+- Quiet mode uses a fade on desktop changes. Reduce Motion keeps automatic walks on the current display.
+
 ## 2.13.0 (2026-12-17)
 
 ### Added

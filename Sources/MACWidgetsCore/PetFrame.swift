@@ -35,7 +35,7 @@ public struct PetFrame: Equatable, Sendable {
 
     /// Lightning flickers, snow falls, confetti spins, the heart floats and sparkles turn, even in a still pose.
     public var movesOnItsOwn: Bool {
-        look.extra == .lightning || look.extra == .snow || rig.confetti > 0.001 || rig.heart > 0.001 || rig.sparkles > 0.001 || rig.dizzy > 0.001
+        look.extra == .lightning || (look.extra == .snow && rig.showsParticles) || rig.confetti > 0.001 || rig.heart > 0.001 || rig.sparkles > 0.001 || rig.dizzy > 0.001
     }
 
     /// Nearby poses in a repeated step or keystroke can share a rendered picture.
@@ -51,8 +51,16 @@ public struct PetFrame: Equatable, Sendable {
               abs(a.footLeft - b.footLeft) <= unit * 6, abs(a.footRight - b.footRight) <= unit * 6,
               abs(a.armAngleLeft - b.armAngleLeft) <= unit, abs(a.armAngleRight - b.armAngleRight) <= unit,
               abs(a.lookX - b.lookX) <= 0.12, abs(a.lookY - b.lookY) <= 0.12 else { return false }
+        // Allow subpixel changes in expression, while keeping the mouth visibility cutoffs exact.
+        guard abs(a.eyeOpen - b.eyeOpen) <= unit, abs(a.brows - b.brows) <= unit * 2,
+              abs(a.mouthOpen - b.mouthOpen) <= unit * 0.6, abs(a.mouthRound - b.mouthRound) <= unit * 0.6,
+              abs(a.blush - b.blush) <= 0.01, abs(a.glow - b.glow) <= 0.01 else { return false }
         // All other fields, including new props, use the regular redraw threshold.
         var aligned = other
+        guard !mouthVisibilityChanged(from: other) else { return false }
+        aligned.rig.eyeOpen = a.eyeOpen; aligned.rig.brows = a.brows
+        aligned.rig.mouthOpen = a.mouthOpen; aligned.rig.mouthRound = a.mouthRound
+        aligned.rig.blush = a.blush; aligned.rig.glow = a.glow
         aligned.rig.tilt = a.tilt; aligned.rig.turn = a.turn
         aligned.rig.bob = a.bob; aligned.rig.squash = a.squash
         aligned.rig.handLeft = a.handLeft; aligned.rig.handRight = a.handRight
@@ -63,9 +71,15 @@ public struct PetFrame: Equatable, Sendable {
         return !needsDraw(after: aligned)
     }
 
+    private func mouthVisibilityChanged(from last: PetFrame) -> Bool {
+        (rig.mouthOpen > 0.05) != (last.rig.mouthOpen > 0.05) ||
+            (rig.mouthRound > 0.05) != (last.rig.mouthRound > 0.05)
+    }
+
     /// True when the change from `last` can be seen.
     public func needsDraw(after last: PetFrame?) -> Bool {
         guard let last else { return true }
+        if rig.showsParticles != last.rig.showsParticles || mouthVisibilityChanged(from: last) { return true }
         if look != last.look || shape != last.shape || size != last.size || abs(blink - last.blink) > 0.02 { return true }
         if rig.form != last.rig.form || rig.formFrom != last.rig.formFrom || abs(rig.formProgress - last.rig.formProgress) > 0.002 { return true }
         return PetRig.fields.contains { abs(rig[keyPath: $0] - last.rig[keyPath: $0]) > 0.002 }

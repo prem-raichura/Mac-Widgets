@@ -16,6 +16,7 @@ import simd
     /// The smooth body itself, which carries the Forms' blend shapes while one shows.
     private let meshNode = SCNNode()
     private var morphForms: [PetForm] = []
+    private var morphWeights: [Float] = []
     private let muffs = SCNNode()
     private var faceBase = SIMD3<Float>(0, 0, 0), faceAnchor = SIMD3<Float>(0, 0, 0), faceSize: Float = 1
     private var eyes: [SCNNode] = [], irises: [SCNNode] = [], closedEyes: [SCNNode] = []
@@ -62,7 +63,12 @@ import simd
         setColours(glowBoost: Float(rig.glow))
         for kind in [PetLook.Extra.lightning, .rainbow, .stars, .snow] {
             guard let node = extras[kind] else { continue }
+            if kind == .snow && !rig.showsParticles {
+                if !node.isHidden { node.fade(to: 0) }
+                continue
+            }
             let goal: CGFloat = look.extra == kind ? 1 : 0
+            if goal == 0 && node.isHidden { continue }
             let blended = node.opacity + (goal - node.opacity) * CGFloat(k)
             node.fade(to: blended < 0.01 ? 0 : blended)
             if kind == .lightning { node.childNodes.forEach { $0.opacity = 0.55 + 0.45 * CGFloat(abs(sin(time * 17 + Double($0.position.x) * 9))) } }
@@ -161,7 +167,12 @@ import simd
 
     /// Puts the Forms' blend shapes on the body (none on the plain body), and moves the face with them.
     private func showForms(_ forms: [(form: PetForm, weight: Float)]) {
+        // A settled shape doesn't need its geometry, face or ear muffs set again on each step.
+        if forms.count == morphForms.count && forms.indices.allSatisfy({
+            forms[$0].form == morphForms[$0] && forms[$0].weight == morphWeights[$0]
+        }) { return }
         let wanted = forms.map(\.form)
+        morphWeights = forms.map(\.weight)
         if wanted.isEmpty {
             if meshNode.morpher != nil { meshNode.morpher = nil; morphForms = [] }
         } else if let mesh = Self.meshes[shape] {
@@ -203,6 +214,7 @@ import simd
             props[kind] = made
             return made
         }()
+        if amount <= 0.001 && node.isHidden { return nil }
         node.fade(to: CGFloat(amount))
         return node
     }
@@ -226,7 +238,7 @@ import simd
 
     /// Places a stem from `a` to `b` (a cylinder 1 tall, stretched).
     private static func stretch(_ stem: SCNNode, from a: SIMD3<Float>, to b: SIMD3<Float>, shown: Bool) {
-        stem.isHidden = !shown
+        if stem.isHidden == shown { stem.isHidden = !shown }
         guard shown else { return }
         let d = b - a, length = max(simd_length(d), 0.001)
         stem.simdPosition = (a + b) / 2
@@ -665,8 +677,8 @@ import simd
 extension SCNNode {
     /// SceneKit still handles a fully transparent part on every frame, so a part that is not seen is hidden as well.
     func fade(to value: CGFloat) {
-        opacity = value
-        isHidden = value <= 0.001
+        if opacity != value { opacity = value }
+        if isHidden != (value <= 0.001) { isHidden = value <= 0.001 }
     }
 }
 

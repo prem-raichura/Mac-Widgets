@@ -8,6 +8,8 @@ public struct PetRig: Equatable, Sendable {
     public var tilt = 0.0
     /// A turn around the upright axis, in radians.
     public var turn = 0.0
+    /// Set on the final pose by the renderer's power policy.
+    public var showsParticles = true
     /// How far each round hand is raised.
     public var handLeft = 0.0, handRight = 0.0
     /// Hands together in front: holding a book, clapping, hugging.
@@ -352,6 +354,10 @@ public struct PetMotion: Sendable {
 
     public mutating func step(toward target: PetRig, spring: PetSpring, dt: Double) {
         let (w, zeta) = spring.shape
+        // A long spin may have accumulated dozens of turns. Settle by the shortest arc.
+        if abs(rig.turn - target.turn) > .pi {
+            rig.turn = target.turn + (rig.turn - target.turn).remainder(dividingBy: 2 * .pi)
+        }
         for field in PetRig.fields {
             let e = rig[keyPath: field] - target[keyPath: field], v = speed[keyPath: field]
             if zeta == 1 {

@@ -20,6 +20,15 @@ public struct PetSleepSchedule: Codable, Equatable, Sendable {
         self.end = end
     }
 
+    private enum CodingKeys: String, CodingKey { case start, end }
+
+    public init(from decoder: any Decoder) throws {
+        let values = try decoder.container(keyedBy: CodingKeys.self)
+        self.init()
+        if let hour = try? values.decode(Int.self, forKey: .start), (0...23).contains(hour) { start = hour }
+        if let hour = try? values.decode(Int.self, forKey: .end), (0...23).contains(hour) { end = hour }
+    }
+
     public func contains(_ hour: Int) -> Bool {
         start > end ? hour >= start || hour < end : hour >= start && hour < end
     }
@@ -143,7 +152,6 @@ public struct PetSettings: Codable, Equatable, Sendable {
         privacyMode = values.value(.privacyMode, or: false)
         restingPlace = values.value(.restingPlace, or: PetRest.anywhere)
         visibility = values.value(.visibility, or: PetVisibility.contextual)
-        if !(0...23).contains(sleepSchedule.start) || !(0...23).contains(sleepSchedule.end) { sleepSchedule = .init() }
     }
 
     public func encode(to encoder: any Encoder) throws {

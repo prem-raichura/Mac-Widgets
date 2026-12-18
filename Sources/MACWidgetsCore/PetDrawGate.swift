@@ -29,7 +29,8 @@ public struct PetDrawGate: Sendable {
         canReusePicture = !full && !frame.movesOnItsOwn && frame.rig.formProgress == 1
         let wanted = full || frame.movesOnItsOwn || frame.needsDraw(after: drawn)
         // Within a thirtieth of a second of the last picture, wait for the next frame (a little slack for clock jitter).
-        let draw = wanted && (full || seen - lastPicture >= 1 / Self.mostPerSecond - 0.004)
+        let immediate = surfaceChanged || seen <= Self.warmUp
+        let draw = wanted && (immediate || seen - lastPicture >= 1 / Self.mostPerSecond - 0.004)
         if draw { drawn = frame; lastPicture = seen }
         return draw
     }
