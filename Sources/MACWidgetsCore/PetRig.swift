@@ -358,17 +358,24 @@ public struct PetMotion: Sendable {
         if abs(rig.turn - target.turn) > .pi {
             rig.turn = target.turn + (rig.turn - target.turn).remainder(dividingBy: 2 * .pi)
         }
+        let decay = zeta == 1 ? exp(-w * dt) : 0
         for field in PetRig.fields {
-            let e = rig[keyPath: field] - target[keyPath: field], v = speed[keyPath: field]
-            if zeta == 1 {
+            let goal = target[keyPath: field], v = speed[keyPath: field]
+            let e = rig[keyPath: field] - goal
+            if e == 0 && v == 0 { continue }
+            // End the tiny tail of a settled spring, but keep momentum when crossing the target.
+            if abs(e) < 1e-10 && abs(v) < 1e-10 {
+                rig[keyPath: field] = goal
+                speed[keyPath: field] = 0
+            } else if zeta == 1 {
                 // The exact critically damped step: stable for any frame time.
-                let decay = exp(-w * dt), c = v + w * e
-                rig[keyPath: field] = target[keyPath: field] + (e + c * dt) * decay
+                let c = v + w * e
+                rig[keyPath: field] = goal + (e + c * dt) * decay
                 speed[keyPath: field] = (v - w * c * dt) * decay
             } else {
                 var x = e, u = v, left = dt
                 while left > 0 { let h = min(left, 1.0 / 240); left -= h; u += (-w * w * x - 2 * zeta * w * u) * h; x += u * h }
-                rig[keyPath: field] = target[keyPath: field] + x
+                rig[keyPath: field] = goal + x
                 speed[keyPath: field] = u
             }
         }

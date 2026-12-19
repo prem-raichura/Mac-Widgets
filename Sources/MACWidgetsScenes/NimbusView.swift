@@ -175,18 +175,21 @@ import SceneKit
         draws += 1
     }
 
-    /// All cached pictures have the same size. When full, reclaim the oldest one only
-    /// after both the renderer and the window server have finished with its pixels.
+    /// All cached pictures have the same size. Reuse the oldest free one, skipping
+    /// any still needed by the renderer, the layer or the window server.
     private func bufferForPicture(_ pose: PetFrame, device: MTLDevice, size: CGSize) -> Picture? {
         if let first = pictures.first,
-           pictures.count >= 64 || cachedPictureBytes + first.bytes > Self.pictureLimit,
-           first.ready, first !== requested, first.surface !== (picture.contents as? IOSurface),
-           !IOSurfaceIsInUse(first.surface) {
-            pictures.removeFirst()
-            cachedPictureBytes -= first.bytes
-            first.pose = pose
-            first.ready = false
-            return first
+           pictures.count >= 64 || cachedPictureBytes + first.bytes > Self.pictureLimit {
+            let displayed = picture.contents as? IOSurface
+            if let index = pictures.firstIndex(where: {
+                $0.ready && $0 !== requested && $0.surface !== displayed && !IOSurfaceIsInUse($0.surface)
+            }) {
+                let free = pictures.remove(at: index)
+                cachedPictureBytes -= free.bytes
+                free.pose = pose
+                free.ready = false
+                return free
+            }
         }
         return Picture(pose, device: device, size: size)
     }

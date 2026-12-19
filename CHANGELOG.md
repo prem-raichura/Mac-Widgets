@@ -4,6 +4,10 @@ All notable changes to MAC Widgets. Versions follow [Semantic Versioning](https:
 
 ## Unreleased
 
+### Changed
+
+- Nimbus stops recalculating settled movements and reuses free picture buffers when the display is still using the oldest one.
+
 ## 2.14.0 (2026-12-19)
 
 ### Added
