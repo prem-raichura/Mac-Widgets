@@ -4,6 +4,8 @@ All notable changes to MAC Widgets. Versions follow [Semantic Versioning](https:
 
 ## Unreleased
 
+## 2.14.0 (2026-12-19)
+
 ### Added
 
 - In Vibe › Pet, browse 93 movements, pause the preview or use the arrows to try another. With Reduce Motion, the gallery shows still poses.
