@@ -4,6 +4,19 @@ import MACWidgetsCore
 import SwiftUI
 import UniformTypeIdentifiers
 
+extension VibeTheme {
+    var symbol: String {
+        switch self {
+        case .none: "circle.slash"
+        case .blossoms: "camera.macro"
+        case .rain: "cloud.rain"
+        case .leaves: "leaf"
+        case .snow: "snowflake"
+        case .automatic: "calendar"
+        }
+    }
+}
+
 struct ThemesPage: View {
     let model: AppModel
     let rest: String?
@@ -14,12 +27,16 @@ struct ThemesPage: View {
 
     private var vibe: VibeSettings { model.data.studio.vibe }
 
+    private var current: VibeTheme { vibe.theme(on: model.today) }
+    private var automatic: Bool { vibe.theme == .automatic }
+
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         VStack(alignment: .leading, spacing: 24) {
-            HStack(alignment: .top, spacing: 16) {
-                ForEach(VibeTheme.allCases) { theme in tile(theme) }
+            seasons
+            HStack(alignment: .top, spacing: 12) {
+                ForEach(VibeTheme.allCases.filter { $0 != .automatic }) { theme in tile(theme) }
             }
             if vibe.theme != .none {
                 // Side by side when there is room, one below the other in a narrow window.
@@ -40,6 +57,34 @@ struct ThemesPage: View {
         .animation(reduceMotion ? nil : .smooth(duration: 0.25), value: vibe)
     }
 
+    private var seasons: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            HStack(spacing: 12) {
+                Toggle("Automatic seasons", isOn: Binding(get: { automatic }, set: { enabled in
+                    let today = model.today
+                    model.update { $0.studio.vibe.setAutomatic(enabled, on: today) }
+                }))
+                .toggleStyle(.switch)
+                .font(.headline)
+                Spacer()
+                if automatic {
+                    Picker("Hemisphere", selection: Binding(get: { vibe.hemisphere }, set: { choice in
+                        model.update { $0.studio.vibe.hemisphere = choice }
+                    })) {
+                        Text("Northern").tag(VibeSettings.Hemisphere.north)
+                        Text("Southern").tag(VibeSettings.Hemisphere.south)
+                    }
+                    .pickerStyle(.segmented)
+                    .fixedSize()
+                }
+            }
+            Text(automatic
+                 ? "Showing \(current.name) this month. Choose a picture to keep that theme all year."
+                 : "Choose a theme or let it change with the seasons in your hemisphere.")
+                .font(.callout).foregroundStyle(.quiet)
+        }
+    }
+
     // MARK: Show it
 
     private var places: some View {
@@ -49,7 +94,9 @@ struct ThemesPage: View {
             Divider()
             row(.widgets, "square.grid.2x2", "On widgets", "A still picture. Widgets with their own style keep it.")
             Divider()
-            row(.desktop, "snowflake", "Falling on the desktop", "Behind your windows. Clicks go through it.")
+            row(.desktop, current.symbol, "Falling on the desktop", "Behind your windows. Clicks go through it.")
+            Divider()
+            row(.saver, "display", "In the screen saver", "Use this scene instead of the lock screen picture.")
             Divider()
             row(.wallpaper, "photo", "As wallpaper", "Covers yours while the app runs.")
             if vibe.shows(.wallpaper) { pictures }
@@ -113,7 +160,7 @@ struct ThemesPage: View {
                 Text("Move on battery too").frame(maxWidth: .infinity, alignment: .leading)
             }
             if let rest {
-                Label("The \(vibe.theme.name.lowercased()) is resting \(rest).", systemImage: "pause.circle").font(.callout)
+                Label("Motion is paused \(rest).", systemImage: "pause.circle").font(.callout)
                     .accessibilityElement(children: .combine)
             }
             Text("Rests \(vibe.movesOnBattery ? "" : "on battery, ")in Low Power Mode, with Reduce Motion and while the screen is locked.")
@@ -135,8 +182,7 @@ struct ThemesPage: View {
         return Button { model.update { $0.studio.vibe.scene = scene } } label: {
             VStack(spacing: 5) {
                 // Drawn as for a whole screen, then made small, so that it shows what the wallpaper will look like.
-                ThemeArt(.snow, scene: scene, day: model.today)
-                    .frame(width: 1040, height: 650).scaleEffect(0.084).frame(width: 87.4, height: 54.6)
+                thumbnail(current, scene: scene)
                     .clipShape(.rect(cornerRadius: 9))
                     .overlay {
                         RoundedRectangle(cornerRadius: 9)
@@ -156,11 +202,11 @@ struct ThemesPage: View {
         saveProblem = nil
         let screen = NSScreen.main
         let size = screen?.frame.size ?? CGSize(width: 1920, height: 1200)
-        let renderer = ImageRenderer(content: ThemeArt(vibe.theme, scene: vibe.scene, day: model.today).frame(width: size.width, height: size.height))
+        let renderer = ImageRenderer(content: ThemeArt(current, scene: vibe.scene, day: model.today).frame(width: size.width, height: size.height))
         renderer.scale = screen?.backingScaleFactor ?? 2
         let panel = NSSavePanel()
         panel.allowedContentTypes = [.png]
-        panel.nameFieldStringValue = "\(vibe.theme.name) \(vibe.scene.name).png"
+        panel.nameFieldStringValue = "\(current.name) \(vibe.scene.name).png"
         guard panel.runModal() == .OK, let url = panel.url else { return }
         do {
             guard let image = renderer.cgImage, let data = NSBitmapImageRep(cgImage: image).representation(using: .png, properties: [:]) else {
@@ -172,26 +218,38 @@ struct ThemesPage: View {
         }
     }
 
+    /// Render the landscape at wallpaper scale so each sample includes the distant scenery.
+    private func thumbnail(_ theme: VibeTheme, scene: SnowScene) -> some View {
+        Color.clear.aspectRatio(1.6, contentMode: .fit).overlay {
+            GeometryReader { box in
+                ThemeArt(theme, scene: scene, day: model.today)
+                    .frame(width: 960, height: 600)
+                    .scaleEffect(box.size.width / 960, anchor: .topLeading)
+            }
+        }
+        .clipped()
+    }
+
     private func tile(_ theme: VibeTheme) -> some View {
-        let isChosen = theme == vibe.theme
+        let isChosen = theme == current
         return Button { model.update { $0.studio.vibe.theme = theme } } label: {
             VStack(alignment: .leading, spacing: 8) {
                 ZStack {
                     if theme == .none {
                         Color(nsColor: .windowBackgroundColor)
-                        Image(systemName: "circle.slash").font(.system(size: 26, weight: .light)).foregroundStyle(.quiet)
+                            .aspectRatio(1.6, contentMode: .fit)
+                            .overlay { Image(systemName: "circle.slash").font(.title).foregroundStyle(.quiet) }
                     } else {
-                        ThemeArt(theme, scene: vibe.scene, day: model.today)
+                        thumbnail(theme, scene: vibe.scene)
                     }
                 }
-                .frame(width: 168, height: 100)
                 .clipShape(.rect(cornerRadius: 16))
                 .overlay {
                     RoundedRectangle(cornerRadius: 16)
                         .strokeBorder(isChosen ? AnyShapeStyle(.planner) : AnyShapeStyle(.primary.opacity(0.14)), lineWidth: isChosen ? 2.5 : 1)
                 }
                 HStack(spacing: 6) {
-                    Text(theme.name).font(.system(size: 14, weight: .medium))
+                    Text(theme.name).font(.body.weight(.medium))
                     if isChosen { Image(systemName: "checkmark").font(.system(size: 11, weight: .bold)).foregroundStyle(.planner) }
                 }
             }
@@ -199,6 +257,7 @@ struct ThemesPage: View {
         }
         .buttonStyle(.plain)
         .accessibilityLabel(theme.name)
+        .accessibilityHint(automatic ? "Turns off automatic seasons and keeps this choice." : "")
         .accessibilityAddTraits(isChosen ? .isSelected : [])
     }
 }

@@ -27,6 +27,7 @@ A free and native macOS app. No account needed, no ads, no tracking.
 - **Now Playing** for every player, in an app or in the browser
 - **Weather, moon and focus timer**, and **Year in Pixels** for your moods
 - **Widget Studio** for fonts, colours and photo backgrounds
+- **Seasonal themes** with falling blossoms, rain, leaves or snow
 - **Lock screen and screen saver** with your widgets, music buttons and falling snow
 - **GitHub** commits and contributions next to your goals (optional)
 
@@ -63,6 +64,12 @@ git clone https://github.com/prem-raichura/Mac-Widgets.git && cd Mac-Widgets && 
 3. Drag the widgets you like onto the desktop.
 
 GitHub, songs, weather, Nimbus and the lock screen are set up in **Vibe**.
+
+## Seasonal themes
+
+Open **Vibe › Themes** to pick a scene or turn on **Automatic seasons**. In the Northern Hemisphere, blossoms start in March, rain in June, leaves in September and snow in December. Choose Southern to shift the calendar by six months. Switching Automatic off keeps the current scene. The app uses the month and your choice of hemisphere without looking up your location.
+
+Choose where the theme appears. Widgets keep their custom styles. The screen saver uses your lock screen picture unless you turn on **In the screen saver**. **As wallpaper** covers your wallpaper while the app runs and leaves the original in place.
 
 ## Nimbus
 

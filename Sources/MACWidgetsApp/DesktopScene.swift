@@ -58,10 +58,10 @@ final class DesktopScene {
 
     private func show(_ plan: Plan, in layer: Layer) {
         layer.picture.isHidden = !plan.picture
-        // Still flakes while no real ones fall.
+        let theme = vibe.theme(on: today)
         layer.picture.rootView = plan.picture
-            ? AnyView(ThemeArt(vibe.theme, scene: vibe.scene, day: today, showsFlakes: !plan.moves)) : AnyView(EmptyView())
-        layer.movement.show(vibe.theme, intensity: vibe.intensity, isPaused: !plan.moves)
+            ? AnyView(ThemeArt(theme, scene: vibe.scene, day: today, showsFlakes: !plan.moves)) : AnyView(EmptyView())
+        layer.movement.show(theme, intensity: vibe.intensity, isPaused: !plan.moves)
     }
 
     private func makeLayer(on screen: NSScreen) -> Layer {

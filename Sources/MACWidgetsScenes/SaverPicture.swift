@@ -34,13 +34,28 @@ public struct SaverPicture: View {
         self.rules = rules
     }
 
+    struct Scene {
+        let theme: VibeTheme
+        let sky: SnowScene
+        let moves: Bool
+    }
+
+    func scene(on day: Day) -> Scene {
+        let vibe = data.studio.vibe
+        if vibe.shows(.saver) {
+            return Scene(theme: vibe.theme(on: day), sky: vibe.scene, moves: true)
+        }
+        return Scene(theme: .snow, sky: data.lockScreen.scene, moves: data.lockScreen.hasSnow)
+    }
+
     public var body: some View {
         let vibe = data.studio.vibe, rests = rules.forLockScreen.allowing(battery: vibe.movesOnBattery).isPaused
-        let falls = data.lockScreen.hasSnow
         TimelineView(.everyMinute) { time in
+            let day = Day(time.date)
+            let choice = scene(on: day)
             ZStack {
-                ThemeArt(.snow, scene: data.lockScreen.scene, day: Day(time.date), showsFlakes: falls && rests)
-                SceneView(theme: .snow, intensity: vibe.intensity, isPaused: rests || !falls)
+                ThemeArt(choice.theme, scene: choice.sky, day: day, showsFlakes: choice.moves && rests)
+                SceneView(theme: choice.theme, intensity: vibe.intensity, isPaused: rests || !choice.moves)
             }
         }
         .background(.black)

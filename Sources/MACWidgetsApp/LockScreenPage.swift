@@ -218,7 +218,9 @@ struct LockScreenPage: View {
     private var screenSaver: some View {
         VStack(alignment: .leading, spacing: 13) {
             SectionHeading(title: "Screen saver")
-            Text("The same picture with falling snow. It starts from a corner of your screen or when your Mac is not used, with your widgets in front while the Mac is locked.")
+            Text(vibe.shows(.saver)
+                 ? "The screen saver follows your \(vibe.theme(on: model.today).name) theme. Turn this off in Themes to use the lock screen picture again."
+                 : "Uses the lock screen picture and snow setting. You can also choose a seasonal scene in Themes.")
                 .font(.callout).foregroundStyle(.quiet)
             step(1, saver == .installed ? "Installed" : "Install the screen saver", isDone: saver == .installed) {
                 if saver == .installed {

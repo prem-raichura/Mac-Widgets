@@ -1,4 +1,5 @@
 import AppKit
+import MACWidgetsCards
 import MACWidgetsCore
 import QuartzCore
 import SwiftUI
@@ -31,7 +32,7 @@ public final class SceneLayerView: NSView {
     }
 
     private var scene = Scene()
-    private var sheets: [SnowSheet] = []
+    private var sheets: [SeasonSheet] = []
 
     public override init(frame: NSRect) {
         super.init(frame: frame)
@@ -51,7 +52,7 @@ public final class SceneLayerView: NSView {
         scene = next
         sheets.forEach { $0.removeFromSuperlayer() }
         // A paused scene is taken away. Flakes that hang in the air would look broken.
-        sheets = isPaused || theme == .none ? [] : SnowSheet.Depth.allCases.map { SnowSheet($0, intensity: intensity) }
+        sheets = isPaused || theme == .none ? [] : SeasonSheet.Depth.allCases.map { SeasonSheet($0, theme: theme, intensity: intensity) }
         sheets.forEach { layer?.addSublayer($0) }
         cover()
     }
@@ -64,11 +65,11 @@ public final class SceneLayerView: NSView {
     private func cover() { sheets.forEach { $0.cover(bounds.size) } }
 }
 
-/// One picture with flakes, repeated over the whole view, that glides down for ever.
+/// A seamless sheet of petals, raindrops, leaves or snow. Core Animation moves the whole sheet.
 ///
 /// Single flakes would need a new picture of the screen up to 120 times a second. For snow, 30 are enough,
 /// and only an animation can ask for fewer.
-final class SnowSheet: CALayer {
+final class SeasonSheet: CALayer {
     enum Depth: CaseIterable {
         case far, middle, near
 
@@ -96,27 +97,36 @@ final class SnowSheet: CALayer {
     private let glide = CALayer()
     private let picture: CGImage
 
-    init(_ depth: Depth, intensity: Double) {
+    init(_ depth: Depth, theme: VibeTheme = .snow, intensity: Double) {
         self.depth = depth
-        picture = Self.draw(depth, intensity: intensity)
+        picture = Self.draw(depth, theme: theme, intensity: intensity)
         super.init()
         addSublayer(glide)
         let fall = CABasicAnimation(keyPath: "transform.translation.y")
         fall.fromValue = 0
         fall.toValue = -depth.tile.height
-        fall.duration = depth.tile.height / depth.speed
+        let speed: Double = switch theme {
+        case .rain: 245 + depth.speed * 4
+        case .leaves: depth.speed * 1.45
+        case .blossoms: depth.speed * 0.87
+        default: depth.speed
+        }
+        fall.duration = depth.tile.height / speed
         fall.repeatCount = .infinity
         fall.preferredFrameRateRange = Self.frames
         glide.add(fall, forKey: "fall")
-        let sway = CABasicAnimation(keyPath: "transform.translation.x")
-        sway.fromValue = -9
-        sway.toValue = 9
-        sway.duration = 300 / depth.speed
-        sway.autoreverses = true
-        sway.repeatCount = .infinity
-        sway.timingFunction = CAMediaTimingFunction(name: .easeInEaseOut)
-        sway.preferredFrameRateRange = Self.frames
-        add(sway, forKey: "sway")
+        if theme != .rain {
+            let amplitude = theme == .snow ? 9.0 : (theme == .leaves ? 39.0 : 27.0)
+            let sway = CABasicAnimation(keyPath: "transform.translation.x")
+            sway.fromValue = -amplitude
+            sway.toValue = amplitude
+            sway.duration = (theme == .snow ? 300 : 125) / speed
+            sway.autoreverses = true
+            sway.repeatCount = .infinity
+            sway.timingFunction = CAMediaTimingFunction(name: .easeInEaseOut)
+            sway.preferredFrameRateRange = Self.frames
+            add(sway, forKey: "sway")
+        }
         let appear = CABasicAnimation(keyPath: "opacity")
         appear.fromValue = 0
         appear.duration = 1.2
@@ -124,7 +134,7 @@ final class SnowSheet: CALayer {
     }
 
     override init(layer: Any) {
-        let other = layer as! SnowSheet
+        let other = layer as! SeasonSheet
         depth = other.depth
         picture = other.picture
         super.init(layer: layer)
@@ -163,18 +173,32 @@ final class SnowSheet: CALayer {
     }
 
     /// A flake at the top goes on at the bottom of the next tile, so that no seam shows. None touches the sides.
-    private static func draw(_ depth: Depth, intensity: Double) -> CGImage {
+    private static func draw(_ depth: Depth, theme: VibeTheme, intensity: Double) -> CGImage {
         let tile = depth.tile
         let space = CGColorSpace(name: CGColorSpace.sRGB)!
         let context = CGContext(data: nil, width: Int(tile.width * depth.scale), height: Int(tile.height * depth.scale), bitsPerComponent: 8, bytesPerRow: 0,
                                 space: space, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)!
         context.scaleBy(x: depth.scale, y: depth.scale)
         var numbers = SeededNumbers(seed: UInt64(depth.speed))
-        for _ in 0..<count(depth, intensity: intensity) {
-            let radius = Double.random(in: depth.flakeSize, using: &numbers) / 2
+        let (density, scale): (Double, Double) = switch theme {
+        case .blossoms: (0.40, 1.8)
+        case .leaves: (0.24, 2.55)
+        case .rain: (0.92, 2.9)
+        default: (1, 1)
+        }
+        for i in 0..<count(depth, intensity: intensity * density) {
+            let radius = Double.random(in: depth.flakeSize, using: &numbers) * scale / 2
             let x = Double.random(in: radius...(tile.width - radius), using: &numbers)
             let y = Double.random(in: 0...tile.height, using: &numbers)
             let alpha = depth.opacity * Double.random(in: 0.6...1, using: &numbers)
+            if theme != .snow {
+                let angle = theme == .rain ? 0.0 : Double.random(in: 0...(2 * .pi), using: &numbers)
+                for y0 in [y, y - tile.height, y + tile.height] where (-radius...(tile.height + radius)).contains(y0) {
+                    SeasonalMark.draw(theme, in: context, at: CGPoint(x: x, y: y0), radius: radius,
+                                      angle: angle, variant: i, opacity: theme == .rain ? alpha * 0.62 : alpha)
+                }
+                continue
+            }
             let colors = [CGColor(red: 1, green: 1, blue: 1, alpha: alpha), CGColor(red: 1, green: 1, blue: 1, alpha: alpha * 0.8),
                           CGColor(red: 1, green: 1, blue: 1, alpha: 0)]
             let gradient = CGGradient(colorsSpace: space, colors: colors as CFArray, locations: [0, 0.4, 1])!

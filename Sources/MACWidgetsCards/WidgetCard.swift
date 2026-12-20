@@ -87,7 +87,7 @@ public struct WidgetCard: View {
         self.isOnPicture = isOnPicture
     }
 
-    private var theme: VibeTheme { entry.data?.studio.vibe.theme ?? .none }
+    private var theme: VibeTheme { entry.data?.studio.vibe.theme(on: entry.today) ?? .none }
 
     var look: WidgetLook {
         var value = entry.data?.studio.look(kind, themed: !isOnPicture) ?? WidgetLook()

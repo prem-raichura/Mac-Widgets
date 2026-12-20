@@ -72,9 +72,10 @@ struct VibeBackdrop: View {
 
     var body: some View {
         if vibe.shows(.app) {
+            let theme = vibe.theme(on: today)
             ZStack {
-                ThemeArt(vibe.theme, scene: vibe.scene, day: today, showsFlakes: rules.isPaused)
-                SceneView(theme: vibe.theme, intensity: vibe.intensity, isPaused: rules.isPaused)
+                ThemeArt(theme, scene: vibe.scene, day: today, showsFlakes: rules.isPaused)
+                SceneView(theme: theme, intensity: vibe.intensity, isPaused: rules.isPaused)
             }
             .accessibilityHidden(true)
         } else {
@@ -183,7 +184,7 @@ private struct VibeNow: View {
 
     private var themeCard: some View {
         let vibe = model.data.studio.vibe
-        let theme = vibe.theme
+        let theme = vibe.theme(on: model.today)
         return ZStack(alignment: .topLeading) {
             ThemeArt(theme == .none ? .snow : theme, scene: vibe.scene, day: model.today)
             VStack(alignment: .leading, spacing: 4) {

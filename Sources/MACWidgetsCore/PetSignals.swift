@@ -123,7 +123,7 @@ extension AppData {
             songPlaying: songPlaying, focus: timer.phase, paused: timer.isPaused, focusLeft: left, feeling: mood(on: today),
             weather: now.map { PetWeather(code: $0.code) } ?? .clear,
             temperature: current.flatMap { kept in now.map { kept.unit == .fahrenheit ? ($0.temperature - 32) * 5 / 9 : $0.temperature } },
-            hour: calendar.component(.hour, from: date), snowTheme: studio.vibe.theme == .snow,
+            hour: calendar.component(.hour, from: date), snowTheme: studio.vibe.theme(on: today) == .snow,
             awaySeconds: awaySeconds, battery: battery, charging: charging)
     }
 }

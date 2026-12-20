@@ -2,7 +2,7 @@ import Foundation
 
 /// Colours, art and movement for the Vibe area, the desktop and the widgets. `none` leaves everything as it is.
 public enum VibeTheme: String, Codable, CaseIterable, Identifiable, Sendable {
-    case none, snow
+    case none, blossoms, rain, leaves, snow, automatic
 
     public var id: String { rawValue }
 
@@ -10,6 +10,10 @@ public enum VibeTheme: String, Codable, CaseIterable, Identifiable, Sendable {
         switch self {
         case .none: "None"
         case .snow: "Snow"
+        case .blossoms: "Blossoms"
+        case .rain: "Rain"
+        case .leaves: "Leaves"
+        case .automatic: "Automatic"
         }
     }
 }
@@ -44,11 +48,13 @@ public enum SnowScene: String, Codable, CaseIterable, Identifiable, Sendable {
 }
 
 public struct VibeSettings: Codable, Equatable, Sendable {
+    public enum Hemisphere: String, Codable, Sendable { case north, south }
     public enum Place: String, Codable, CaseIterable, Sendable { case app, desktop, saver, widgets, wallpaper }
 
     public static let intensityRange = 0.3...1.0
 
     public var theme = VibeTheme.none
+    public var hemisphere = Hemisphere.north
     public var scene = SnowScene.dusk
     public var places: Set<Place> = [.app, .widgets]
     /// How much falls, from a few flakes to a lot.
@@ -61,11 +67,29 @@ public struct VibeSettings: Codable, Equatable, Sendable {
         let values = try decoder.container(keyedBy: CodingKeys.self)
         let standard = VibeSettings()
         theme = values.value(.theme, or: standard.theme)
+        hemisphere = values.value(.hemisphere, or: standard.hemisphere)
         scene = values.value(.scene, or: standard.scene)
         places = values.value(.places, or: nil as [String]?).map { Set($0.compactMap(Place.init)) } ?? standard.places
         let range = Self.intensityRange
         intensity = min(range.upperBound, max(range.lowerBound, values.value(.intensity, or: standard.intensity)))
         movesOnBattery = values.value(.movesOnBattery, or: standard.movesOnBattery)
+    }
+
+    /// Use the date of the picture, including future widget entries. Never replace the saved choice.
+    public func theme(on day: Day) -> VibeTheme {
+        guard theme == .automatic else { return theme }
+        let month = (day.month - 1 + (hemisphere == .south ? 6 : 0)) % 12 + 1
+        switch month {
+        case 3...5: return .blossoms
+        case 6...8: return .rain
+        case 9...11: return .leaves
+        default: return .snow
+        }
+    }
+
+    /// Turning automatic seasons off keeps the picture the owner is looking at.
+    public mutating func setAutomatic(_ enabled: Bool, on day: Day) {
+        theme = enabled ? .automatic : theme(on: day)
     }
 
     public func shows(_ place: Place) -> Bool { theme != .none && places.contains(place) }

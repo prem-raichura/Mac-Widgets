@@ -4,6 +4,11 @@ All notable changes to MAC Widgets. Versions follow [Semantic Versioning](https:
 
 ## Unreleased
 
+### Added
+
+- In Vibe › Themes, choose Blossoms, Rain, Leaves or Snow. Turn on Automatic seasons to follow the calendar in your hemisphere. Turn it off to keep the current scene.
+- The screen saver can follow your theme independently of the lock screen picture.
+
 ## 2.14.1 (2026-12-20)
 
 ### Changed

@@ -55,9 +55,10 @@ struct MenuView: View {
             .frame(height: min(420, contentHeight))
             Divider()
             let vibe = model.data.studio.vibe
-            let name = vibe.theme == .none ? "Snow" : vibe.theme.name
+            let theme = vibe.theme == .none ? VibeTheme.snow : vibe.theme(on: model.today)
+            let name = theme.name
             Group {
-                Toggle(isOn: place(.desktop)) { SwitchLabel("\(name) on the desktop", symbol: "snowflake") }
+                Toggle(isOn: place(.desktop)) { SwitchLabel("\(name) on the desktop", symbol: theme.symbol) }
                 Toggle(isOn: place(.wallpaper)) { SwitchLabel("\(name) as wallpaper", symbol: "photo") }
                 VStack(alignment: .leading, spacing: 6) {
                     Toggle(isOn: Binding(get: { model.data.runsInBackground },
