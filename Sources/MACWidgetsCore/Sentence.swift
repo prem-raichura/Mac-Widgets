@@ -12,8 +12,13 @@ public struct Sentence: Equatable, Sendable {
     }
 
     public let parts: [Part]
+    /// What a click on the card opens: the same page as the Standard widget.
+    public let opens: DeepLink
 
-    public init(_ parts: [Part]) { self.parts = parts }
+    public init(_ parts: [Part], opens: DeepLink = .open) {
+        self.parts = parts
+        self.opens = opens
+    }
 
     /// The sentence as plain text, chips and buttons in brackets.
     public var text: String {
@@ -48,6 +53,30 @@ public struct Sentence: Equatable, Sendable {
 /// What each widget says in the Sentence layout. Nil where the widget has no sentence, or shows a notice instead.
 public enum Sentences {
     public static func make(_ kind: StudioKind, data: AppData, at date: Date, today: Day,
+                            github: GitHubActivity?, song: Song?, weather: Weather?) -> Sentence? {
+        guard let said = say(kind, data: data, at: date, today: today, github: github, song: song, weather: weather) else { return nil }
+        return Sentence(said.parts, opens: opens(kind, data: data))
+    }
+
+    private static func opens(_ kind: StudioKind, data: AppData) -> DeepLink {
+        switch kind {
+        case .goal1, .goal2, .goal3, .study: .show(.dates)
+        case .milestone: .show(.milestones)
+        case .number: .show(.numbers)
+        case .today: .show(.today)
+        // The Done chip marks the day; a click elsewhere opens the habits.
+        case .streak: .show(.habits)
+        // Like the Standard widget, which has no button: a click marks today.
+        case .weekly: data.selectedHabits(for: .weekly).first.map { .markHabitDone($0.id) } ?? .show(.habits)
+        case .commits: .vibe(.github)
+        case .song: .vibe(.songs)
+        case .weather, .moon: .vibe(.weather)
+        case .focus: .vibe(.focus)
+        default: .open
+        }
+    }
+
+    private static func say(_ kind: StudioKind, data: AppData, at date: Date, today: Day,
                             github: GitHubActivity?, song: Song?, weather: Weather?) -> Sentence? {
         switch kind {
         case .goal1, .goal2, .goal3:

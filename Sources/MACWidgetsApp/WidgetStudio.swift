@@ -176,6 +176,16 @@ struct WidgetStudio: View {
 
     @ViewBuilder private var appearance: some View {
         let value = look.wrappedValue
+        if kind.hasSentence {
+            VStack(alignment: .leading, spacing: 8) {
+                SectionHeading(title: "Layout")
+                Picker("Layout", selection: look.layout) {
+                    Text("Standard").tag(WidgetLook.Layout.standard)
+                    Text("Sentence").tag(WidgetLook.Layout.sentence)
+                }
+                .pickerStyle(.segmented).labelsHidden()
+            }
+        }
         VStack(alignment: .leading, spacing: 8) {
             SectionHeading(title: "Typeface")
             HStack(spacing: 6) {

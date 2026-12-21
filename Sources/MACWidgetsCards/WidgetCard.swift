@@ -165,7 +165,22 @@ public struct WidgetCard: View {
         }
     }
 
+    /// The sentence this card shows, or nil for the Standard card: also when the widget would show a notice.
+    nonisolated public static func sentence(_ kind: StudioKind, entry: GoalEntry, look: WidgetLook) -> Sentence? {
+        guard look.layout == .sentence, kind.hasSentence, let data = entry.data else { return nil }
+        return Sentences.make(kind, data: data, at: entry.date, today: entry.today, github: entry.github, song: entry.song,
+                              weather: entry.weather)
+    }
+
     @ViewBuilder private var content: some View {
+        if let sentence = Self.sentence(kind, entry: entry, look: look) {
+            SentenceCard(sentence: sentence, hasButtons: !isOnPicture || isInteractive, isSmall: family == .systemSmall)
+        } else {
+            standard
+        }
+    }
+
+    @ViewBuilder private var standard: some View {
         switch kind {
         case .heatmap: GoalHeatmapView(entry: entry, family: family)
         case .goal1, .goal2, .goal3:
