@@ -90,6 +90,46 @@ public enum Sentences {
             let year = YearProgress(on: today)
             return Sentence([.chip(days(year.daysLeftInYear)), .words("left in \(today.year),"),
                              .chip("\(year.yearFraction.wholePercent)%"), .words("gone")])
+        case .commits:
+            guard let github else { return nil }
+            let progress = github.progress(data.studio.github, on: today, firstWeekday: data.studio.weekStart.weekday)
+            let noun = data.studio.github.measure == .commits ? "commits" : "contributions"
+            return Sentence([.chip("\(progress.today) of \(progress.goal.daily)"), .words("\(noun) today,"),
+                             .chip("\(progress.week)"), .words("this week")])
+        case .song:
+            guard data.showsSongs, let song else { return nil }
+            let playing = song.isPlaying(at: date)
+            var parts: [Sentence.Part] = [.words(playing ? "Playing" : "Paused"), .chip(song.title)]
+            if let artist = song.artist, !artist.isEmpty { parts.append(.words("by \(artist)")) }
+            parts.append(.button(playing ? "Pause" : "Play", symbol: playing ? "pause.fill" : "play.fill", link: .song(.playPause)))
+            return Sentence(parts)
+        case .weather:
+            guard let place = data.weather.place, let weather, weather.isFor(place) else { return nil }
+            let now = weather.now(at: date)
+            let degrees = Weather.wholeDegrees(now.temperature).map { "\($0)\(weather.unit.symbol)" } ?? "–°"
+            let chip = Sentence.Part.chip(degrees, symbol: WeatherCondition(code: now.code).symbol(isDay: now.isDay), tone: .weather)
+            guard let day = weather.days(from: date).first, let high = Weather.wholeDegrees(day.high), let low = Weather.wholeDegrees(day.low)
+            else { return Sentence([chip, .words("in \(weather.place)")]) }
+            return Sentence([chip, .words("in \(weather.place),"), .chip("\(high)° / \(low)°"), .words("today")])
+        case .moon:
+            let moon = Moon(at: date)
+            let towardsNew = !moon.isWaxing || moon.phase == .full
+            let left = Day(date).days(to: Day(towardsNew ? moon.nextNew : moon.nextFull))
+            let name = towardsNew ? "new moon" : "full moon"
+            guard left > 0 else { return Sentence([.chip(name.prefix(1).uppercased() + name.dropFirst()), .words("tonight")]) }
+            return Sentence([.chip(moon.phase.name, after: ","), .words("\(name) in"), .chip(days(left))])
+        case .focus:
+            let timer = data.focusTimer.settled(at: date, settings: data.focusSettings)
+            let toggle = Sentence.Part.button(timer.phase == .idle ? "Start" : timer.isPaused ? "Go on" : "Pause",
+                                              symbol: timer.phase != .idle && !timer.isPaused ? "pause.fill" : "play.fill", link: .focus(.toggle))
+            let left = timer.remaining ?? timer.endsAt.map { $0.timeIntervalSince(date) } ?? 0
+            let minutes = "\(max(1, Int((left / 60).rounded(.up)))) min"
+            let parts: [Sentence.Part] = switch timer.phase {
+            case .idle: [.words("Ready to focus"), toggle]
+            case .focus: [.chip(minutes), .words("of focus left"), toggle]
+            case .rest: [.chip(minutes), .words("of rest left"), toggle]
+            }
+            return Sentence(parts)
         default:
             return nil
         }
