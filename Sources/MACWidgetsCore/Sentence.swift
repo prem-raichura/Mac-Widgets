@@ -31,6 +31,17 @@ public struct Sentence: Equatable, Sendable {
         }.joined(separator: " ")
     }
 
+    /// The sentence as VoiceOver says it: no brackets, and no buttons, which are read on their own.
+    public var spoken: String {
+        parts.compactMap {
+            switch $0 {
+            case .words(let words): words
+            case .chip(let label, _, _, let after): label + after
+            case .button: nil
+            }
+        }.joined(separator: " ")
+    }
+
     /// Which parts share a line: as many as fit, in order. A part wider than a line gets a line of its own.
     public static func rows(widths: [Double], maxWidth: Double, spacing: Double) -> [[Int]] {
         var rows: [[Int]] = [], current: [Int] = [], used = 0.0
@@ -56,6 +67,14 @@ public enum Sentences {
                             github: GitHubActivity?, song: Song?, weather: Weather?) -> Sentence? {
         guard let said = say(kind, data: data, at: date, today: today, github: github, song: song, weather: weather) else { return nil }
         return Sentence(said.parts, opens: opens(kind, data: data))
+    }
+
+    /// Extra pictures a sentence needs: a running focus says its minutes, so it is drawn again each minute until the rest ends.
+    public static func refreshDates(_ kind: StudioKind, data: AppData, from now: Date) -> [Date] {
+        guard kind == .focus, data.studio.look(.focus).layout == .sentence, let end = data.focusTimer.endsAt, end > now else { return [] }
+        let last = data.focusTimer.phase == .focus ? end.addingTimeInterval(Double(data.focusSettings.restMinutes) * 60) : end
+        let hours = max(1, Int((last.timeIntervalSince(now) / 3600).rounded(.up)))
+        return Greeting.minuteDates(from: now, hours: hours).filter { $0 <= last }
     }
 
     private static func opens(_ kind: StudioKind, data: AppData) -> DeepLink {

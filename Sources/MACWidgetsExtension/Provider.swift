@@ -47,6 +47,8 @@ struct GoalProvider: TimelineProvider {
             // At the end of the focus the rest begins, also when the app is closed.
             dates += [end, end.addingTimeInterval(Double(data.focusSettings.restMinutes) * 60)]
         }
+        // A sentence that says a running focus's minutes moves on with them.
+        if let data { dates += Sentences.refreshDates(kind, data: data, from: .now) }
         // The Greeting's clock and time move on once a minute.
         if kind == .greeting { dates = Greeting.timelineDates(adding: dates, from: .now, hours: 3) }
         dates = Array(Set(dates.filter { $0 >= .now.addingTimeInterval(-60) })).sorted()

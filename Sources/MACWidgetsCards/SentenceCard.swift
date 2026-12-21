@@ -25,31 +25,49 @@ struct SentenceCard: View {
         }
     }
 
-    private var size: CGFloat { isSmall ? 15 : 18 }
+    private var base: CGFloat { isSmall ? 15 : 18 }
 
     var body: some View {
-        SentenceFlow(spacing: isSmall ? 4 : 6, lineSpacing: isSmall ? 5 : 8) {
-            ForEach(Array(pieces.enumerated()), id: \.offset) { _, part in piece(part) }
+        // The largest text whose lines fit the card: a long sentence steps down instead of being cut off.
+        ViewThatFits(in: .vertical) {
+            flow(base)
+            flow(base - 2)
+            flow(base - 4)
+            flow(base - 6)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
+        // VoiceOver hears the sentence once; the button stays its own element.
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel(sentence.spoken)
         .widgetURL(sentence.opens.url)
     }
 
-    @ViewBuilder private func piece(_ part: Sentence.Part) -> some View {
-        switch part {
-        case .words(let word):
-            Text(word).cardFont(size, emphasis: true).lineLimit(1)
-        case .chip(let label, let symbol, let tone, let after):
-            HStack(spacing: 1) {
-                chip(label, symbol: symbol, tone: tone)
-                if !after.isEmpty { Text(after).cardFont(size, emphasis: true) }
-            }
-        case .button(let label, let symbol, let link):
-            if linksWork { Link(destination: link.url) { chip(label, symbol: symbol, tone: .accent) } } else { chip(label, symbol: symbol, tone: .accent) }
+    private func flow(_ size: CGFloat) -> some View {
+        SentenceFlow(spacing: (size * 0.33).rounded(), lineSpacing: (size * 0.44).rounded()) {
+            ForEach(Array(pieces.enumerated()), id: \.offset) { _, part in piece(part, size: size) }
         }
     }
 
-    private func chip(_ label: String, symbol: String?, tone: Sentence.Tone) -> some View {
+    @ViewBuilder private func piece(_ part: Sentence.Part, size: CGFloat) -> some View {
+        switch part {
+        case .words(let word):
+            Text(word).cardFont(size, emphasis: true).lineLimit(1).accessibilityHidden(true)
+        case .chip(let label, let symbol, let tone, let after):
+            HStack(spacing: 1) {
+                chip(label, symbol: symbol, tone: tone, size: size)
+                if !after.isEmpty { Text(after).cardFont(size, emphasis: true) }
+            }
+            .accessibilityHidden(true)
+        case .button(let label, let symbol, let link):
+            if linksWork {
+                Link(destination: link.url) { chip(label, symbol: symbol, tone: .accent, size: size) }.accessibilityLabel(label)
+            } else {
+                chip(label, symbol: symbol, tone: .accent, size: size)
+            }
+        }
+    }
+
+    private func chip(_ label: String, symbol: String?, tone: Sentence.Tone, size: CGFloat) -> some View {
         HStack(spacing: 4) {
             Text(label).cardFont(size - 1, emphasis: true).lineLimit(1)
             if let symbol { Image(systemName: symbol).font(.system(size: size - 3, weight: .semibold)).accessibilityHidden(true) }
