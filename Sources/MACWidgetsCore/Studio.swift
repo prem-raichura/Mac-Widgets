@@ -13,6 +13,11 @@ public enum StudioKind: String, Codable, CaseIterable, Identifiable, Sendable {
     case greeting
     public var id: String { rawValue }
     public var isGitHub: Bool { self == .commits || self == .contributions }
+    /// The widgets that show one main thing, and can read as one sentence.
+    public var hasSentence: Bool {
+        [.goal1, .goal2, .goal3, .milestone, .streak, .number, .weekly, .study, .today, .year,
+         .commits, .song, .weather, .moon, .focus].contains(self)
+    }
     /// Widgets that read the GitHub counts, and draw again after each sync.
     public var usesGitHub: Bool { isGitHub }
     public static let countdowns: [Self] = [.goal1, .goal2, .goal3]
@@ -65,7 +70,27 @@ public struct WidgetLook: Codable, Equatable, Sendable {
     public var motion: Motion = .roll
     public var shape: Cell = .squares
     public var spacing = 0.20
+    /// Standard, or one sentence with chips for the widgets that offer it.
+    public enum Layout: String, Codable, CaseIterable, Sendable { case standard, sentence }
+    public var layout: Layout = .standard
     public init() {}
+
+    /// Reads every setting on its own, so looks saved by older versions keep everything they had.
+    public init(from decoder: any Decoder) throws {
+        let values = try decoder.container(keyedBy: CodingKeys.self)
+        let standard = WidgetLook()
+        font = values.value(.font, or: standard.font)
+        weight = values.value(.weight, or: standard.weight)
+        accent = values.value(.accent, or: standard.accent)
+        background = values.value(.background, or: standard.background)
+        photo = (try? values.decodeIfPresent(UUID.self, forKey: .photo)) ?? nil
+        position = values.value(.position, or: standard.position)
+        dim = values.value(.dim, or: standard.dim)
+        motion = values.value(.motion, or: standard.motion)
+        shape = values.value(.shape, or: standard.shape)
+        spacing = values.value(.spacing, or: standard.spacing)
+        layout = values.value(.layout, or: standard.layout)
+    }
 }
 
 public struct StudioSettings: Codable, Equatable, Sendable {
