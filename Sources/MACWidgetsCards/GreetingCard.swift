@@ -8,6 +8,7 @@ struct GreetingCard: View {
     /// Off in the app, where a click on the card opens Widget Studio, and pictures cannot draw links.
     let hasLinks: Bool
     @Environment(\.widgetRenderingMode) private var mode
+    @Environment(\.colorScheme) private var scheme
 
     var body: some View {
         if let data = entry.data {
@@ -57,14 +58,15 @@ struct GreetingCard: View {
                 HStack(spacing: 7) {
                     Text(title).cardFont(17, emphasis: true).truncationMode(.tail)
                     if days > 0 { Text("in").cardFont(17) }
-                    Chip(days == 0 ? "today" : days == 1 ? "1 day" : "\(days) days", fill: PlannerStyle.planner, isFullColor: isFullColor)
+                    Chip(days == 0 ? "today" : days == 1 ? "1 day" : "\(days) days", fill: PlannerStyle.planner, isFullColor: isFullColor,
+                         darkText: scheme == .dark)
                 }
             }
         case .focus(let minutes):
             link(.vibe(.focus)) {
                 HStack(spacing: 7) {
                     Text("Focus").cardFont(17, emphasis: true)
-                    Chip("\(minutes) min", fill: PlannerStyle.planner, isFullColor: isFullColor)
+                    Chip("\(minutes) min", fill: PlannerStyle.planner, isFullColor: isFullColor, darkText: scheme == .dark)
                     Text("left").cardFont(17)
                 }
             }
@@ -78,12 +80,15 @@ private struct Chip<Fill: ShapeStyle>: View {
     let symbol: String?
     let fill: Fill
     let isFullColor: Bool
+    /// For a pale fill, as the accent colours are in dark mode: white on them is hard to read.
+    let darkText: Bool
 
-    init(_ text: String, symbol: String? = nil, fill: Fill, isFullColor: Bool) {
+    init(_ text: String, symbol: String? = nil, fill: Fill, isFullColor: Bool, darkText: Bool = false) {
         self.text = text
         self.symbol = symbol
         self.fill = fill
         self.isFullColor = isFullColor
+        self.darkText = darkText
     }
 
     var body: some View {
@@ -91,7 +96,7 @@ private struct Chip<Fill: ShapeStyle>: View {
             Text(text).cardFont(17, emphasis: true)
             if let symbol { Image(systemName: symbol).font(.system(size: 15, weight: .semibold)).accessibilityHidden(true) }
         }
-        .foregroundStyle(isFullColor ? AnyShapeStyle(.white) : AnyShapeStyle(.primary))
+        .foregroundStyle(!isFullColor ? AnyShapeStyle(.primary) : darkText ? AnyShapeStyle(.black.opacity(0.85)) : AnyShapeStyle(.white))
         .widgetAccentable()
         .padding(.horizontal, 10).padding(.vertical, 3)
         .background {

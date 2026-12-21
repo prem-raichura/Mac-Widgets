@@ -174,7 +174,8 @@ public struct WidgetCard: View {
 
     @ViewBuilder private var content: some View {
         if let sentence = Self.sentence(kind, entry: entry, look: look) {
-            SentenceCard(sentence: sentence, hasButtons: !isOnPicture || isInteractive, isSmall: family == .systemSmall)
+            SentenceCard(sentence: sentence, hasButtons: !isOnPicture || isInteractive, linksWork: !preview || isInteractive,
+                         isSmall: family == .systemSmall)
         } else {
             standard
         }

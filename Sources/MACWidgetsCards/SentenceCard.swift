@@ -7,6 +7,8 @@ struct SentenceCard: View {
     let sentence: Sentence
     /// Off in pictures, which cannot press anything.
     let hasButtons: Bool
+    /// Off in the app's plain previews, where a click opens Widget Studio and pictures cannot draw links.
+    let linksWork: Bool
     let isSmall: Bool
     @Environment(\.widgetRenderingMode) private var mode
     @Environment(\.widgetLook) private var look
@@ -43,7 +45,7 @@ struct SentenceCard: View {
                 if !after.isEmpty { Text(after).cardFont(size, emphasis: true) }
             }
         case .button(let label, let symbol, let link):
-            Link(destination: link.url) { chip(label, symbol: symbol, tone: .accent) }
+            if linksWork { Link(destination: link.url) { chip(label, symbol: symbol, tone: .accent) } } else { chip(label, symbol: symbol, tone: .accent) }
         }
     }
 
@@ -52,7 +54,9 @@ struct SentenceCard: View {
             Text(label).cardFont(size - 1, emphasis: true).lineLimit(1)
             if let symbol { Image(systemName: symbol).font(.system(size: size - 3, weight: .semibold)).accessibilityHidden(true) }
         }
-        .foregroundStyle(mode == .fullColor ? AnyShapeStyle(.white) : AnyShapeStyle(.primary))
+        .foregroundStyle(mode != .fullColor ? AnyShapeStyle(.primary)
+                         // Dark mode's accent colours are pale: white on them is hard to read.
+                         : tone == .accent && scheme == .dark ? AnyShapeStyle(.black.opacity(0.85)) : AnyShapeStyle(.white))
         .widgetAccentable()
         .padding(.horizontal, isSmall ? 7 : 9).padding(.vertical, 2)
         .background {
