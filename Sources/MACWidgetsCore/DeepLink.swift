@@ -112,18 +112,22 @@ public enum LinkKey {
         return text
     }
 
-    /// Made by the app when there is none yet, readable only by the person who uses the Mac.
+    /// Made by the app when there is none yet, readable only by the person who uses the Mac from the first moment.
+    /// Nil while an old GoalWidgets folder still waits to be moved into `directory`.
     @discardableResult
-    public static func prepare(in directory: URL = Store.defaultDirectory) throws -> String {
+    public static func prepare(in directory: URL = Store.defaultDirectory) throws -> String? {
         if let key = current(in: directory) { return key }
+        guard !Store(directory: directory).legacyDirectoryIsWaiting else { return nil }
         var generator = SystemRandomNumberGenerator()
         let key = (0..<32).map { _ in String(format: "%02x", UInt8.random(in: .min ... .max, using: &generator)) }.joined()
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
         let file = directory.appending(path: fileName)
-        guard FileManager.default.createFile(atPath: file.path, contents: Data(key.utf8)) else {
-            throw CocoaError(.fileWriteUnknown, userInfo: [NSFilePathErrorKey: file.path])
-        }
-        try FileManager.default.setAttributes([.posixPermissions: 0o600], ofItemAtPath: file.path)
+        try? FileManager.default.removeItem(at: file)   // A broken one.
+        let handle = open(file.path, O_WRONLY | O_CREAT | O_EXCL, 0o600)
+        guard handle >= 0 else { throw POSIXError(POSIXErrorCode(rawValue: errno) ?? .EIO) }
+        defer { close(handle) }
+        let bytes = Array(key.utf8)
+        guard write(handle, bytes, bytes.count) == bytes.count else { throw POSIXError(POSIXErrorCode(rawValue: errno) ?? .EIO) }
         lock.withLock { known[directory.path] = key }
         return key
     }

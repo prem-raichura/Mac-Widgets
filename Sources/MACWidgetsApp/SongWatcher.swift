@@ -12,32 +12,29 @@ protocol MediaSource: Sendable {
     func stop()
 }
 
-/// Whether the app's folder on disk is still exactly what the running app was signed with.
+/// Whether the app's folder on disk is still exactly the app that runs.
 enum BundleSeal {
-    /// Changed code in the folder breaks the seal. Signing the folder again gives it another fingerprint than the
-    /// running app's, and macOS gives that app none of what the person allowed this one.
-    static func runningAppIsIntact() -> Bool {
-        guard let fingerprint = runningFingerprint() else { return false }
-        return isIntact(Bundle.main.bundleURL, cdhash: fingerprint)
+    static func runningAppIsIntact() -> Bool { appIsIntact(Bundle.main.bundleURL, runningMatchesItsFile: runningMatchesItsFile) }
+
+    /// Changed code in the folder breaks its seal. Swapped and signed again as a whole, the folder agrees with itself
+    /// again, but its program is no longer the one running, which macOS still trusts. Checked in this order, so that
+    /// a change made during the first check shows in the second.
+    static func appIsIntact(_ bundle: URL, runningMatchesItsFile: () -> Bool) -> Bool {
+        isSealed(bundle) && runningMatchesItsFile()
     }
 
-    /// Every file and every nested piece of code in `bundle` matches its seal, and the seal is the one with `cdhash`.
-    static func isIntact(_ bundle: URL, cdhash: Data) -> Bool {
-        var code: SecStaticCode?, requirement: SecRequirement?
-        let text = "cdhash H\"\(cdhash.map { String(format: "%02x", $0) }.joined())\""
-        guard SecStaticCodeCreateWithPath(bundle as CFURL, [], &code) == errSecSuccess, let code,
-              SecRequirementCreateWithString(text as CFString, [], &requirement) == errSecSuccess, let requirement else { return false }
-        // The slice for this Mac: the one that runs, and the one `cdhash` belongs to.
-        let flags = SecCSFlags(rawValue: kSecCSCheckNestedCode)
-        return SecStaticCodeCheckValidity(code, flags, requirement) == errSecSuccess
+    /// Every file and every nested piece of code in `bundle` matches the seal of its program, for this Mac's slice.
+    static func isSealed(_ bundle: URL) -> Bool {
+        var code: SecStaticCode?
+        guard SecStaticCodeCreateWithPath(bundle as CFURL, [], &code) == errSecSuccess, let code else { return false }
+        return SecStaticCodeCheckValidity(code, SecCSFlags(rawValue: kSecCSCheckNestedCode), nil) == errSecSuccess
     }
 
-    /// Of the code running now, as macOS knows it, not as the file on disk says.
-    private static func runningFingerprint() -> Data? {
-        var me: SecCode?, info: CFDictionary?
-        guard SecCodeCopySelf([], &me) == errSecSuccess, let me,
-              SecCodeCopySigningInformation(unsafeBitCast(me, to: SecStaticCode.self), [], &info) == errSecSuccess else { return nil }
-        return (info as? [String: Any])?[kSecCodeInfoUnique as String] as? Data
+    /// The program on disk is still the one running. Its fingerprint cannot tell: macOS reads it from the file.
+    static func runningMatchesItsFile() -> Bool {
+        var me: SecCode?
+        guard SecCodeCopySelf([], &me) == errSecSuccess, let me else { return false }
+        return SecCodeCheckValidity(me, [], nil) == errSecSuccess
     }
 }
 

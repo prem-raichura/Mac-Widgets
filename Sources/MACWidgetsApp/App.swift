@@ -95,7 +95,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
     /// Before any link arrives: widget buttons that change something carry this Mac's key. Made once, after which
     /// the widgets draw again to get it.
     func applicationWillFinishLaunching(_ notification: Notification) {
-        if LinkKey.current() == nil, (try? LinkKey.prepare()) != nil { WidgetCenter.shared.reloadAllTimelines() }
+        if LinkKey.current() == nil, (try? LinkKey.prepare()) ?? nil != nil { WidgetCenter.shared.reloadAllTimelines() }
     }
 
     func applicationDidFinishLaunching(_ notification: Notification) {

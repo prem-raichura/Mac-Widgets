@@ -73,12 +73,19 @@ public struct Store: Sendable {
             .appending(path: "Library/Application Support/MAC Widgets", directoryHint: .isDirectory)
     }
 
+    private var legacyDirectory: URL {
+        directory.deletingLastPathComponent().appending(path: "GoalWidgets", directoryHint: .isDirectory)
+    }
+
+    /// The old folder still waits to be moved here. Until then nothing may create this one, or the move is skipped.
+    public var legacyDirectoryIsWaiting: Bool {
+        FileManager.default.fileExists(atPath: legacyDirectory.path) && !FileManager.default.fileExists(atPath: directory.path)
+    }
+
     /// Only the app performs this move. The extension always reads the new directory.
     public func migrateLegacyDirectory() throws {
-        let manager = FileManager.default
-        let legacy = directory.deletingLastPathComponent().appending(path: "GoalWidgets", directoryHint: .isDirectory)
-        guard manager.fileExists(atPath: legacy.path), !manager.fileExists(atPath: directory.path) else { return }
-        try manager.moveItem(at: legacy, to: directory)
+        guard legacyDirectoryIsWaiting else { return }
+        try FileManager.default.moveItem(at: legacyDirectory, to: directory)
     }
 
     /// A missing file means nothing has been added yet. A broken one throws and stays untouched.

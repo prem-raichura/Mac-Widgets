@@ -23,7 +23,7 @@ struct SongsPage: View {
                 }
                 .toggleStyle(.switch)
                 if songs.isUnavailable {
-                    Label("This version of macOS does not let the app see what is playing. Switch it off and on to try again.",
+                    Label("The app cannot see what is playing. This version of macOS may not allow it, or the app was changed after it was installed: then install it again. Switch it off and on to try again.",
                           systemImage: "exclamationmark.circle").font(.callout)
                 }
                 Divider()
