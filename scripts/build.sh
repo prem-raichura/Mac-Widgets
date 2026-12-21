@@ -70,6 +70,11 @@ cp "$BIN/MACWidgetsSaver" "$SAVER/Contents/MacOS/"
 cp "$ROOT/Support/SaverThumbnail.png" "$SAVER/Contents/Resources/thumbnail@2x.png"
 sips -z 58 90 "$ROOT/Support/SaverThumbnail.png" --out "$SAVER/Contents/Resources/thumbnail.png" >/dev/null
 cp "$ROOT/LICENSE" "$APP/Contents/Resources/"
+# Caveat and its licence, in each bundle that draws widgets.
+for BUNDLE in "$APP" "$APPEX" "$SAVER"; do
+    mkdir -p "$BUNDLE/Contents/Resources/Fonts"
+    cp "$ROOT/Support/Fonts/"* "$BUNDLE/Contents/Resources/Fonts/"
+done
 # Runs inside Apple's perl, which needs its own kind of processor code (arm64e). swift build cannot make that.
 # A loadable bundle and not a dylib: Homebrew rewrites dylibs, which would break the signature of the app.
 mkdir -p "$APP/Contents/Frameworks"

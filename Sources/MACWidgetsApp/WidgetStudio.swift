@@ -183,7 +183,7 @@ struct WidgetStudio: View {
                     let chosen = face == value.font
                     Button { look.font.wrappedValue = face } label: {
                         VStack(spacing: 3) {
-                            Text("Aa").font(.system(size: 21, design: face.design))
+                            Text("Aa").font(face.font(size: 21, weight: .regular))
                             Text(face.rawValue.capitalized).font(.system(size: 11, weight: .medium))
                         }
                         .frame(maxWidth: .infinity, minHeight: 53)

@@ -22,7 +22,7 @@ struct GreetingCard: View {
     private func content(_ greeting: Greeting) -> some View {
         VStack(spacing: 10) {
             HStack(spacing: 10) {
-                Text(greeting.hello).font(.custom("SnellRoundhand-Bold", size: 30)).minimumScaleFactor(0.6)
+                Text(greeting.hello).font(WidgetLook.Face.caveat.font(size: 28, weight: .bold)).minimumScaleFactor(0.6)
                 HStack(spacing: 6) {
                     Chip(greeting.month, fill: Color(red: 0.80, green: 0.10, blue: 0.16), isFullColor: isFullColor)
                     Text("\(greeting.day)").cardFont(19, emphasis: true).padding(.trailing, 8)

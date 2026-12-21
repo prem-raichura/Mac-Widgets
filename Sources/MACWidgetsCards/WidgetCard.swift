@@ -22,11 +22,18 @@ public extension CardSize {
 public extension WidgetLook.Face {
     var design: Font.Design {
         switch self {
-        case .system: .default
+        case .system, .caveat: .default
         case .rounded: .rounded
         case .serif: .serif
         case .mono: .monospaced
         }
+    }
+
+    /// Caveat writes smaller than the system faces, so it is drawn a fifth larger to sit beside them.
+    func font(size: CGFloat, weight: Font.Weight) -> Font {
+        guard self == .caveat else { return .system(size: size, weight: weight, design: design) }
+        CardFonts.ensureRegistered()
+        return .custom(CardFonts.caveat, size: size * 1.2).weight(weight)
     }
 }
 
@@ -40,7 +47,7 @@ private struct CardFont: ViewModifier {
         case .medium: emphasis ? .semibold : .medium
         case .bold: .bold
         }
-        content.font(.system(size: size, weight: weight, design: look.font.design))
+        content.font(look.font.font(size: size, weight: weight))
     }
 }
 
