@@ -23,6 +23,8 @@ public extension SongAction {
 /// The song, video or podcast of the moment, whatever app plays it.
 struct SongCard: View {
     let entry: GoalEntry
+    /// The cover matches a retro theme shown today.
+    private var coverStyle: SongCover.Style { SongCover.Style(entry.data?.studio.vibe.theme(on: entry.today) ?? .none) }
     let family: WidgetFamily
     let isInApp: Bool
     /// On the lock screen, the person can do without them.
@@ -45,7 +47,7 @@ struct SongCard: View {
         case .systemSmall:
             VStack(alignment: .leading, spacing: 0) {
                 HStack(alignment: .top) {
-                    SongCover(picture: entry.cover, side: 62)
+                    SongCover(picture: entry.cover, side: 62, style: coverStyle)
                     Spacer(minLength: 0)
                     Image(systemName: SongAction.playPause.symbol(isPlaying: isPlaying)).font(.system(size: 15))
                 }
@@ -59,7 +61,7 @@ struct SongCard: View {
             .widgetURL(DeepLink.song(.playPause).url)
         case .systemMedium:
             HStack(spacing: 16) {
-                SongCover(picture: entry.cover, side: 132)
+                SongCover(picture: entry.cover, side: 132, style: coverStyle)
                 VStack(alignment: .leading, spacing: 0) {
                     if let player = song.player { Caption(player) }
                     Spacer(minLength: 2)
@@ -72,7 +74,7 @@ struct SongCard: View {
             .widgetURL(DeepLink.vibe(.songs).url)
         default:
             VStack(spacing: 0) {
-                SongCover(picture: entry.cover, side: 176)
+                SongCover(picture: entry.cover, side: 176, style: coverStyle)
                 Spacer(minLength: 8)
                 VStack(spacing: 3) { names(song, lines: 1, size: 18) }.multilineTextAlignment(.center)
                 SongBar(song: song, isPlaying: isPlaying, isInApp: isInApp).padding(.vertical, 12)
@@ -107,15 +109,49 @@ struct SongCard: View {
 }
 
 public struct SongCover: View {
+    /// How the cover is shown: as it is, or matching a retro theme.
+    public enum Style: Equatable, Sendable {
+        case plain, vinyl, cassette, pixel
+
+        /// The style for the theme shown: retro themes have their own, every other keeps the cover as it is.
+        public init(_ theme: VibeTheme) {
+            switch theme {
+            case .vinyl: self = .vinyl
+            case .cassette: self = .cassette
+            case .pixel: self = .pixel
+            default: self = .plain
+            }
+        }
+    }
+
     private let picture: CGImage?
     private let side: CGFloat
+    private let style: Style
 
-    public init(picture: CGImage?, side: CGFloat) {
+    public init(picture: CGImage?, side: CGFloat, style: Style = .plain) {
         self.picture = picture
         self.side = side
+        self.style = style
     }
 
     public var body: some View {
+        Group {
+            switch style {
+            case .plain: square(art)
+            case .pixel: square(pixelated)
+            case .vinyl: record
+            case .cassette: tape
+            }
+        }
+        .frame(width: side, height: side)
+        .accessibilityHidden(true)
+    }
+
+    private func square(_ content: some View) -> some View {
+        content.frame(width: side, height: side).clipShape(.rect(cornerRadius: min(14, side * 0.13)))
+    }
+
+    @ViewBuilder private var art: some View {
         ZStack {
             if let picture {
                 // In tinted and clear widgets, macOS would fill the picture with one colour.
@@ -125,9 +161,62 @@ public struct SongCover: View {
                 Image(systemName: "music.note").font(.system(size: side * 0.36)).foregroundStyle(.quiet)
             }
         }
-        .frame(width: side, height: side)
-        .clipShape(.rect(cornerRadius: min(14, side * 0.13)))
-        .accessibilityHidden(true)
+    }
+
+    /// Big, sharp pixels: the cover shrunk to 16 by 16 and drawn without smoothing.
+    @ViewBuilder private var pixelated: some View {
+        if let picture, let small = Self.shrink(picture, to: 16) {
+            Image(decorative: small, scale: 1).resizable().interpolation(.none).widgetAccentedRenderingMode(.desaturated)
+        } else {
+            art
+        }
+    }
+
+    /// The cover as the label of a black record, with grooves and the spindle.
+    private var record: some View {
+        ZStack {
+            Circle().fill(Color(white: 0.05))
+            ForEach(0..<6) { k in
+                Circle().strokeBorder(Color(white: 0.2), lineWidth: max(0.5, side * 0.006)).padding(side * (0.03 + Double(k) * 0.045))
+            }
+            art.frame(width: side * 0.44, height: side * 0.44).clipShape(Circle())
+            Circle().fill(Color(white: 0.9)).frame(width: side * 0.05, height: side * 0.05)
+            Circle().trim(from: 0.05, to: 0.18).stroke(.white.opacity(0.12), lineWidth: side * 0.2).padding(side * 0.17)
+        }
+    }
+
+    /// The cover printed as a cassette's label, above the window with two reels.
+    private var tape: some View {
+        ZStack(alignment: .top) {
+            RoundedRectangle(cornerRadius: side * 0.07).fill(Color(white: 0.13))
+            VStack(spacing: side * 0.04) {
+                art.frame(width: side * 0.84, height: side * 0.42).clipShape(.rect(cornerRadius: side * 0.04))
+                HStack(spacing: side * 0.2) {
+                    ForEach(0..<2) { _ in
+                        ZStack {
+                            Circle().fill(Color(red: 0.18, green: 0.12, blue: 0.1))
+                            Circle().fill(Color(white: 0.93)).padding(side * 0.04)
+                            Circle().fill(Color(red: 0.18, green: 0.12, blue: 0.1)).frame(width: side * 0.05, height: side * 0.05)
+                        }
+                        .frame(width: side * 0.2, height: side * 0.2)
+                    }
+                }
+                .padding(.horizontal, side * 0.1).padding(.vertical, side * 0.03)
+                .background(RoundedRectangle(cornerRadius: side * 0.04).fill(Color(white: 0.06)))
+            }
+            .padding(.top, side * 0.08)
+        }
+        .frame(width: side, height: side * 0.8)
+    }
+
+    /// A small copy of `image`, `side` pixels square.
+    static func shrink(_ image: CGImage, to side: Int) -> CGImage? {
+        guard let context = CGContext(data: nil, width: side, height: side, bitsPerComponent: 8, bytesPerRow: 0,
+                                      space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)
+        else { return nil }
+        context.interpolationQuality = .medium
+        context.draw(image, in: CGRect(x: 0, y: 0, width: side, height: side))
+        return context.makeImage()
     }
 }
 

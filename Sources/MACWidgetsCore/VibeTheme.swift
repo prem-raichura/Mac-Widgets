@@ -4,11 +4,15 @@ import Foundation
 public enum VibeTheme: String, Codable, CaseIterable, Identifiable, Sendable {
     case none, blossoms, rain, leaves, snow, automatic
     case stars, aurora, sunset
+    /// Retro: a turntable, a cassette, an 8-bit landscape. Song covers match them.
+    case vinyl, cassette, pixel
     /// Festival themes are shown only on their days, with Festivals switched on; never chosen as an everyday theme.
     case christmas, newYear, diwali, holi, ganeshChaturthi, navratri, rakshaBandhan
 
     /// The themes the owner can choose for every day.
     public static let everyday: [VibeTheme] = allCases.filter { $0.festival == nil }
+
+    public var isRetro: Bool { [.vinyl, .cassette, .pixel].contains(self) }
 
     /// The festival this theme belongs to.
     public var festival: Festival? { Festival(rawValue: rawValue) }
@@ -19,7 +23,10 @@ public enum VibeTheme: String, Codable, CaseIterable, Identifiable, Sendable {
         case .stars: .night
         case .aurora: .aurora
         case .sunset: .dawn
-        // Festivals have dark skies too, so text on them stays readable.
+        // Retro and festivals have dark skies too, so text on them stays readable.
+        case .vinyl: .dusk
+        case .cassette: .dawn
+        case .pixel: .night
         case .christmas, .newYear, .navratri: .night
         case .diwali: .dusk
         case .ganeshChaturthi: .forest
@@ -42,6 +49,9 @@ public enum VibeTheme: String, Codable, CaseIterable, Identifiable, Sendable {
         case .stars: "Stars"
         case .aurora: "Northern lights"
         case .sunset: "Sunset"
+        case .vinyl: "Vinyl"
+        case .cassette: "Cassette"
+        case .pixel: "Pixel"
         case .christmas, .newYear, .diwali, .holi, .ganeshChaturthi, .navratri, .rakshaBandhan: festival!.name
         }
     }

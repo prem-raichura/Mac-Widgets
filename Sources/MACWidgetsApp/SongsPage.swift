@@ -67,7 +67,7 @@ struct SongLine: View {
     var body: some View {
         if let song = songs.song {
             HStack(spacing: 10) {
-                SongCover(picture: cover, side: 36)
+                SongCover(picture: cover, side: 36, style: SongCover.Style(songs.model.data.studio.vibe.theme(on: songs.model.today)))
                 VStack(alignment: .leading, spacing: 1) {
                     Text(song.title).fontWeight(.medium).lineLimit(1)
                     if let artist = song.artist { Text(artist).font(.callout).foregroundStyle(.quiet).lineLimit(1) }

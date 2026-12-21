@@ -88,12 +88,20 @@ public final class SceneLayerView: NSView {
         sheets = []
         lights = []
         guard !next.isPaused, next.theme != .none else { return }
-        if next.theme.skyPalette != nil && next.theme.festival == nil {
+        if next.theme.skyPalette != nil && next.theme.festival == nil && !next.theme.isRetro {
             lights = (0..<SkyLight.count).map { skyLight(band: $0, scene: next) }
             lights.forEach { layer?.addSublayer($0) }
         } else {
             sheets = SeasonSheet.Depth.allCases.map { SeasonSheet($0, theme: next.theme, intensity: next.intensity) }
             sheets.forEach { layer?.addSublayer($0) }
+            // The record spins and the reels turn, exactly over the still picture's.
+            if next.theme == .vinyl || next.theme == .cassette {
+                let holder = CALayer()
+                holder.name = "spin"
+                holder.actions = ["position": NSNull(), "bounds": NSNull()]
+                layer?.addSublayer(holder)
+                lights = [holder]
+            }
         }
         cover()
     }
@@ -105,12 +113,46 @@ public final class SceneLayerView: NSView {
 
     private func cover() {
         sheets.forEach { $0.cover(bounds.size) }
+        if let spin = lights.first(where: { $0.name == "spin" }) { place(spin); return }
         guard !lights.isEmpty else { return }
         CATransaction.begin()
         CATransaction.setDisableActions(true)
         for light in lights {
             // Overdraw both edges so the clouds never reveal a vertical seam.
             light.frame = displayed.theme == .stars ? bounds : bounds.insetBy(dx: -48, dy: 0)
+        }
+        CATransaction.commit()
+    }
+
+    /// The turning record (Vinyl) or the two reels (Cassette), each turning about its own centre.
+    private func place(_ holder: CALayer) {
+        let size = bounds.size
+        guard size.width > 0, size.height > 0 else { return }
+        let vinyl = displayed.theme == .vinyl
+        let rects = vinyl ? [RetroLayout.record(in: size)] : RetroLayout.reels(in: size)
+        // AppKit layers count from the bottom; the pictures from the top.
+        func flipped(_ r: CGRect) -> CGRect { CGRect(x: r.minX, y: size.height - r.maxY, width: r.width, height: r.height) }
+        let union = rects.dropFirst().reduce(flipped(rects[0])) { $0.union(flipped($1)) }
+        CATransaction.begin(); CATransaction.setDisableActions(true)
+        holder.frame = union
+        if holder.sublayers?.count != rects.count || holder.sublayers?.first?.bounds.width != rects[0].width {
+            holder.sublayers?.forEach { $0.removeFromSuperlayer() }
+            for _ in rects {
+                let part = CALayer()
+                part.contents = RetroLayout.image(vinyl ? RetroLayout.drawRecord : RetroLayout.drawReel, side: rects[0].width)
+                let turn = CABasicAnimation(keyPath: "transform.rotation.z")
+                turn.fromValue = 0
+                turn.toValue = -2 * Double.pi
+                turn.duration = vinyl ? 1.8 : 3     // 33⅓ turns a minute; reels a little slower.
+                turn.repeatCount = .infinity
+                turn.preferredFrameRateRange = CAFrameRateRange(minimum: 20, maximum: 30, preferred: 30)
+                part.add(turn, forKey: "turn")
+                holder.addSublayer(part)
+            }
+        }
+        for (part, rect) in zip(holder.sublayers ?? [], rects) {
+            let r = flipped(rect)
+            part.frame = CGRect(x: r.minX - union.minX, y: r.minY - union.minY, width: r.width, height: r.height)
         }
         CATransaction.commit()
     }
@@ -192,7 +234,7 @@ final class SeasonSheet: CALayer {
         case .rain: 245 + depth.speed * 4
         case .leaves: depth.speed * 1.45
         case .blossoms, .ganeshChaturthi: depth.speed * 0.87
-        case .holi, .diwali, .rakshaBandhan: depth.speed * 0.6
+        case .holi, .diwali, .rakshaBandhan, .vinyl, .cassette: depth.speed * 0.6
         default: depth.speed
         }
         fall.duration = depth.tile.height / speed
@@ -273,6 +315,9 @@ final class SeasonSheet: CALayer {
         case .holi: (0.16, 4.2)
         case .diwali, .rakshaBandhan: (0.22, 1.7)
         case .navratri: (0.3, 1.5)
+        case .vinyl: (0.12, 2.6)
+        case .cassette: (0.2, 1.6)
+        case .pixel: (0.3, 1.6)
         default: (1, 1)
         }
         for i in 0..<count(depth, intensity: intensity * density) {

@@ -23,6 +23,7 @@ public struct ThemeArt: View {
             case .stars, .aurora, .sunset: SkyArt(theme: theme, day: day, still: showsFlakes)
             case .christmas, .newYear, .diwali, .holi, .ganeshChaturthi, .navratri, .rakshaBandhan:
                 FestivalArt(festival: theme.festival!, day: day, still: showsFlakes)
+            case .vinyl, .cassette, .pixel: RetroArt(theme: theme, day: day, still: showsFlakes)
             default: Landscape(theme: theme, scene: scene, day: day, showsFlakes: showsFlakes)
             }
         }
@@ -334,6 +335,24 @@ public enum SeasonalMark {
             let c = Festival.navratriColour(night: abs(variant % 9) + 1)
             context.setFillColor(red: c[0], green: c[1], blue: c[2], alpha: 1)
             context.fillEllipse(in: CGRect(x: -0.55, y: -0.55, width: 1.1, height: 1.1))
+        case .vinyl:
+            // A music note.
+            context.setFillColor(red: 1, green: 0.86, blue: 0.62, alpha: 1)
+            context.fillEllipse(in: CGRect(x: -0.75, y: 0.2, width: 0.62, height: 0.46))
+            context.fill(CGRect(x: -0.2, y: -0.85, width: 0.13, height: 1.3))
+            context.fill(CGRect(x: -0.2, y: -0.85, width: 0.6, height: 0.16))
+        case .cassette:
+            // A neon spark, pink or blue.
+            let blue = variant.isMultiple(of: 2)
+            context.setFillColor(red: blue ? 0.35 : 1, green: blue ? 0.85 : 0.35, blue: blue ? 1 : 0.85, alpha: 1)
+            context.move(to: CGPoint(x: 0, y: -1)); context.addLine(to: CGPoint(x: 0.3, y: 0)); context.addLine(to: CGPoint(x: 0, y: 1))
+            context.addLine(to: CGPoint(x: -0.3, y: 0)); context.closePath(); context.fillPath()
+        case .pixel:
+            // A square pixel in one of five colours.
+            let colours: [(CGFloat, CGFloat, CGFloat)] = [(1, 0.95, 0.7), (0.55, 0.85, 1), (1, 0.55, 0.65), (0.6, 1, 0.6), (1, 0.8, 0.35)]
+            let c = colours[abs(variant % colours.count)]
+            context.setFillColor(red: c.0, green: c.1, blue: c.2, alpha: 1)
+            context.fill(CGRect(x: -0.6, y: -0.6, width: 1.2, height: 1.2))
         case .none, .snow, .automatic, .stars, .aurora, .sunset: break
         }
     }

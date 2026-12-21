@@ -16,6 +16,9 @@ extension VibeTheme {
         case .stars: "sparkles"
         case .aurora: "waveform.path"
         case .sunset: "sunset"
+        case .vinyl: "opticaldisc"
+        case .cassette: "recordingtape"
+        case .pixel: "square.grid.3x3.fill"
         case .christmas: "tree"
         case .newYear: "party.popper"
         case .diwali: "flame"
@@ -41,7 +44,7 @@ struct ThemesPage: View {
 
     private var current: VibeTheme { vibe.theme(on: model.today) }
     /// Sky wording (brightness, sky effects) for the skies only; festivals fall like the seasons.
-    private var sky: Bool { current.skyPalette != nil && current.festival == nil }
+    private var sky: Bool { current.skyPalette != nil && current.festival == nil && !current.isRetro }
     private var automatic: Bool { vibe.theme == .automatic }
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -50,7 +53,11 @@ struct ThemesPage: View {
         VStack(alignment: .leading, spacing: 24) {
             seasons
             choices("Seasons", themes: [.blossoms, .rain, .leaves, .snow])
-            choices("Sky", themes: [.stars, .aurora, .sunset])
+            // Side by side, so the page stays short enough to take in at once.
+            HStack(alignment: .top, spacing: 18) {
+                choices("Sky", themes: [.stars, .aurora, .sunset])
+                choices("Retro", themes: [.vinyl, .cassette, .pixel])
+            }
             festivals
             if vibe.theme != .none || vibe.festivals {
                 // Side by side when there is room, one below the other in a narrow window.
@@ -197,7 +204,7 @@ struct ThemesPage: View {
     /// The choices for the wallpaper, right below its switch.
     private var pictures: some View {
         VStack(alignment: .leading, spacing: 12) {
-            if !sky {
+            if current.skyPalette == nil {
                 HStack(alignment: .top, spacing: 10) {
                     ForEach(SnowScene.allCases) { scene in tile(scene).frame(maxWidth: .infinity) }
                 }
