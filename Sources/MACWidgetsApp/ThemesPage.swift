@@ -96,7 +96,7 @@ struct ThemesPage: View {
             Divider()
             row(.desktop, current.symbol, "Falling on the desktop", "Behind your windows. Clicks go through it.")
             Divider()
-            row(.saver, "display", "In the screen saver", "Use this scene instead of the lock screen picture.")
+            row(.saver, "display", "In the screen saver", "Use this theme instead of the saved screen saver scene.")
             Divider()
             row(.wallpaper, "photo", "As wallpaper", "Covers yours while the app runs.")
             if vibe.shows(.wallpaper) { pictures }
@@ -163,7 +163,7 @@ struct ThemesPage: View {
                 Label("Motion is paused \(rest).", systemImage: "pause.circle").font(.callout)
                     .accessibilityElement(children: .combine)
             }
-            Text("Rests \(vibe.movesOnBattery ? "" : "on battery, ")in Low Power Mode, with Reduce Motion and while the screen is locked.")
+            Text("Motion pauses \(vibe.movesOnBattery ? "" : "on battery, ")in Low Power Mode and with Reduce Motion. Locking your Mac pauses the app and desktop.")
                 .font(.callout).foregroundStyle(.quiet)
                 .fixedSize(horizontal: false, vertical: true)
         }

@@ -182,8 +182,7 @@ struct LockScreenPage: View {
     private var pictures: some View {
         VStack(alignment: .leading, spacing: 13) {
             SectionHeading(title: "Picture")
-            Text(settings.hasPicture ? "Your wallpaper on every desktop, so also behind the clock of your lock screen, and your screen saver."
-                 : "Choose one, and it becomes your wallpaper on every desktop, behind the clock of your lock screen and your screen saver.")
+            Text("When “Show all this while my Mac is locked” is on, choosing a built-in picture sets it as the wallpaper on every desktop and the lock screen.")
                 .font(.callout).foregroundStyle(.quiet).fixedSize(horizontal: false, vertical: true)
             FlowLayout(spacing: 12) {
                 tile("Your wallpaper", isChosen: !settings.hasPicture) { change { $0.hasPicture = false } } art: { Wallpaper(file: wallpaper) }
@@ -195,7 +194,7 @@ struct LockScreenPage: View {
                     }
                 }
             }
-            if settings.hasPicture, saver != .installed || isSaverChosen != true {
+            if settings.hasPicture, !vibe.shows(.saver), saver != .installed || isSaverChosen != true {
                 Label("For the screen saver, do the two steps under Screen saver below.", systemImage: "arrow.down.circle").font(.callout)
             }
             if let problem = keeper?.problem { Label(problem, systemImage: "exclamationmark.circle").font(.callout) }
@@ -215,12 +214,17 @@ struct LockScreenPage: View {
 
     // MARK: Screen saver
 
+    static func saverDescription(_ settings: LockScreenSettings, vibe: VibeSettings, on day: Day) -> String {
+        if vibe.shows(.saver) {
+            return "The screen saver follows your \(vibe.theme(on: day).name) theme. To change it, open Themes."
+        }
+        return "The screen saver uses \(settings.scene.name) and the Falling snow setting. To use a seasonal scene, open Themes."
+    }
+
     private var screenSaver: some View {
         VStack(alignment: .leading, spacing: 13) {
             SectionHeading(title: "Screen saver")
-            Text(vibe.shows(.saver)
-                 ? "The screen saver follows your \(vibe.theme(on: model.today).name) theme. Turn this off in Themes to use the lock screen picture again."
-                 : "Uses the lock screen picture and snow setting. You can also choose a seasonal scene in Themes.")
+            Text(Self.saverDescription(settings, vibe: vibe, on: model.today))
                 .font(.callout).foregroundStyle(.quiet)
             step(1, saver == .installed ? "Installed" : "Install the screen saver", isDone: saver == .installed) {
                 if saver == .installed {

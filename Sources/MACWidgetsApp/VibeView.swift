@@ -75,7 +75,7 @@ struct VibeBackdrop: View {
             let theme = vibe.theme(on: today)
             ZStack {
                 ThemeArt(theme, scene: vibe.scene, day: today, showsFlakes: rules.isPaused)
-                SceneView(theme: theme, intensity: vibe.intensity, isPaused: rules.isPaused)
+                SceneView(theme: theme, intensity: vibe.intensity, isPaused: rules.isPaused, tracksVisibility: true)
             }
             .accessibilityHidden(true)
         } else {

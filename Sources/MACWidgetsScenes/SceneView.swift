@@ -11,7 +11,10 @@ public struct SceneView: NSViewRepresentable {
     private let intensity: Double
     private let isPaused: Bool
 
-    public init(theme: VibeTheme, intensity: Double, isPaused: Bool) {
+    private let tracksVisibility: Bool
+
+    public init(theme: VibeTheme, intensity: Double, isPaused: Bool, tracksVisibility: Bool = false) {
+        self.tracksVisibility = tracksVisibility
         self.theme = theme
         self.intensity = intensity
         self.isPaused = isPaused
@@ -20,6 +23,7 @@ public struct SceneView: NSViewRepresentable {
     public func makeNSView(context: Context) -> SceneLayerView { SceneLayerView() }
 
     public func updateNSView(_ view: SceneLayerView, context: Context) {
+        view.tracksVisibility = tracksVisibility
         view.show(theme, intensity: intensity, isPaused: isPaused)
     }
 }
@@ -31,7 +35,12 @@ public final class SceneLayerView: NSView {
         var isPaused = true
     }
 
+    // Only editor windows follow occlusion. The desktop and saver have their own lifecycles.
+    var tracksVisibility = false {
+        didSet { if tracksVisibility != oldValue { followWindow() } }
+    }
     private var scene = Scene()
+    private var displayed = Scene()
     private var sheets: [SeasonSheet] = []
 
     public override init(frame: NSRect) {
@@ -46,13 +55,37 @@ public final class SceneLayerView: NSView {
     /// Clicks go to whatever is behind the scene.
     public override func hitTest(_ point: NSPoint) -> NSView? { nil }
 
+    public override func viewDidMoveToWindow() {
+        super.viewDidMoveToWindow()
+        if tracksVisibility { followWindow() }
+    }
+
+    private func followWindow() {
+        let center = NotificationCenter.default
+        let name = NSWindow.didChangeOcclusionStateNotification
+        center.removeObserver(self, name: name, object: nil)
+        if tracksVisibility, let window {
+            center.addObserver(self, selector: #selector(windowVisibilityChanged(_:)), name: name, object: window)
+        }
+        refresh()
+    }
+
     public func show(_ theme: VibeTheme, intensity: Double, isPaused: Bool) {
-        let next = Scene(theme: theme, intensity: intensity, isPaused: isPaused)
-        guard next != scene else { return }
-        scene = next
+        scene = Scene(theme: theme, intensity: intensity, isPaused: isPaused)
+        refresh()
+    }
+
+    @objc private func windowVisibilityChanged(_ notification: Notification) { refresh() }
+
+    private func refresh() {
+        var next = scene
+        if tracksVisibility, window?.occlusionState.contains(.visible) != true { next.isPaused = true }
+        guard next != displayed else { return }
+        displayed = next
         sheets.forEach { $0.removeFromSuperlayer() }
-        // A paused scene is taken away. Flakes that hang in the air would look broken.
-        sheets = isPaused || theme == .none ? [] : SeasonSheet.Depth.allCases.map { SeasonSheet($0, theme: theme, intensity: intensity) }
+        sheets = next.isPaused || next.theme == .none ? [] : SeasonSheet.Depth.allCases.map {
+            SeasonSheet($0, theme: next.theme, intensity: next.intensity)
+        }
         sheets.forEach { layer?.addSublayer($0) }
         cover()
     }

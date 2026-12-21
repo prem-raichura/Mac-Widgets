@@ -69,7 +69,7 @@ GitHub, songs, weather, Nimbus and the lock screen are set up in **Vibe**.
 
 Open **Vibe › Themes** to pick a scene or turn on **Automatic seasons**. In the Northern Hemisphere, blossoms start in March, rain in June, leaves in September and snow in December. Choose Southern to shift the calendar by six months. Switching Automatic off keeps the current scene. The app uses the month and your choice of hemisphere without looking up your location.
 
-Choose where the theme appears. Widgets keep their custom styles. The screen saver uses your lock screen picture unless you turn on **In the screen saver**. **As wallpaper** covers your wallpaper while the app runs and leaves the original in place.
+Choose where the theme appears. Widgets keep their custom styles. The screen saver uses the last built-in picture chosen in **Vibe › Lock Screen**, initially Starry night. Turn on **In the screen saver** to use your theme instead. **As wallpaper** covers your wallpaper while the app runs and leaves the original in place.
 
 ## Nimbus
 
