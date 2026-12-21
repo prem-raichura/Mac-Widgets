@@ -4,6 +4,10 @@ All notable changes to MAC Widgets. Versions follow [Semantic Versioning](https:
 
 ## Unreleased
 
+### Added
+
+- Greeting widget: says hi with your name, the date, a small clock with the time, the weather and your next goal or focus, as one sentence on the background you choose in Widget Studio. Your first name comes from your Mac account; change it in Widget Studio. It stays on your Mac.
+
 ## 2.19.1 (2026-12-21)
 
 ### Fixed

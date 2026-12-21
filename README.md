@@ -21,7 +21,8 @@ A free and native macOS app. No account needed, no ads, no tracking.
 
 ## Features
 
-- **22 widgets** for countdowns, habits, number goals, milestones, GitHub activity, music, weather, focus and moods
+- **23 widgets** for countdowns, habits, number goals, milestones, GitHub activity, music, weather, focus and moods
+- **Greeting** says hi with your name, the date, a small clock with the time, the weather and your next goal, as one sentence
 - **Nimbus** is a fluffy 3D cloud with moods and a personality you choose. It climbs windows, sits on widgets, changes shape, types along with you and sleeps on the lock screen. Try Playful or Explorer to see it chase the pointer.
 - **App reactions** include a notebook for notes and a brush for design. In code editors and terminals, Nimbus waits for you to type before bringing out its keyboard. Nimbus stays quiet for calls and video. It hides when Keynote or PowerPoint is in front, even while editing. Other full-screen apps keep the usual desktop entrance.
 - **Now Playing** for every player, in an app or in the browser
