@@ -4,6 +4,8 @@ All notable changes to MAC Widgets. Versions follow [Semantic Versioning](https:
 
 ## Unreleased
 
+## 2.19.0 (2026-12-21)
+
 ### Fixed
 
 - Security: widget buttons that change something (habits, songs, the focus timer, today's mood) now carry a secret key made once on each Mac, so another app or a web page can no longer press them through a macwidgets:// link. Links that only open a page, and the Shortcuts links for Nimbus's Focus, work as before.
