@@ -71,6 +71,8 @@ Open **Vibe › Themes** and choose a picture. **Sky** offers twinkling Stars, m
 
 **Automatic seasons** follows the calendar. In the Northern Hemisphere, blossoms start in March, rain in June, leaves in September and snow in December. Choose Southern to shift the calendar by six months. Switching Automatic off keeps the current season. Choosing a Sky picture also turns off Automatic and keeps your seasonal backdrop saved for later. The app uses the month and your choice of hemisphere without looking up your location.
 
+**Festivals** (off until you switch them on) shows Christmas, New Year, Diwali, Holi, Ganesh Chaturthi, Navratri and Raksha Bandhan on their days, then returns to your own theme. Tick only the festivals you want. Dates that move every year are built in to 2035, for New Delhi.
+
 Choose where the theme appears. Widgets keep their custom styles. The screen saver uses the last built-in picture chosen in **Vibe › Lock Screen**, initially Starry night. Turn on **In the screen saver** to use your theme instead. **As wallpaper** covers your wallpaper while the app runs and leaves the original in place.
 
 ## Nimbus

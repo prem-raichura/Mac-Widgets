@@ -88,7 +88,7 @@ public final class SceneLayerView: NSView {
         sheets = []
         lights = []
         guard !next.isPaused, next.theme != .none else { return }
-        if next.theme.skyPalette != nil {
+        if next.theme.skyPalette != nil && next.theme.festival == nil {
             lights = (0..<SkyLight.count).map { skyLight(band: $0, scene: next) }
             lights.forEach { layer?.addSublayer($0) }
         } else {
@@ -191,7 +191,8 @@ final class SeasonSheet: CALayer {
         let speed: Double = switch theme {
         case .rain: 245 + depth.speed * 4
         case .leaves: depth.speed * 1.45
-        case .blossoms: depth.speed * 0.87
+        case .blossoms, .ganeshChaturthi: depth.speed * 0.87
+        case .holi, .diwali, .rakshaBandhan: depth.speed * 0.6
         default: depth.speed
         }
         fall.duration = depth.tile.height / speed
@@ -199,11 +200,11 @@ final class SeasonSheet: CALayer {
         fall.preferredFrameRateRange = Self.frames
         glide.add(fall, forKey: "fall")
         if theme != .rain {
-            let amplitude = theme == .snow ? 9.0 : (theme == .leaves ? 39.0 : 27.0)
+            let amplitude = [.snow, .christmas].contains(theme) ? 9.0 : (theme == .leaves ? 39.0 : 27.0)
             let sway = CABasicAnimation(keyPath: "transform.translation.x")
             sway.fromValue = -amplitude
             sway.toValue = amplitude
-            sway.duration = (theme == .snow ? 300 : 125) / speed
+            sway.duration = ([.snow, .christmas].contains(theme) ? 300 : 125) / speed
             sway.autoreverses = true
             sway.repeatCount = .infinity
             sway.timingFunction = CAMediaTimingFunction(name: .easeInEaseOut)
@@ -267,6 +268,11 @@ final class SeasonSheet: CALayer {
         case .blossoms: (0.40, 1.8)
         case .leaves: (0.24, 2.55)
         case .rain: (0.92, 2.9)
+        case .ganeshChaturthi: (0.34, 2)
+        case .newYear: (0.3, 1.9)
+        case .holi: (0.16, 4.2)
+        case .diwali, .rakshaBandhan: (0.22, 1.7)
+        case .navratri: (0.3, 1.5)
         default: (1, 1)
         }
         for i in 0..<count(depth, intensity: intensity * density) {
@@ -274,7 +280,7 @@ final class SeasonSheet: CALayer {
             let x = Double.random(in: radius...(tile.width - radius), using: &numbers)
             let y = Double.random(in: 0...tile.height, using: &numbers)
             let alpha = depth.opacity * Double.random(in: 0.6...1, using: &numbers)
-            if theme != .snow {
+            if ![.snow, .christmas].contains(theme) {
                 let angle = theme == .rain ? 0.0 : Double.random(in: 0...(2 * .pi), using: &numbers)
                 for y0 in [y, y - tile.height, y + tile.height] where (-radius...(tile.height + radius)).contains(y0) {
                     SeasonalMark.draw(theme, in: context, at: CGPoint(x: x, y: y0), radius: radius,

@@ -4,6 +4,14 @@ import Foundation
 public enum VibeTheme: String, Codable, CaseIterable, Identifiable, Sendable {
     case none, blossoms, rain, leaves, snow, automatic
     case stars, aurora, sunset
+    /// Festival themes are shown only on their days, with Festivals switched on; never chosen as an everyday theme.
+    case christmas, newYear, diwali, holi, ganeshChaturthi, navratri, rakshaBandhan
+
+    /// The themes the owner can choose for every day.
+    public static let everyday: [VibeTheme] = allCases.filter { $0.festival == nil }
+
+    /// The festival this theme belongs to.
+    public var festival: Festival? { Festival(rawValue: rawValue) }
 
     /// The sky has its own colours. Preserve the owner's seasonal wallpaper choice for later.
     public var skyPalette: SnowScene? {
@@ -11,6 +19,12 @@ public enum VibeTheme: String, Codable, CaseIterable, Identifiable, Sendable {
         case .stars: .night
         case .aurora: .aurora
         case .sunset: .dawn
+        // Festivals have dark skies too, so text on them stays readable.
+        case .christmas, .newYear, .navratri: .night
+        case .diwali: .dusk
+        case .ganeshChaturthi: .forest
+        case .holi: .aurora
+        case .rakshaBandhan: .dawn
         default: nil
         }
     }
@@ -28,6 +42,7 @@ public enum VibeTheme: String, Codable, CaseIterable, Identifiable, Sendable {
         case .stars: "Stars"
         case .aurora: "Northern lights"
         case .sunset: "Sunset"
+        case .christmas, .newYear, .diwali, .holi, .ganeshChaturthi, .navratri, .rakshaBandhan: festival!.name
         }
     }
 }
@@ -74,6 +89,9 @@ public struct VibeSettings: Codable, Equatable, Sendable {
     /// Density of seasonal particles or brightness of the moving sky.
     public var intensity = 0.6
     public var movesOnBattery = false
+    /// Festival themes on their days (off until the owner switches them on), for the festivals ticked.
+    public var festivals = false
+    public var festivalChoices = Set(Festival.allCases)
 
     public init() {}
 
@@ -87,10 +105,13 @@ public struct VibeSettings: Codable, Equatable, Sendable {
         let range = Self.intensityRange
         intensity = min(range.upperBound, max(range.lowerBound, values.value(.intensity, or: standard.intensity)))
         movesOnBattery = values.value(.movesOnBattery, or: standard.movesOnBattery)
+        festivals = values.value(.festivals, or: standard.festivals)
+        festivalChoices = values.value(.festivalChoices, or: nil as [String]?).map { Set($0.compactMap(Festival.init)) } ?? standard.festivalChoices
     }
 
     /// Use the date of the picture, including future widget entries. Never replace the saved choice.
     public func theme(on day: Day) -> VibeTheme {
+        if festivals, let today = Festival.on(day), festivalChoices.contains(today.festival) { return today.festival.theme }
         guard theme == .automatic else { return theme }
         let month = (day.month - 1 + (hemisphere == .south ? 6 : 0)) % 12 + 1
         switch month {
@@ -106,11 +127,15 @@ public struct VibeSettings: Codable, Equatable, Sendable {
         theme = enabled ? .automatic : theme(on: day)
     }
 
-    public func shows(_ place: Place) -> Bool { theme != .none && places.contains(place) }
+    /// Whether a place can show a theme at all (with Festivals on, also on festival days only).
+    public func shows(_ place: Place) -> Bool { (theme != .none || festivals) && places.contains(place) }
 
-    /// Without a theme, the first switch starts the snow in that one place only.
+    /// Whether a place shows a theme on `day`.
+    public func shows(_ place: Place, on day: Day) -> Bool { theme(on: day) != .none && places.contains(place) }
+
+    /// Without a theme (and without festivals), the first switch starts the snow in that one place only.
     public mutating func set(_ place: Place, shown: Bool) {
-        if shown, theme == .none {
+        if shown, theme == .none, !festivals {
             theme = .snow
             places = [place]
         } else if shown {

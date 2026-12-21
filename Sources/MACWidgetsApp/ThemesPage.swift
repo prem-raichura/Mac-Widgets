@@ -16,6 +16,13 @@ extension VibeTheme {
         case .stars: "sparkles"
         case .aurora: "waveform.path"
         case .sunset: "sunset"
+        case .christmas: "tree"
+        case .newYear: "party.popper"
+        case .diwali: "flame"
+        case .holi: "paintpalette"
+        case .ganeshChaturthi: "sparkle"
+        case .navratri: "circle.hexagongrid"
+        case .rakshaBandhan: "heart.circle"
         }
     }
 }
@@ -31,7 +38,8 @@ struct ThemesPage: View {
     private var vibe: VibeSettings { model.data.studio.vibe }
 
     private var current: VibeTheme { vibe.theme(on: model.today) }
-    private var sky: Bool { current.skyPalette != nil }
+    /// Sky wording (brightness, sky effects) for the skies only; festivals fall like the seasons.
+    private var sky: Bool { current.skyPalette != nil && current.festival == nil }
     private var automatic: Bool { vibe.theme == .automatic }
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -41,7 +49,8 @@ struct ThemesPage: View {
             seasons
             choices("Seasons", themes: [.blossoms, .rain, .leaves, .snow])
             choices("Sky", themes: [.stars, .aurora, .sunset])
-            if vibe.theme != .none {
+            festivals
+            if vibe.theme != .none || vibe.festivals {
                 // Side by side when there is room, one below the other in a narrow window.
                 ViewThatFits(in: .horizontal) {
                     HStack(alignment: .top, spacing: 18) {
@@ -99,6 +108,50 @@ struct ThemesPage: View {
                  : "Pick a picture or let the seasons change with the calendar.")
                 .font(.callout).foregroundStyle(.quiet)
         }
+    }
+
+    // MARK: Festivals
+
+    private var festivals: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Toggle(isOn: Binding(get: { vibe.festivals }, set: { on in model.update { $0.studio.vibe.festivals = on } })) {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("Festivals").font(.headline)
+                    Text("On a festival's days its picture replaces your theme. Yours comes back the day after.")
+                        .font(.callout).foregroundStyle(.quiet)
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+            }
+            .toggleStyle(.switch)
+            if vibe.festivals {
+                ForEach(Festival.allCases) { festival in
+                    Toggle(isOn: Binding(get: { vibe.festivalChoices.contains(festival) }, set: { on in
+                        model.update { if on { $0.studio.vibe.festivalChoices.insert(festival) } else { $0.studio.vibe.festivalChoices.remove(festival) } }
+                    })) {
+                        HStack(spacing: 12) {
+                            Image(systemName: festival.theme.symbol).font(.system(size: 15)).foregroundStyle(.planner).frame(width: 22)
+                                .accessibilityHidden(true)
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text(festival.name)
+                                Text(dates(festival)).font(.callout).foregroundStyle(.quiet)
+                            }
+                        }
+                    }
+                }
+                Text("Diwali, Holi, Ganesh Chaturthi, Navratri and Raksha Bandhan move every year. Their dates are built in to \(String(Festival.lastKnownYear)), for New Delhi.")
+                    .font(.callout).foregroundStyle(.quiet).fixedSize(horizontal: false, vertical: true)
+            }
+        }
+        .frame(maxWidth: 560, alignment: .leading)
+    }
+
+    /// "Next: 27–31 October 2027" (or "Today" while it lasts), with its days in words.
+    private func dates(_ festival: Festival) -> String {
+        guard let days = Festival.next(festival, from: model.today) else { return "\(festival.days). Dates known to \(String(Festival.lastKnownYear))." }
+        func text(_ day: Day) -> String { day.startOfDay().formatted(.dateTime.day().month(.wide)) }
+        let span = days.lowerBound == days.upperBound ? text(days.lowerBound) : "\(text(days.lowerBound)) – \(text(days.upperBound))"
+        let when = days.contains(model.today) ? "Now" : "Next"
+        return "\(when): \(span) \(String(days.lowerBound.year)) · \(festival.days)"
     }
 
     // MARK: Show it

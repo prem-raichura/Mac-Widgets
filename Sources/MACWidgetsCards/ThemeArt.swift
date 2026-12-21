@@ -21,6 +21,8 @@ public struct ThemeArt: View {
             switch theme {
             case .none: Color.clear
             case .stars, .aurora, .sunset: SkyArt(theme: theme, day: day, still: showsFlakes)
+            case .christmas, .newYear, .diwali, .holi, .ganeshChaturthi, .navratri, .rakshaBandhan:
+                FestivalArt(festival: theme.festival!, day: day, still: showsFlakes)
             default: Landscape(theme: theme, scene: scene, day: day, showsFlakes: showsFlakes)
             }
         }
@@ -295,6 +297,43 @@ public enum SeasonalMark {
             context.move(to: CGPoint(x: 0, y: 0.97))
             context.addLine(to: CGPoint(x: 0, y: -0.66))
             context.strokePath()
+        case .christmas:
+            context.setFillColor(red: 1, green: 1, blue: 1, alpha: 0.9)
+            context.fillEllipse(in: CGRect(x: -0.6, y: -0.6, width: 1.2, height: 1.2))
+        case .newYear:
+            // Confetti.
+            let colours: [(CGFloat, CGFloat, CGFloat)] = [(1, 0.35, 0.45), (1, 0.82, 0.25), (0.35, 0.75, 1), (0.55, 0.9, 0.45), (0.85, 0.5, 1)]
+            let c = colours[abs(variant % colours.count)]
+            context.setFillColor(red: c.0, green: c.1, blue: c.2, alpha: 1)
+            context.fill(CGRect(x: -0.55, y: -0.28, width: 1.1, height: 0.56))
+        case .diwali, .rakshaBandhan:
+            // A golden spark (Diwali) or a glint of gold and pink (Raksha Bandhan).
+            let pink = theme == .rakshaBandhan && variant.isMultiple(of: 3)
+            context.setFillColor(red: 1, green: pink ? 0.5 : 0.82, blue: pink ? 0.7 : 0.35, alpha: 1)
+            context.move(to: CGPoint(x: 0, y: -1))
+            for (x, y) in [(0.22, -0.22), (1, 0), (0.22, 0.22), (0, 1), (-0.22, 0.22), (-1, 0), (-0.22, -0.22)] {
+                context.addLine(to: CGPoint(x: x, y: y))
+            }
+            context.fillPath()
+        case .holi:
+            // A soft puff of colour.
+            let colours: [(CGFloat, CGFloat, CGFloat)] = [(1, 0.3, 0.6), (1, 0.82, 0.2), (0.25, 0.8, 0.45), (0.3, 0.55, 1), (0.7, 0.35, 0.95), (1, 0.5, 0.2)]
+            let c = colours[abs(variant % colours.count)]
+            for (r, a) in [(1.0, 0.25), (0.7, 0.45), (0.42, 0.8)] as [(CGFloat, CGFloat)] {
+                context.setFillColor(red: c.0, green: c.1, blue: c.2, alpha: a)
+                context.fillEllipse(in: CGRect(x: -r, y: -r, width: r * 2, height: r * 2))
+            }
+        case .ganeshChaturthi:
+            // A marigold petal.
+            context.setFillColor(red: 1, green: variant.isMultiple(of: 2) ? 0.55 : 0.76, blue: 0.08, alpha: 1)
+            context.move(to: CGPoint(x: 0, y: 0.94))
+            context.addCurve(to: CGPoint(x: 0, y: -0.94), control1: CGPoint(x: -0.9, y: 0.4), control2: CGPoint(x: -0.7, y: -0.8))
+            context.addCurve(to: CGPoint(x: 0, y: 0.94), control1: CGPoint(x: 0.7, y: -0.8), control2: CGPoint(x: 0.9, y: 0.4))
+            context.fillPath()
+        case .navratri:
+            let c = Festival.navratriColour(night: abs(variant % 9) + 1)
+            context.setFillColor(red: c[0], green: c[1], blue: c[2], alpha: 1)
+            context.fillEllipse(in: CGRect(x: -0.55, y: -0.55, width: 1.1, height: 1.1))
         case .none, .snow, .automatic, .stars, .aurora, .sunset: break
         }
     }
