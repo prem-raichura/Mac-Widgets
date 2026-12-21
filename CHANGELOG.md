@@ -4,6 +4,8 @@ All notable changes to MAC Widgets. Versions follow [Semantic Versioning](https:
 
 ## Unreleased
 
+## 2.18.0 (2026-12-21)
+
 ### Added
 
 - Retro in Vibe › Themes: Vinyl (a turntable whose record spins, with music notes drifting down), Cassette (a synthwave sunset with a cassette whose reels turn) and Pixel (an 8-bit landscape with falling pixels). While a retro theme shows, the song cover in the Now Playing widget and on the Songs page matches it: the label of a record, a cassette's label, or big pixels.
