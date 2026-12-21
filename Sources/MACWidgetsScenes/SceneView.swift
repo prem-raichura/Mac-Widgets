@@ -42,6 +42,7 @@ public final class SceneLayerView: NSView {
     private var scene = Scene()
     private var displayed = Scene()
     private var sheets: [SeasonSheet] = []
+    private var lights: [CALayer] = []
 
     public override init(frame: NSRect) {
         super.init(frame: frame)
@@ -83,10 +84,17 @@ public final class SceneLayerView: NSView {
         guard next != displayed else { return }
         displayed = next
         sheets.forEach { $0.removeFromSuperlayer() }
-        sheets = next.isPaused || next.theme == .none ? [] : SeasonSheet.Depth.allCases.map {
-            SeasonSheet($0, theme: next.theme, intensity: next.intensity)
+        lights.forEach { $0.removeFromSuperlayer() }
+        sheets = []
+        lights = []
+        guard !next.isPaused, next.theme != .none else { return }
+        if next.theme.skyPalette != nil {
+            lights = (0..<SkyLight.count).map { skyLight(band: $0, scene: next) }
+            lights.forEach { layer?.addSublayer($0) }
+        } else {
+            sheets = SeasonSheet.Depth.allCases.map { SeasonSheet($0, theme: next.theme, intensity: next.intensity) }
+            sheets.forEach { layer?.addSublayer($0) }
         }
-        sheets.forEach { layer?.addSublayer($0) }
         cover()
     }
 
@@ -95,7 +103,49 @@ public final class SceneLayerView: NSView {
         cover()
     }
 
-    private func cover() { sheets.forEach { $0.cover(bounds.size) } }
+    private func cover() {
+        sheets.forEach { $0.cover(bounds.size) }
+        guard !lights.isEmpty else { return }
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        for light in lights {
+            // Overdraw both edges so the clouds never reveal a vertical seam.
+            light.frame = displayed.theme == .stars ? bounds : bounds.insetBy(dx: -48, dy: 0)
+        }
+        CATransaction.commit()
+    }
+
+    /// Render each transparent layer once. Only the compositor changes its brightness and position.
+    private func skyLight(band: Int, scene: Scene) -> CALayer {
+        let layer = CALayer()
+        let view = SkyLight(theme: scene.theme, band: band).frame(width: 1440, height: 900)
+        layer.contents = ImageRenderer(content: view).cgImage
+        let stars = scene.theme == .stars
+        let sunset = scene.theme == .sunset
+        let index = Double(band)
+        func animate(_ key: String, path: String, from: Double, to: Double, duration: Double) {
+            let animation = CABasicAnimation(keyPath: path)
+            animation.fromValue = from
+            animation.toValue = to
+            animation.duration = duration
+            animation.autoreverses = true
+            animation.repeatCount = .infinity
+            animation.timingFunction = CAMediaTimingFunction(name: .easeInEaseOut)
+            animation.preferredFrameRateRange = CAFrameRateRange(minimum: 12, maximum: 30, preferred: 24)
+            layer.add(animation, forKey: key)
+        }
+        let high = scene.intensity
+        let low = high * (stars ? 0.14 : (sunset ? 0.64 : 0.32))
+        let reverse = band.isMultiple(of: 2)
+        animate("light", path: "opacity", from: reverse ? high : low, to: reverse ? low : high,
+                duration: (stars ? 2.1 : 6.5) + index * 1.3)
+        if !stars {
+            let travel = (reverse ? 1.0 : -1.0) * (22 + 10 * index)
+            animate("drift", path: "transform.translation.x", from: -travel, to: travel,
+                    duration: (sunset ? 22 : 10) + 3 * index)
+        }
+        return layer
+    }
 }
 
 /// A seamless sheet of petals, raindrops, leaves or snow. Core Animation moves the whole sheet.

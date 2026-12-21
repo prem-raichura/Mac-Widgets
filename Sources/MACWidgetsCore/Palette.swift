@@ -35,7 +35,7 @@ public extension Song {
 
 public extension VibeSettings {
     /// From the sky down to the ground. Empty without a theme.
-    var colors: [Color] { theme == .none ? [] : scene.colors }
+    var colors: [Color] { theme == .none ? [] : (theme.skyPalette ?? scene).colors }
 }
 
 public struct PlannerStyle: ShapeStyle {

@@ -20,6 +20,7 @@ public struct ThemeArt: View {
         Group {
             switch theme {
             case .none: Color.clear
+            case .stars, .aurora, .sunset: SkyArt(theme: theme, day: day, still: showsFlakes)
             default: Landscape(theme: theme, scene: scene, day: day, showsFlakes: showsFlakes)
             }
         }
@@ -294,7 +295,7 @@ public enum SeasonalMark {
             context.move(to: CGPoint(x: 0, y: 0.97))
             context.addLine(to: CGPoint(x: 0, y: -0.66))
             context.strokePath()
-        case .none, .snow, .automatic: break
+        case .none, .snow, .automatic, .stars, .aurora, .sunset: break
         }
     }
 }

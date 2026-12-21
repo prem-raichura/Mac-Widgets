@@ -3,6 +3,17 @@ import Foundation
 /// Colours, art and movement for the Vibe area, the desktop and the widgets. `none` leaves everything as it is.
 public enum VibeTheme: String, Codable, CaseIterable, Identifiable, Sendable {
     case none, blossoms, rain, leaves, snow, automatic
+    case stars, aurora, sunset
+
+    /// The sky has its own colours. Preserve the owner's seasonal wallpaper choice for later.
+    public var skyPalette: SnowScene? {
+        switch self {
+        case .stars: .night
+        case .aurora: .aurora
+        case .sunset: .dawn
+        default: nil
+        }
+    }
 
     public var id: String { rawValue }
 
@@ -14,6 +25,9 @@ public enum VibeTheme: String, Codable, CaseIterable, Identifiable, Sendable {
         case .rain: "Rain"
         case .leaves: "Leaves"
         case .automatic: "Automatic"
+        case .stars: "Stars"
+        case .aurora: "Northern lights"
+        case .sunset: "Sunset"
         }
     }
 }
@@ -57,7 +71,7 @@ public struct VibeSettings: Codable, Equatable, Sendable {
     public var hemisphere = Hemisphere.north
     public var scene = SnowScene.dusk
     public var places: Set<Place> = [.app, .widgets]
-    /// How much falls, from a few flakes to a lot.
+    /// Density of seasonal particles or brightness of the moving sky.
     public var intensity = 0.6
     public var movesOnBattery = false
 

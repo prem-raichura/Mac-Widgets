@@ -13,6 +13,9 @@ extension VibeTheme {
         case .leaves: "leaf"
         case .snow: "snowflake"
         case .automatic: "calendar"
+        case .stars: "sparkles"
+        case .aurora: "waveform.path"
+        case .sunset: "sunset"
         }
     }
 }
@@ -28,6 +31,7 @@ struct ThemesPage: View {
     private var vibe: VibeSettings { model.data.studio.vibe }
 
     private var current: VibeTheme { vibe.theme(on: model.today) }
+    private var sky: Bool { current.skyPalette != nil }
     private var automatic: Bool { vibe.theme == .automatic }
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -35,9 +39,8 @@ struct ThemesPage: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 24) {
             seasons
-            HStack(alignment: .top, spacing: 12) {
-                ForEach(VibeTheme.allCases.filter { $0 != .automatic }) { theme in tile(theme) }
-            }
+            choices("Seasons", themes: [.blossoms, .rain, .leaves, .snow])
+            choices("Sky", themes: [.stars, .aurora, .sunset])
             if vibe.theme != .none {
                 // Side by side when there is room, one below the other in a narrow window.
                 ViewThatFits(in: .horizontal) {
@@ -57,6 +60,15 @@ struct ThemesPage: View {
         .animation(reduceMotion ? nil : .smooth(duration: 0.25), value: vibe)
     }
 
+    private func choices(_ title: String, themes: [VibeTheme]) -> some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Text(title).font(.headline).accessibilityAddTraits(.isHeader)
+            HStack(alignment: .top, spacing: 14) {
+                ForEach(themes) { theme in tile(theme) }
+            }
+        }
+    }
+
     private var seasons: some View {
         VStack(alignment: .leading, spacing: 8) {
             HStack(spacing: 12) {
@@ -66,7 +78,6 @@ struct ThemesPage: View {
                 }))
                 .toggleStyle(.switch)
                 .font(.headline)
-                Spacer()
                 if automatic {
                     Picker("Hemisphere", selection: Binding(get: { vibe.hemisphere }, set: { choice in
                         model.update { $0.studio.vibe.hemisphere = choice }
@@ -77,10 +88,15 @@ struct ThemesPage: View {
                     .pickerStyle(.segmented)
                     .fixedSize()
                 }
+                Spacer(minLength: 0)
+                Button(vibe.theme == .none ? "No theme" : "Turn off theme", systemImage: "circle.slash") {
+                    model.update { $0.studio.vibe.theme = .none }
+                }
+                .disabled(vibe.theme == .none)
             }
             Text(automatic
                  ? "Showing \(current.name) this month. Choose a picture to keep that theme all year."
-                 : "Choose a theme or let it change with the seasons in your hemisphere.")
+                 : "Pick a picture or let the seasons change with the calendar.")
                 .font(.callout).foregroundStyle(.quiet)
         }
     }
@@ -94,9 +110,9 @@ struct ThemesPage: View {
             Divider()
             row(.widgets, "square.grid.2x2", "On widgets", "A still picture. Widgets with their own style keep it.")
             Divider()
-            row(.desktop, current.symbol, "Falling on the desktop", "Behind your windows. Clicks go through it.")
+            row(.desktop, current.symbol, sky ? "Sky effects on the desktop" : "Falling on the desktop", "Behind your windows. Clicks go through it.")
             Divider()
-            row(.saver, "display", "In the screen saver", "Use this theme instead of the saved screen saver scene.")
+            row(.saver, "display", "In the screen saver", "Use this theme in place of the saved scene.")
             Divider()
             row(.wallpaper, "photo", "As wallpaper", "Covers yours while the app runs.")
             if vibe.shows(.wallpaper) { pictures }
@@ -122,8 +138,10 @@ struct ThemesPage: View {
     /// The choices for the wallpaper, right below its switch.
     private var pictures: some View {
         VStack(alignment: .leading, spacing: 12) {
-            HStack(alignment: .top, spacing: 10) {
-                ForEach(SnowScene.allCases) { scene in tile(scene).frame(maxWidth: .infinity) }
+            if !sky {
+                HStack(alignment: .top, spacing: 10) {
+                    ForEach(SnowScene.allCases) { scene in tile(scene).frame(maxWidth: .infinity) }
+                }
             }
             HStack(spacing: 10) {
                 Button("Save picture…", action: savePicture)
@@ -140,12 +158,12 @@ struct ThemesPage: View {
         VStack(alignment: .leading, spacing: 13) {
             SectionHeading(title: "Movement")
             VStack(alignment: .leading, spacing: 5) {
-                Text("Amount")
+                Text(sky ? "Brightness" : "Amount")
                 Slider(value: Binding(get: { intensity ?? vibe.intensity }, set: { intensity = $0 }),
-                       in: VibeSettings.intensityRange) { Text("Amount") } minimumValueLabel: {
-                    Text("Few").font(.callout).foregroundStyle(.quiet)
+                       in: VibeSettings.intensityRange) { Text(sky ? "Brightness" : "Amount") } minimumValueLabel: {
+                    Text(sky ? "Soft" : "Few").font(.callout).foregroundStyle(.quiet)
                 } maximumValueLabel: {
-                    Text("Many").font(.callout).foregroundStyle(.quiet)
+                    Text(sky ? "Bright" : "Many").font(.callout).foregroundStyle(.quiet)
                 }
                 .labelsHidden()
                 .task(id: intensity) {
@@ -206,7 +224,7 @@ struct ThemesPage: View {
         renderer.scale = screen?.backingScaleFactor ?? 2
         let panel = NSSavePanel()
         panel.allowedContentTypes = [.png]
-        panel.nameFieldStringValue = "\(current.name) \(vibe.scene.name).png"
+        panel.nameFieldStringValue = sky ? "\(current.name).png" : "\(current.name) \(vibe.scene.name).png"
         guard panel.runModal() == .OK, let url = panel.url else { return }
         do {
             guard let image = renderer.cgImage, let data = NSBitmapImageRep(cgImage: image).representation(using: .png, properties: [:]) else {
@@ -234,20 +252,12 @@ struct ThemesPage: View {
         let isChosen = theme == current
         return Button { model.update { $0.studio.vibe.theme = theme } } label: {
             VStack(alignment: .leading, spacing: 8) {
-                ZStack {
-                    if theme == .none {
-                        Color(nsColor: .windowBackgroundColor)
-                            .aspectRatio(1.6, contentMode: .fit)
-                            .overlay { Image(systemName: "circle.slash").font(.title).foregroundStyle(.quiet) }
-                    } else {
-                        thumbnail(theme, scene: vibe.scene)
+                thumbnail(theme, scene: vibe.scene)
+                    .clipShape(.rect(cornerRadius: 16))
+                    .overlay {
+                        RoundedRectangle(cornerRadius: 16)
+                            .strokeBorder(isChosen ? AnyShapeStyle(.planner) : AnyShapeStyle(.primary.opacity(0.14)), lineWidth: isChosen ? 2.5 : 1)
                     }
-                }
-                .clipShape(.rect(cornerRadius: 16))
-                .overlay {
-                    RoundedRectangle(cornerRadius: 16)
-                        .strokeBorder(isChosen ? AnyShapeStyle(.planner) : AnyShapeStyle(.primary.opacity(0.14)), lineWidth: isChosen ? 2.5 : 1)
-                }
                 HStack(spacing: 6) {
                     Text(theme.name).font(.body.weight(.medium))
                     if isChosen { Image(systemName: "checkmark").font(.system(size: 11, weight: .bold)).foregroundStyle(.planner) }
