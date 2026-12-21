@@ -168,7 +168,7 @@ public struct WidgetCard: View {
         case .streak: HabitView(entry: entry, family: family)
         case .number: NumberView(entry: entry, family: family)
         case .today: TodaySummary(entry: entry, family: family)
-        case .greeting: GreetingCard(entry: entry)
+        case .greeting: GreetingCard(entry: entry, hasLinks: !preview)
         case .year: YearView(today: entry.today, family: family)
         case .list: GoalListView(entry: entry, family: family)
         case .deadlines: WeeklyDeadlines(entry: entry, family: family)

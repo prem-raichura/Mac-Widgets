@@ -5,6 +5,8 @@ import WidgetKit
 /// Says hi as a sentence: "hi Prem [DEC|21] Mon / It's (clock) 10:43 and [22°C] / GATE in [47 days]".
 struct GreetingCard: View {
     let entry: GoalEntry
+    /// Off in the app, where a click on the card opens Widget Studio, and pictures cannot draw links.
+    let hasLinks: Bool
     @Environment(\.widgetRenderingMode) private var mode
 
     var body: some View {
@@ -33,7 +35,7 @@ struct GreetingCard: View {
                 ClockFace(hands: greeting.hands).frame(width: 26, height: 26)
                 Text(greeting.time).cardFont(20, emphasis: true).monospacedDigit()
                 Text("and").cardFont(20, emphasis: true)
-                Link(destination: DeepLink.vibe(.weather).url) {
+                link(.vibe(.weather)) {
                     Chip(greeting.weather?.text ?? "–°", symbol: greeting.weather?.symbol,
                          fill: Color(red: 0.94, green: 0.33, blue: 0.12), isFullColor: isFullColor)
                 }
@@ -44,10 +46,14 @@ struct GreetingCard: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 
+    @ViewBuilder private func link(_ target: DeepLink, @ViewBuilder _ label: () -> some View) -> some View {
+        if hasLinks { Link(destination: target.url, label: label) } else { label() }
+    }
+
     @ViewBuilder private func line(_ third: GreetingThird) -> some View {
         switch third {
         case .goal(_, let title, let days):
-            Link(destination: DeepLink.show(.dates).url) {
+            link(.show(.dates)) {
                 HStack(spacing: 7) {
                     Text(title).cardFont(17, emphasis: true).truncationMode(.tail)
                     if days > 0 { Text("in").cardFont(17) }
@@ -55,7 +61,7 @@ struct GreetingCard: View {
                 }
             }
         case .focus(let minutes):
-            Link(destination: DeepLink.vibe(.focus).url) {
+            link(.vibe(.focus)) {
                 HStack(spacing: 7) {
                     Text("Focus").cardFont(17, emphasis: true)
                     Chip("\(minutes) min", fill: PlannerStyle.planner, isFullColor: isFullColor)
@@ -101,6 +107,10 @@ private struct ClockFace: View {
     var body: some View {
         ZStack {
             Circle().fill(.primary.opacity(0.12)).overlay(Circle().strokeBorder(.primary.opacity(0.35), lineWidth: 1))
+            ForEach(0..<12, id: \.self) { mark in
+                Capsule().fill(.primary.opacity(mark % 3 == 0 ? 0.7 : 0.4)).frame(width: 1, height: mark % 3 == 0 ? 3 : 2)
+                    .offset(y: -10).rotationEffect(.degrees(Double(mark) * 30))
+            }
             hand(length: 7, width: 2, angle: hands.hourAngle)
             hand(length: 10, width: 1.3, angle: hands.minuteAngle)
             Circle().fill(.primary).frame(width: 2.5, height: 2.5)
