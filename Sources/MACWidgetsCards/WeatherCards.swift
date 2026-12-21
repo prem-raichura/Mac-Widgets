@@ -2,7 +2,7 @@ import MACWidgetsCore
 import SwiftUI
 import WidgetKit
 
-private func degrees(_ value: Double) -> String { "\(Int(value.rounded()))°" }
+private func degrees(_ value: Double) -> String { Weather.wholeDegrees(value).map { "\($0)°" } ?? "–°" }
 
 private extension Weather {
     func time(_ date: Date, _ style: Date.FormatStyle) -> String {

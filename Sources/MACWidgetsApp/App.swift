@@ -3,6 +3,7 @@ import MACWidgetsCore
 import MACWidgetsScenes
 import SwiftUI
 import UserNotifications
+import WidgetKit
 
 @main
 struct MACWidgetsApp: App {
@@ -90,6 +91,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
     private var editor: NSWindow?
 
     private var receivedLink = false
+
+    /// Before any link arrives: widget buttons that change something carry this Mac's key. Made once, after which
+    /// the widgets draw again to get it.
+    func applicationWillFinishLaunching(_ notification: Notification) {
+        if LinkKey.current() == nil, (try? LinkKey.prepare()) != nil { WidgetCenter.shared.reloadAllTimelines() }
+    }
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         model.showStartupProblem()
@@ -217,7 +224,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
     func application(_ application: NSApplication, open urls: [URL]) {
         receivedLink = true
         for url in urls {
-            switch DeepLink(url: url) {
+            // Any app or web page can open these links. Without this Mac's key, a link can only open a page.
+            switch DeepLink(url: url, trusting: LinkKey.current()) {
             case .open: openEditor()
             case .show(let section):
                 model.show(section)

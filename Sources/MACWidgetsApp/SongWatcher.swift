@@ -1,6 +1,7 @@
 import AppKit
 import MACWidgetsCore
 import Observation
+import Security
 import WidgetKit
 
 /// Says what is playing, one line of JSON at a time, and takes commands.
@@ -9,6 +10,35 @@ protocol MediaSource: Sendable {
     func start(line: @escaping @Sendable (Data) -> Void, end: @escaping @Sendable (_ canRetry: Bool) -> Void)
     func send(_ word: String)
     func stop()
+}
+
+/// Whether the app's folder on disk is still exactly what the running app was signed with.
+enum BundleSeal {
+    /// Changed code in the folder breaks the seal. Signing the folder again gives it another fingerprint than the
+    /// running app's, and macOS gives that app none of what the person allowed this one.
+    static func runningAppIsIntact() -> Bool {
+        guard let fingerprint = runningFingerprint() else { return false }
+        return isIntact(Bundle.main.bundleURL, cdhash: fingerprint)
+    }
+
+    /// Every file and every nested piece of code in `bundle` matches its seal, and the seal is the one with `cdhash`.
+    static func isIntact(_ bundle: URL, cdhash: Data) -> Bool {
+        var code: SecStaticCode?, requirement: SecRequirement?
+        let text = "cdhash H\"\(cdhash.map { String(format: "%02x", $0) }.joined())\""
+        guard SecStaticCodeCreateWithPath(bundle as CFURL, [], &code) == errSecSuccess, let code,
+              SecRequirementCreateWithString(text as CFString, [], &requirement) == errSecSuccess, let requirement else { return false }
+        // The slice for this Mac: the one that runs, and the one `cdhash` belongs to.
+        let flags = SecCSFlags(rawValue: kSecCSCheckNestedCode)
+        return SecStaticCodeCheckValidity(code, flags, requirement) == errSecSuccess
+    }
+
+    /// Of the code running now, as macOS knows it, not as the file on disk says.
+    private static func runningFingerprint() -> Data? {
+        var me: SecCode?, info: CFDictionary?
+        guard SecCodeCopySelf([], &me) == errSecSuccess, let me,
+              SecCodeCopySigningInformation(unsafeBitCast(me, to: SecStaticCode.self), [], &info) == errSecSuccess else { return nil }
+        return (info as? [String: Any])?[kSecCodeInfoUnique as String] as? Data
+    }
 }
 
 /// Runs the bridge in Apple's perl. See MediaBridge.m for the reason.
@@ -25,11 +55,20 @@ final class MediaBridgeProcess: MediaSource, @unchecked Sendable {
     private var process: Process?
     private var input: FileHandle?
     private var rest = Data()
+    private let library: URL?
+    private let trusted: @Sendable () -> Bool
+
+    /// The bridge runs as part of the app, with what macOS allows the app. So it starts only while the app on disk
+    /// is still exactly what was signed: never with a library that another program put in its place.
+    init(library: URL? = Bundle.main.privateFrameworksURL?.appending(path: "MediaBridge.so"),
+         trusted: @escaping @Sendable () -> Bool = BundleSeal.runningAppIsIntact) {
+        self.library = library
+        self.trusted = trusted
+    }
 
     func start(line: @escaping @Sendable (Data) -> Void, end: @escaping @Sendable (Bool) -> Void) {
         stop()
-        guard let library = Bundle.main.privateFrameworksURL?.appending(path: "MediaBridge.so"),
-              FileManager.default.fileExists(atPath: library.path) else { return end(false) }
+        guard let library, FileManager.default.fileExists(atPath: library.path), trusted() else { return end(false) }
         // Writing to a bridge that has just ended must not end the app.
         signal(SIGPIPE, SIG_IGN)
         let new = Process(), output = Pipe(), commands = Pipe()

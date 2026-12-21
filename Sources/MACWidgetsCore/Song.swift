@@ -43,7 +43,7 @@ public struct Song: Codable, Equatable, Sendable {
 
     /// From its beginning to its end, so that a widget can move the bar by itself.
     public var span: ClosedRange<Date>? {
-        guard isPlaying, let duration, duration > position else { return nil }
+        guard isPlaying, let duration, duration > 0, duration > position else { return nil }
         return start...start.addingTimeInterval(duration / speed)
     }
 

@@ -17,7 +17,35 @@ public enum DeepLink: Equatable, Sendable {
 
     private static let scheme = "macwidgets"
 
-    public var url: URL {
+    /// Links that change something carry the app's own key, so that another app or a web page cannot press those
+    /// buttons. Opening a page, and the Shortcuts links for Nimbus's Focus that people copy from the app, need none.
+    public var needsKey: Bool {
+        switch self {
+        case .markHabitDone, .song, .focus, .mood: true
+        case .open, .show, .vibe, .studio, .petFocus: false
+        }
+    }
+
+    /// The link with this Mac's key where it needs one.
+    public var url: URL { url(key: needsKey ? LinkKey.current() : nil) }
+
+    public func url(key: String?) -> URL {
+        guard needsKey, let key, var parts = URLComponents(url: base, resolvingAgainstBaseURL: false) else { return base }
+        parts.queryItems = [URLQueryItem(name: "key", value: key)]
+        return parts.url ?? base
+    }
+
+    /// The link when it may be followed: one that changes something must carry `key`, the app's own.
+    public init?(url: URL, trusting key: String?) {
+        guard let link = DeepLink(url: url) else { return nil }
+        if link.needsKey {
+            let given = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems?.first { $0.name == "key" }?.value
+            guard let key, let given, LinkKey.matches(given, key) else { return nil }
+        }
+        self = link
+    }
+
+    private var base: URL {
         switch self {
         case .open: URL(string: "\(Self.scheme)://open")!
         case .show(let section): URL(string: "\(Self.scheme)://open/\(section.rawValue)")!
@@ -64,5 +92,48 @@ public enum DeepLink: Equatable, Sendable {
         default:
             return nil
         }
+    }
+}
+
+/// A secret made once on each Mac and kept in the app's folder. The widgets can read it; another app in its sandbox,
+/// or a web page, cannot. Links that change something carry it.
+public enum LinkKey {
+    static let fileName = "link-key"
+    private static let lock = NSLock()
+    nonisolated(unsafe) private static var known: [String: String] = [:]
+
+    /// The key the app made, or nil before the app has run once.
+    public static func current(in directory: URL = Store.defaultDirectory) -> String? {
+        if let key = lock.withLock({ known[directory.path] }) { return key }
+        guard let text = try? String(contentsOf: directory.appending(path: fileName), encoding: .utf8), isWellFormed(text) else {
+            return nil
+        }
+        lock.withLock { known[directory.path] = text }
+        return text
+    }
+
+    /// Made by the app when there is none yet, readable only by the person who uses the Mac.
+    @discardableResult
+    public static func prepare(in directory: URL = Store.defaultDirectory) throws -> String {
+        if let key = current(in: directory) { return key }
+        var generator = SystemRandomNumberGenerator()
+        let key = (0..<32).map { _ in String(format: "%02x", UInt8.random(in: .min ... .max, using: &generator)) }.joined()
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        let file = directory.appending(path: fileName)
+        guard FileManager.default.createFile(atPath: file.path, contents: Data(key.utf8)) else {
+            throw CocoaError(.fileWriteUnknown, userInfo: [NSFilePathErrorKey: file.path])
+        }
+        try FileManager.default.setAttributes([.posixPermissions: 0o600], ofItemAtPath: file.path)
+        lock.withLock { known[directory.path] = key }
+        return key
+    }
+
+    static func isWellFormed(_ text: String) -> Bool { text.utf8.count == 64 && text.allSatisfy(\.isHexDigit) }
+
+    /// Takes as long for every wrong key, whichever character is wrong.
+    static func matches(_ given: String, _ key: String) -> Bool {
+        let a = Array(given.utf8), b = Array(key.utf8)
+        guard a.count == b.count else { return false }
+        return zip(a, b).reduce(0) { $0 | ($1.0 ^ $1.1) } == 0
     }
 }

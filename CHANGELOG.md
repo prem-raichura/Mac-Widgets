@@ -4,6 +4,13 @@ All notable changes to MAC Widgets. Versions follow [Semantic Versioning](https:
 
 ## Unreleased
 
+### Fixed
+
+- Security: widget buttons that change something (habits, songs, the focus timer, today's mood) now carry a secret key made once on each Mac, so another app or a web page can no longer press them through a macwidgets:// link. Links that only open a page, and the Shortcuts links for Nimbus's Focus, work as before.
+- Security: the Now Playing helper starts only while the installed app is exactly as it was signed, so a program that swaps the helper cannot borrow the app's permissions.
+- A broken answer from the weather service can no longer crash the weather widget: impossible temperatures are left out.
+- A damaged song file can no longer crash the Now Playing widget.
+
 ## 2.18.0 (2026-12-21)
 
 ### Added

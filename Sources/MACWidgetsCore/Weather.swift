@@ -168,7 +168,8 @@ public struct Weather: Codable, Equatable, Sendable {
     public init(forecast data: Data, place: WeatherPlace, unit: TemperatureUnit, fetchedAt: Date) throws {
         let answer = try JSONDecoder().decode(Answer.self, from: data)
         if answer.error == true { throw WeatherProblem.service(answer.reason ?? "") }
-        guard let current = answer.current, let temperature = current.temperature_2m, let code = current.weather_code else {
+        guard let current = answer.current, let temperature = current.temperature_2m, Self.isPossible(temperature),
+              let code = current.weather_code else {
             throw WeatherProblem.unreadable
         }
         self.place = place.name
@@ -181,18 +182,28 @@ public struct Weather: Codable, Equatable, Sendable {
         isDay = current.is_day != 0
         let hourly = answer.hourly, times = hourly?.time ?? []
         hours = times.indices.compactMap { index in
-            guard let temperature = hourly?.temperature_2m?[safe: index] ?? nil, let code = hourly?.weather_code?[safe: index] ?? nil,
+            guard let temperature = hourly?.temperature_2m?[safe: index] ?? nil, Self.isPossible(temperature),
+                  let code = hourly?.weather_code?[safe: index] ?? nil,
                   let day = hourly?.is_day?[safe: index] ?? nil else { return nil }
             return Hour(time: Date(timeIntervalSince1970: times[index]), temperature: temperature, code: code, isDay: day != 0)
         }
         let daily = answer.daily, dates = daily?.time ?? []
         days = dates.indices.compactMap { index in
             guard let high = daily?.temperature_2m_max?[safe: index] ?? nil, let low = daily?.temperature_2m_min?[safe: index] ?? nil,
-                  let code = daily?.weather_code?[safe: index] ?? nil else { return nil }
+                  Self.isPossible(high), Self.isPossible(low), let code = daily?.weather_code?[safe: index] ?? nil else { return nil }
             let rise = daily?.sunrise?[safe: index] ?? nil, set = daily?.sunset?[safe: index] ?? nil
             return Forecast(date: Date(timeIntervalSince1970: dates[index]), high: high, low: low, code: code,
                             sunrise: rise.map(Date.init(timeIntervalSince1970:)), sunset: set.map(Date.init(timeIntervalSince1970:)))
         }
+    }
+
+    /// Earth's records lie well inside this in both units, so anything outside it is a broken or hostile answer.
+    private static func isPossible(_ temperature: Double) -> Bool { (-200...200).contains(temperature) }
+
+    /// A temperature as a whole number, or nil when it cannot be one (a broken value kept on disk must not crash a widget).
+    public static func wholeDegrees(_ temperature: Double) -> Int? {
+        guard temperature.isFinite, abs(temperature) < 1_000_000 else { return nil }
+        return Int(temperature.rounded())
     }
 
     /// The weather at a moment. Later than half an hour after the answer, the forecast for that hour.
