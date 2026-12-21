@@ -221,7 +221,9 @@ struct WidgetStudio: View {
         VStack(alignment: .leading, spacing: 9) {
             SectionHeading(title: "Background")
             Picker("Background", selection: Binding(get: { value.background }, set: { surface in
-                if surface == .photo && (image == nil || value.photo == nil) { pickPhoto() }
+                // The panel waits until SwiftUI has finished with the click: opened inside it, the panel never shows
+                // and the app waits for it.
+                if surface == .photo && (image == nil || value.photo == nil) { DispatchQueue.main.async { pickPhoto() } }
                 else { look.background.wrappedValue = surface }
             })) {
                 ForEach(WidgetLook.Surface.allCases.filter { ($0 != .theme || settings.vibe.shows(.widgets)) && ($0 != .cover || kind == .song) }, id: \.self) { Text($0.rawValue.capitalized).tag($0) }
