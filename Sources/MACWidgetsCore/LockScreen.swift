@@ -12,6 +12,9 @@ public extension StudioKind {
     /// The Greeting says the name and the time, so it stays off the lock screen.
     var offersLockScreen: Bool { self != .greeting }
 
+    /// Widgets that show the weather, and draw again after each new forecast.
+    var usesWeather: Bool { self == .weather || self == .greeting }
+
     var cardSizes: [CardSize] {
         switch self {
         case .goal1, .goal2, .goal3, .moon: [.small]

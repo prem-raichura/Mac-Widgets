@@ -14,7 +14,7 @@ struct GoalProvider: TimelineProvider {
     }
 
     private var song: Song? { kind == .song ? Store().loadSong() : nil }
-    private var weather: Weather? { kind == .weather || kind == .greeting ? Store().loadWeather() : nil }
+    private var weather: Weather? { kind.usesWeather ? Store().loadWeather() : nil }
     private var activity: GitHubActivity? { kind.usesGitHub ? Store().loadGitHub() : nil }
 
     func placeholder(in context: Context) -> GoalEntry {
@@ -48,7 +48,7 @@ struct GoalProvider: TimelineProvider {
             dates += [end, end.addingTimeInterval(Double(data.focusSettings.restMinutes) * 60)]
         }
         // The Greeting's clock and time move on once a minute.
-        if kind == .greeting { dates += Greeting.minuteDates(from: .now, hours: 3) }
+        if kind == .greeting { dates = Greeting.timelineDates(adding: dates, from: .now, hours: 3) }
         dates = Array(Set(dates.filter { $0 >= .now.addingTimeInterval(-60) })).sorted()
         let entries = dates.map { GoalEntry(date: $0, data: data, photo: photo, github: github, song: song, cover: cover, weather: weather) }
         completion(Timeline(entries: entries, policy: .atEnd))

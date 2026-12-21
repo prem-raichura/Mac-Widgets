@@ -17,7 +17,9 @@ final class WeatherService {
 
     init(model: AppModel, store: Store = Store(), transport: @escaping Network.Transport = Network.live,
          now: @escaping @MainActor () -> Date = { .now },
-         reloadWidgets: @escaping @MainActor () -> Void = { WidgetCenter.shared.reloadTimelines(ofKind: StudioKind.weather.rawValue) }) {
+         reloadWidgets: @escaping @MainActor () -> Void = {
+             for kind in StudioKind.allCases where kind.usesWeather { WidgetCenter.shared.reloadTimelines(ofKind: kind.rawValue) }
+         }) {
         self.model = model
         self.store = store
         self.transport = transport

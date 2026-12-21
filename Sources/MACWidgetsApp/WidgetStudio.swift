@@ -102,11 +102,17 @@ struct WidgetStudio: View {
         }.padding(.horizontal, 22).frame(height: 60)
     }
 
+    /// Day widgets are shown at the start of the day; the Greeting at the time, as on the desktop.
+    static func previewDate(kind: StudioKind, today: Day, tomorrow: Bool, now: Date, calendar: Calendar = .current) -> Date {
+        if kind == .greeting { return tomorrow ? calendar.date(byAdding: .day, value: 1, to: now) ?? now : now }
+        return (tomorrow ? today.adding(1) : today).startOfDay(calendar: calendar)
+    }
+
     private var preview: some View {
         let style = settings.look(kind)
         var data = sample ? sampleData : model.data
         data.studio = settings
-        let date = (tomorrow ? model.today.adding(1) : model.today).startOfDay()
+        let date = Self.previewDate(kind: kind, today: model.today, tomorrow: tomorrow, now: .now)
         let entry = GoalEntry(date: date, data: data, photo: image, github: sample ? .sample : gitHub.activity,
                               song: sample ? .sample : songs.song, cover: sample ? nil : model.cover(songs.song),
                               weather: sample ? .sample : weatherService?.weather ?? Store().loadWeather())

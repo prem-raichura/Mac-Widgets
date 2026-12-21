@@ -43,6 +43,14 @@ public struct Greeting: Equatable, Sendable {
         return (0..<hours * 60).map { next.addingTimeInterval(Double($0) * 60) }
     }
 
+    /// The minutes, and the other moments that fall among them. A timeline that ends with its minutes is asked for
+    /// again, so the clock never waits for a midnight a week away.
+    public static func timelineDates(adding others: [Date], from now: Date, hours: Int, calendar: Calendar = .current) -> [Date] {
+        let minutes = minuteDates(from: now, hours: hours, calendar: calendar)
+        guard let last = minutes.last else { return others.sorted() }
+        return Array(Set(minutes + others.filter { $0 <= last })).sorted()
+    }
+
     /// The focus while it runs or waits, otherwise the nearest goal that has not passed.
     private static func third(_ data: AppData, at date: Date, calendar: Calendar) -> GreetingThird? {
         let timer = data.focusTimer
