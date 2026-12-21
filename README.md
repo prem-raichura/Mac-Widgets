@@ -27,7 +27,7 @@ A free and native macOS app. No account needed, no ads, no tracking.
 - **App reactions** include a notebook for notes and a brush for design. In code editors and terminals, Nimbus waits for you to type before bringing out its keyboard. Nimbus stays quiet for calls and video. It hides when Keynote or PowerPoint is in front, even while editing. Other full-screen apps keep the usual desktop entrance.
 - **Now Playing** for every player, in an app or in the browser
 - **Weather, moon and focus timer**, and **Year in Pixels** for your moods
-- **Widget Studio** for fonts, colours and photo backgrounds; widgets are written in the Caveat handwriting face unless you pick another
+- **Widget Studio** for fonts, colours and photo backgrounds; widgets are written in the Caveat handwriting face unless you pick another, and most can read as one sentence with Layout › Sentence
 - **Themes** with falling blossoms, rain, leaves or snow, twinkling stars, northern lights and sunset
 - **Lock screen and screen saver** with your widgets, music buttons and falling snow
 - **GitHub** commits and contributions next to your goals (optional)
