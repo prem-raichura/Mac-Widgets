@@ -14,7 +14,7 @@ struct GoalProvider: TimelineProvider {
     }
 
     private var song: Song? { kind == .song ? Store().loadSong() : nil }
-    private var weather: Weather? { kind == .weather ? Store().loadWeather() : nil }
+    private var weather: Weather? { kind == .weather || kind == .greeting ? Store().loadWeather() : nil }
     private var activity: GitHubActivity? { kind.usesGitHub ? Store().loadGitHub() : nil }
 
     func placeholder(in context: Context) -> GoalEntry {
@@ -43,10 +43,12 @@ struct GoalProvider: TimelineProvider {
         let weather = weather
         // The kept forecast for the next hours, and the moment from which it counts as old.
         if let weather { dates += weather.refreshDates(from: .now) }
-        if kind == .focus, let data, let end = data.focusTimer.endsAt {
+        if kind == .focus || kind == .greeting, let data, let end = data.focusTimer.endsAt {
             // At the end of the focus the rest begins, also when the app is closed.
             dates += [end, end.addingTimeInterval(Double(data.focusSettings.restMinutes) * 60)]
         }
+        // The Greeting's clock and time move on once a minute.
+        if kind == .greeting { dates += Greeting.minuteDates(from: .now, hours: 3) }
         dates = Array(Set(dates.filter { $0 >= .now.addingTimeInterval(-60) })).sorted()
         let entries = dates.map { GoalEntry(date: $0, data: data, photo: photo, github: github, song: song, cover: cover, weather: weather) }
         completion(Timeline(entries: entries, policy: .atEnd))

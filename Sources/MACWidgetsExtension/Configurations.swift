@@ -43,6 +43,10 @@ struct HabitHeatmapWidget: Widget {
     var body: some WidgetConfiguration { configuration(.habitMap, "See the recent activity of one or all of your habits.") }
 }
 
+struct GreetingWidget: Widget {
+    var body: some WidgetConfiguration { configuration(.greeting, "Says hi with the date, the time, the weather and your next goal.") }
+}
+
 struct TodayWidget: Widget {
     var body: some WidgetConfiguration { configuration(.today, "Your daily check-ins and next deadline.") }
 }

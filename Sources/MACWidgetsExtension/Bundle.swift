@@ -4,6 +4,7 @@ import WidgetKit
 @main
 struct MACWidgetsBundle: WidgetBundle {
     var body: some Widget {
+        GreetingWidget()
         TodayWidget()
         GoalHeatmapWidget()
         HabitHeatmapWidget()

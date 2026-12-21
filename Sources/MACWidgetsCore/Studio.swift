@@ -10,6 +10,7 @@ public enum StudioKind: String, Codable, CaseIterable, Identifiable, Sendable {
     case goal1 = "countdown.1", goal2 = "countdown.2", goal3 = "countdown.3"
     case habitMap = "habit-heatmap", streak = "habit", calendar = "habit-calendar"
     case number, milestone = "days-since", today, list = "goal-list", deadlines = "weekly-deadlines", year
+    case greeting
     public var id: String { rawValue }
     public var isGitHub: Bool { self == .commits || self == .contributions }
     /// Widgets that read the GitHub counts, and draw again after each sync.
@@ -36,6 +37,7 @@ public enum StudioKind: String, Codable, CaseIterable, Identifiable, Sendable {
         case .number: "Number goal"
         case .milestone: "Days Since"
         case .today: "Today"
+        case .greeting: "Greeting"
         case .list: "Goal list"
         case .deadlines: "Weekly Deadlines"
         case .year: "Year and month"
@@ -82,6 +84,8 @@ public struct StudioSettings: Codable, Equatable, Sendable {
     public var showWeekly = false
     public var github = GitHubGoal()
     public var vibe = VibeSettings()
+    /// Shown after "hi" in the Greeting widget. Nil until the app fills it from the Mac account once.
+    public var greetingName: String?
 
     public init() {}
 
@@ -99,6 +103,7 @@ public struct StudioSettings: Codable, Equatable, Sendable {
         showWeekly = values.value(.showWeekly, or: standard.showWeekly)
         github = values.value(.github, or: standard.github)
         vibe = values.value(.vibe, or: standard.vibe)
+        greetingName = (try? values.decodeIfPresent(String.self, forKey: .greetingName)) ?? nil
     }
 
     /// Nil instead of an error, so that one unreadable entry does not take the rest with it.

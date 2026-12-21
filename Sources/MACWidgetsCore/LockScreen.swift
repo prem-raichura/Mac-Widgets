@@ -9,9 +9,13 @@ public enum CardSize: String, Codable, CaseIterable, Sendable {
 }
 
 public extension StudioKind {
+    /// The Greeting says the name and the time, so it stays off the lock screen.
+    var offersLockScreen: Bool { self != .greeting }
+
     var cardSizes: [CardSize] {
         switch self {
         case .goal1, .goal2, .goal3, .moon: [.small]
+        case .greeting: [.medium]
         case .heatmap, .habitMap, .contributions, .song: [.small, .medium, .large]
         case .calendar, .list, .deadlines, .moods: [.medium, .large]
         default: [.small, .medium]
