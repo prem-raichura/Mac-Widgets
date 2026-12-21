@@ -42,7 +42,7 @@ public struct SaverPicture: View {
 
     func scene(on day: Day) -> Scene {
         let vibe = data.studio.vibe
-        if vibe.shows(.saver) {
+        if vibe.shows(.saver, on: day) {
             return Scene(theme: vibe.theme(on: day), sky: vibe.scene, moves: true)
         }
         return Scene(theme: .snow, sky: data.lockScreen.scene, moves: data.lockScreen.hasSnow)

@@ -16,8 +16,8 @@ final class DesktopScene {
     }
 
     /// Nothing moves while the scene has to rest, but the picture stays.
-    static func plan(_ vibe: VibeSettings, _ rules: MotionRules) -> Plan {
-        Plan(picture: vibe.shows(.wallpaper), moves: vibe.shows(.desktop) && !rules.isPaused)
+    static func plan(_ vibe: VibeSettings, _ rules: MotionRules, on day: Day) -> Plan {
+        Plan(picture: vibe.shows(.wallpaper, on: day), moves: vibe.shows(.desktop, on: day) && !rules.isPaused)
     }
 
     private struct Layer {
@@ -42,13 +42,13 @@ final class DesktopScene {
         self.vibe = vibe
         self.rules = rules
         self.today = today
-        let plan = Self.plan(vibe, rules)
+        let plan = Self.plan(vibe, rules, on: today)
         if plan.isNeeded != !layers.isEmpty { rebuild() } else { layers.forEach { show(plan, in: $0) } }
     }
 
     private func rebuild() {
         layers.forEach { $0.window.close() }
-        let plan = Self.plan(vibe, rules)
+        let plan = Self.plan(vibe, rules, on: today)
         layers = plan.isNeeded ? NSScreen.screens.map(makeLayer) : []
         for layer in layers {
             show(plan, in: layer)

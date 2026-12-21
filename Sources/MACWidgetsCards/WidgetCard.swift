@@ -122,7 +122,8 @@ public struct WidgetCard: View {
     }
 
     @ViewBuilder private func backdrop(_ style: WidgetLook) -> some View {
-        switch style.background {
+        // A theme background on a day without a theme (festivals only): the plain one.
+        switch style.background == .theme && theme == .none ? .plain : style.background {
         case .plain:
             if isOnPicture {
                 // Dark enough for grey text, also in front of white.

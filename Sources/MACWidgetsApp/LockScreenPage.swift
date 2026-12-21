@@ -194,7 +194,7 @@ struct LockScreenPage: View {
                     }
                 }
             }
-            if settings.hasPicture, !vibe.shows(.saver), saver != .installed || isSaverChosen != true {
+            if settings.hasPicture, !vibe.shows(.saver, on: model.today), saver != .installed || isSaverChosen != true {
                 Label("For the screen saver, do the two steps under Screen saver below.", systemImage: "arrow.down.circle").font(.callout)
             }
             if let problem = keeper?.problem { Label(problem, systemImage: "exclamationmark.circle").font(.callout) }
@@ -215,7 +215,7 @@ struct LockScreenPage: View {
     // MARK: Screen saver
 
     static func saverDescription(_ settings: LockScreenSettings, vibe: VibeSettings, on day: Day) -> String {
-        if vibe.shows(.saver) {
+        if vibe.shows(.saver, on: day) {
             return "The screen saver follows your \(vibe.theme(on: day).name) theme. To change it, open Themes."
         }
         return "The screen saver uses \(settings.scene.name) and the Falling snow setting. To use a seasonal scene, open Themes."

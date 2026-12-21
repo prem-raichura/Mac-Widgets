@@ -71,13 +71,13 @@ struct VibeBackdrop: View {
     let rules: MotionRules
 
     var body: some View {
-        if vibe.shows(.app) {
+        if vibe.shows(.app, on: today) {
             let theme = vibe.theme(on: today)
             ZStack {
                 ThemeArt(theme, scene: vibe.scene, day: today, showsFlakes: rules.isPaused)
                 SceneView(theme: theme, intensity: vibe.intensity, isPaused: rules.isPaused, tracksVisibility: true)
                 // Scrolling can place a label over the sun or a moving light.
-                if theme.skyPalette != nil { Color.black.opacity(0.75) }
+                if theme.skyPalette != nil { Color.black.opacity(0.75) }   // Skies and festivals.
             }
             .accessibilityHidden(true)
         } else {

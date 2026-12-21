@@ -55,8 +55,9 @@ struct MenuView: View {
             .frame(height: min(420, contentHeight))
             Divider()
             let vibe = model.data.studio.vibe
-            let theme = vibe.theme == .none ? VibeTheme.snow : vibe.theme(on: model.today)
-            let name = theme.name
+            let festivalsOnly = vibe.theme == .none && vibe.festivals
+            let theme = vibe.theme == .none ? (festivalsOnly ? vibe.theme(on: model.today) : VibeTheme.snow) : vibe.theme(on: model.today)
+            let name = festivalsOnly ? "Festivals" : theme.name
             Group {
                 Toggle(isOn: place(.desktop)) { SwitchLabel("\(name) on the desktop", symbol: theme.symbol) }
                 Toggle(isOn: place(.wallpaper)) { SwitchLabel("\(name) as wallpaper", symbol: "photo") }

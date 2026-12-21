@@ -36,6 +36,12 @@ public extension Song {
 public extension VibeSettings {
     /// From the sky down to the ground. Empty without a theme.
     var colors: [Color] { theme == .none ? [] : (theme.skyPalette ?? scene).colors }
+
+    /// The colours of what shows on `day` (a festival included). Empty on a day without a theme.
+    func colors(on day: Day) -> [Color] {
+        let shown = theme(on: day)
+        return shown == .none ? [] : (shown.skyPalette ?? scene).colors
+    }
 }
 
 public struct PlannerStyle: ShapeStyle {

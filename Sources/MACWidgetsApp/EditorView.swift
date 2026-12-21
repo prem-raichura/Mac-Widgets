@@ -66,7 +66,7 @@ struct EditorView: View {
                     }
                     .background {
                         let vibe = model.data.studio.vibe
-                        if model.page.area == .vibe, vibe.shows(.app) { vibe.colors[0] } else { Rectangle().fill(.bar) }
+                        if model.page.area == .vibe, vibe.shows(.app, on: model.today) { vibe.colors(on: model.today)[0] } else { Rectangle().fill(.bar) }
                     }
                 }
             }
@@ -116,13 +116,13 @@ struct EditorView: View {
             let rules = motion.rules.allowing(battery: vibe.movesOnBattery)
             VStack(spacing: 0) {
                 PageTabs(model: model)
-                    .background { if vibe.shows(.app) { vibe.colors[0].ignoresSafeArea(edges: .top) } }
+                    .background { if vibe.shows(.app, on: model.today) { vibe.colors(on: model.today)[0].ignoresSafeArea(edges: .top) } }
                 VibeView(model: model, gitHub: gitHub, songs: songs, page: page, rest: rules.reason)
             }
             .background { VibeBackdrop(vibe: vibe, today: model.today, rules: rules) }
-            .background { WindowLook(color: vibe.shows(.app) ? vibe.colors[0] : nil) }
+            .background { WindowLook(color: vibe.shows(.app, on: model.today) ? vibe.colors(on: model.today)[0] : nil) }
             // The pictures of the themes are dark in light mode too.
-            .environment(\.colorScheme, vibe.shows(.app) ? .dark : scheme)
+            .environment(\.colorScheme, vibe.shows(.app, on: model.today) ? .dark : scheme)
         }
     }
 

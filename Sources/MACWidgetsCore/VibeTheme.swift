@@ -112,6 +112,11 @@ public struct VibeSettings: Codable, Equatable, Sendable {
     /// Use the date of the picture, including future widget entries. Never replace the saved choice.
     public func theme(on day: Day) -> VibeTheme {
         if festivals, let today = Festival.on(day), festivalChoices.contains(today.festival) { return today.festival.theme }
+        return ownTheme(on: day)
+    }
+
+    /// The owner's own theme on `day`, without festivals: the season for Automatic.
+    private func ownTheme(on day: Day) -> VibeTheme {
         guard theme == .automatic else { return theme }
         let month = (day.month - 1 + (hemisphere == .south ? 6 : 0)) % 12 + 1
         switch month {
@@ -124,7 +129,7 @@ public struct VibeSettings: Codable, Equatable, Sendable {
 
     /// Turning automatic seasons off keeps the picture the owner is looking at.
     public mutating func setAutomatic(_ enabled: Bool, on day: Day) {
-        theme = enabled ? .automatic : theme(on: day)
+        theme = enabled ? .automatic : ownTheme(on: day)
     }
 
     /// Whether a place can show a theme at all (with Festivals on, also on festival days only).
