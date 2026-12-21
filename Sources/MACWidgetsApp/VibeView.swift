@@ -76,6 +76,8 @@ struct VibeBackdrop: View {
             ZStack {
                 ThemeArt(theme, scene: vibe.scene, day: today, showsFlakes: rules.isPaused)
                 SceneView(theme: theme, intensity: vibe.intensity, isPaused: rules.isPaused, tracksVisibility: true)
+                // Scrolling can place a label over the sun or a moving light.
+                if theme.skyPalette != nil { Color.black.opacity(0.75) }
             }
             .accessibilityHidden(true)
         } else {
