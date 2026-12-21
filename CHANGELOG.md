@@ -7,6 +7,11 @@ All notable changes to MAC Widgets. Versions follow [Semantic Versioning](https:
 ### Added
 
 - Greeting widget: says hi with your name, the date, a small clock with the time, the weather and your next goal or focus, as one sentence on the background you choose in Widget Studio. Your first name comes from your Mac account; change it in Widget Studio. It stays on your Mac.
+- Caveat, a handwriting typeface, is now the default for widgets. Widgets whose typeface you chose in Widget Studio keep it, and Caveat is one more choice under Typeface.
+
+### Fixed
+
+- Choosing Photo as a widget background in Widget Studio no longer leaves the app waiting for a photo panel that never appears.
 
 ## 2.19.1 (2026-12-21)
 

@@ -27,7 +27,7 @@ A free and native macOS app. No account needed, no ads, no tracking.
 - **App reactions** include a notebook for notes and a brush for design. In code editors and terminals, Nimbus waits for you to type before bringing out its keyboard. Nimbus stays quiet for calls and video. It hides when Keynote or PowerPoint is in front, even while editing. Other full-screen apps keep the usual desktop entrance.
 - **Now Playing** for every player, in an app or in the browser
 - **Weather, moon and focus timer**, and **Year in Pixels** for your moods
-- **Widget Studio** for fonts, colours and photo backgrounds
+- **Widget Studio** for fonts, colours and photo backgrounds; widgets are written in the Caveat handwriting face unless you pick another
 - **Themes** with falling blossoms, rain, leaves or snow, twinkling stars, northern lights and sunset
 - **Lock screen and screen saver** with your widgets, music buttons and falling snow
 - **GitHub** commits and contributions next to your goals (optional)
@@ -155,3 +155,5 @@ Bug reports and pull requests are welcome. See [CONTRIBUTING.md](CONTRIBUTING.md
 ## License
 
 [MIT](LICENSE) © 2026 Prem Raichura
+
+The Caveat typeface is © The Caveat Project Authors, under the [SIL Open Font License 1.1](Support/Fonts/Caveat-OFL.txt).
