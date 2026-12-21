@@ -61,7 +61,7 @@ final class DesktopScene {
         let theme = vibe.theme(on: today)
         layer.picture.rootView = plan.picture
             ? AnyView(ThemeArt(theme, scene: vibe.scene, day: today, showsFlakes: !plan.moves)) : AnyView(EmptyView())
-        layer.movement.show(theme, intensity: vibe.intensity, isPaused: !plan.moves)
+        layer.movement.show(theme, intensity: vibe.intensity, isPaused: !plan.moves, hasPicture: plan.picture)
     }
 
     private func makeLayer(on screen: NSScreen) -> Layer {

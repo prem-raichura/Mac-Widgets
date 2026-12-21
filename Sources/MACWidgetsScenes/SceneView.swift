@@ -12,9 +12,12 @@ public struct SceneView: NSViewRepresentable {
     private let isPaused: Bool
 
     private let tracksVisibility: Bool
+    /// The still picture is drawn under it: only then do the record and reels turn over it.
+    private let hasPicture: Bool
 
-    public init(theme: VibeTheme, intensity: Double, isPaused: Bool, tracksVisibility: Bool = false) {
+    public init(theme: VibeTheme, intensity: Double, isPaused: Bool, tracksVisibility: Bool = false, hasPicture: Bool = true) {
         self.tracksVisibility = tracksVisibility
+        self.hasPicture = hasPicture
         self.theme = theme
         self.intensity = intensity
         self.isPaused = isPaused
@@ -24,7 +27,7 @@ public struct SceneView: NSViewRepresentable {
 
     public func updateNSView(_ view: SceneLayerView, context: Context) {
         view.tracksVisibility = tracksVisibility
-        view.show(theme, intensity: intensity, isPaused: isPaused)
+        view.show(theme, intensity: intensity, isPaused: isPaused, hasPicture: hasPicture)
     }
 }
 
@@ -33,6 +36,7 @@ public final class SceneLayerView: NSView {
         var theme = VibeTheme.none
         var intensity = 0.0
         var isPaused = true
+        var hasPicture = true
     }
 
     // Only editor windows follow occlusion. The desktop and saver have their own lifecycles.
@@ -71,8 +75,8 @@ public final class SceneLayerView: NSView {
         refresh()
     }
 
-    public func show(_ theme: VibeTheme, intensity: Double, isPaused: Bool) {
-        scene = Scene(theme: theme, intensity: intensity, isPaused: isPaused)
+    public func show(_ theme: VibeTheme, intensity: Double, isPaused: Bool, hasPicture: Bool = true) {
+        scene = Scene(theme: theme, intensity: intensity, isPaused: isPaused, hasPicture: hasPicture)
         refresh()
     }
 
@@ -95,7 +99,7 @@ public final class SceneLayerView: NSView {
             sheets = SeasonSheet.Depth.allCases.map { SeasonSheet($0, theme: next.theme, intensity: next.intensity) }
             sheets.forEach { layer?.addSublayer($0) }
             // The record spins and the reels turn, exactly over the still picture's.
-            if next.theme == .vinyl || next.theme == .cassette {
+            if next.hasPicture, next.theme == .vinyl || next.theme == .cassette {
                 let holder = CALayer()
                 holder.name = "spin"
                 holder.actions = ["position": NSNull(), "bounds": NSNull()]

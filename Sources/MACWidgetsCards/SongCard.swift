@@ -24,7 +24,7 @@ public extension SongAction {
 struct SongCard: View {
     let entry: GoalEntry
     /// The cover matches a retro theme shown today.
-    private var coverStyle: SongCover.Style { SongCover.Style(entry.data?.studio.vibe.theme(on: entry.today) ?? .none) }
+    private var coverStyle: SongCover.Style { SongCover.Style(entry.data?.studio.vibe ?? VibeSettings(), in: .widgets, on: entry.today) }
     let family: WidgetFamily
     let isInApp: Bool
     /// On the lock screen, the person can do without them.
@@ -113,6 +113,11 @@ public struct SongCover: View {
     public enum Style: Equatable, Sendable {
         case plain, vinyl, cassette, pixel
 
+        /// The style where the cover is shown: a retro look only where the retro theme shows that day.
+        public init(_ vibe: VibeSettings, in place: VibeSettings.Place, on day: Day) {
+            self = vibe.shows(place, on: day) ? Style(vibe.theme(on: day)) : .plain
+        }
+
         /// The style for the theme shown: retro themes have their own, every other keeps the cover as it is.
         public init(_ theme: VibeTheme) {
             switch theme {
@@ -138,7 +143,7 @@ public struct SongCover: View {
         Group {
             switch style {
             case .plain: square(art)
-            case .pixel: square(pixelated)
+            case .pixel: square(pixelView)
             case .vinyl: record
             case .cassette: tape
             }
@@ -164,8 +169,8 @@ public struct SongCover: View {
     }
 
     /// Big, sharp pixels: the cover shrunk to 16 by 16 and drawn without smoothing.
-    @ViewBuilder private var pixelated: some View {
-        if let picture, let small = Self.shrink(picture, to: 16) {
+    @ViewBuilder private var pixelView: some View {
+        if let picture, let small = Self.pixelated(picture) {
             Image(decorative: small, scale: 1).resizable().interpolation(.none).widgetAccentedRenderingMode(.desaturated)
         } else {
             art
@@ -207,6 +212,13 @@ public struct SongCover: View {
             .padding(.top, side * 0.08)
         }
         .frame(width: side, height: side * 0.8)
+    }
+
+    /// The centre square of a cover, 16 pixels across: wide art is cropped like the plain cover, never squeezed.
+    public static func pixelated(_ image: CGImage) -> CGImage? {
+        let side = min(image.width, image.height)
+        let square = CGRect(x: (image.width - side) / 2, y: (image.height - side) / 2, width: side, height: side)
+        return shrink(image.cropping(to: square) ?? image, to: 16)
     }
 
     /// A small copy of `image`, `side` pixels square.

@@ -202,6 +202,8 @@ private struct RetroCanvas {
                                width: max(block, (w * size.width / block).rounded() * block), height: max(block, (h * size.height / block).rounded() * block))),
                    with: .color(colour))
         }
+        // The whole picture first, so no stripe of the real wallpaper shows between the blocks.
+        c.fill(Path(CGRect(origin: .zero, size: size)), with: .color(Color(red: 0.4, green: 0.28, blue: 0.55)))
         // Bands of sky, as an 8-bit game draws them.
         let bands: [Color] = [Color(red: 0.05, green: 0.06, blue: 0.2), Color(red: 0.1, green: 0.12, blue: 0.35), Color(red: 0.2, green: 0.2, blue: 0.5),
                               Color(red: 0.4, green: 0.28, blue: 0.55), Color(red: 0.75, green: 0.4, blue: 0.5)]
@@ -220,7 +222,7 @@ private struct RetroCanvas {
                                                     (0.72, 0.4, Color(red: 0.22, green: 0.18, blue: 0.4))]
         for (left, peak, colour) in mountains {
             for step in 0..<10 {
-                let inset = Double(step) * 0.016
+                let inset = Double(9 - step) * 0.016     // Narrow at the peak, wide at the foot.
                 px(left + inset, peak + Double(step) * 0.028, 0.34 - inset * 2, 0.03, colour)
             }
         }
