@@ -138,6 +138,12 @@ final class AppModel {
         try? store.saveFavourites(loaded)
     }
 
+    /// The Greeting says the first name of the Mac's account until the person types another in Widget Studio.
+    func fillGreetingName(from fullName: String) {
+        guard data.studio.greetingName == nil else { return }
+        update(quietly: true) { $0.studio.greetingName = Greeting.firstName(from: fullName) }
+    }
+
     @discardableResult
     func update(quietly: Bool = false, _ change: (inout AppData) -> Void) -> Bool {
         var next = data

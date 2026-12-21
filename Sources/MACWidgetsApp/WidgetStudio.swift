@@ -40,7 +40,7 @@ struct WidgetStudio: View {
         reduce || settings.look(kind).motion == .off ? nil : .smooth(duration: 0.3)
     }
 
-    private var hasContent: Bool { ![.today, .year, .list, .deadlines, .song].contains(kind) }
+    private var hasContent: Bool { ![.today, .year, .list, .deadlines, .song, .greeting].contains(kind) }
 
     var body: some View {
         VStack(spacing: 0) {
@@ -145,9 +145,16 @@ struct WidgetStudio: View {
                     }
                 }
                 .pickerStyle(.segmented).labelsHidden().frame(width: kind.sizes.count == 3 ? 246 : 174)
-            } else { Text("Small").font(.callout).foregroundStyle(.quiet) }
+            } else { Text(kind.sizes[0] == .systemMedium ? "Medium" : "Small").font(.callout).foregroundStyle(.quiet) }
             Text(sample ? "Sample preview only" : "All copies of \(kind.name) share these settings.")
                 .font(.caption).foregroundStyle(.quiet)
+            if kind == .greeting {
+                HStack(spacing: 8) {
+                    TextField("Name", text: Binding(get: { settings.greetingName ?? "" }, set: { settings.greetingName = $0 }))
+                        .textFieldStyle(.roundedBorder).frame(width: 180)
+                    Text("Shown after “hi”. It stays on this Mac.").font(.caption).foregroundStyle(.quiet)
+                }
+            }
         }
         .padding(.vertical, 13)
         .background {

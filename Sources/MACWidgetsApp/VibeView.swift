@@ -108,7 +108,8 @@ struct LiveCard: View {
     var body: some View {
         let width = family == .systemSmall ? 164.0 : 344, height = family == .systemLarge ? 344.0 : 164
         // Draws again from time to time, because a card also says when its counts are old.
-        let card = TimelineView(.periodic(from: .now, by: 300)) { time in
+        // The Greeting's clock moves on each minute.
+        let card = TimelineView(.periodic(from: .now, by: kind == .greeting ? 60 : 300)) { time in
             WidgetCard(kind: kind, entry: GoalEntry(date: time.date, data: model.data, photo: photo, github: gitHub.activity,
                                                    song: songs?.song, cover: cover, weather: weatherService?.weather ?? storedWeather),
                        family: family, preview: true, isInteractive: (kind == .song && hasMusicButtons) || ((kind == .focus || kind == .moods) && !isOnPicture),
@@ -117,7 +118,7 @@ struct LiveCard: View {
             .task(id: model.data.studio.look(kind).photo) { photo = model.photo(model.data.studio.look(kind).photo) }
             .task(id: songs?.song?.cover) { cover = model.cover(songs?.song) }
             // Without the service, as on the lock screen, the kept weather.
-            .task(id: kind) { if kind == .weather { storedWeather = Store().loadWeather() } }
+            .task(id: kind) { if kind == .weather || kind == .greeting { storedWeather = Store().loadWeather() } }
             .overlay { RoundedRectangle(cornerRadius: 24).strokeBorder(.primary.opacity(0.09)) }
             .scaleEffect(scale, anchor: .topLeading)
             .frame(width: width * scale, height: height * scale, alignment: .topLeading)
@@ -170,6 +171,7 @@ private struct VibeNow: View {
 
     var body: some View {
         FlowLayout(spacing: 18) {
+            LiveCard(kind: .greeting, family: .systemMedium, model: model, gitHub: gitHub, scale: scale) { model.openStudio(.greeting) }
             LiveCard(kind: .commits, family: .systemMedium, model: model, gitHub: gitHub, scale: scale) { model.show(.vibe(.github)) }
             LiveCard(kind: .contributions, family: .systemMedium, model: model, gitHub: gitHub, scale: scale) { model.show(.vibe(.github)) }
             LiveCard(kind: .song, family: .systemMedium, model: model, gitHub: gitHub, songs: songs, scale: scale) { model.show(.vibe(.songs)) }

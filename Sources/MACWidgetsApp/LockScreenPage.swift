@@ -5,6 +5,9 @@ import SwiftUI
 
 /// Chooses what the lock screen shows, and where.
 struct LockScreenPage: View {
+    /// The widgets the lock screen can show. The Greeting says the name and the time, so it is not one of them.
+    static let choices = StudioKind.allCases.filter(\.offersLockScreen)
+
     let model: AppModel
     let gitHub: GitHubAccount
     let songs: SongWatcher
@@ -173,7 +176,7 @@ struct LockScreenPage: View {
         VStack(alignment: .leading, spacing: 13) {
             SectionHeading(title: "Widgets")
             Text("Everybody near your Mac can read them while it is locked.").font(.callout).foregroundStyle(.quiet)
-            FlowLayout(spacing: 8) { ForEach(StudioKind.allCases) { chip($0) } }
+            FlowLayout(spacing: 8) { ForEach(Self.choices) { chip($0) } }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .vibePanel(vibe)
