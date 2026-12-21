@@ -145,8 +145,21 @@ public struct WidgetCard: View {
                 .background(.black)
                 .overlay(.black.opacity(0.22))
         case .cover:
-            (entry.song?.tintColor ?? .black).overlay {
-                LinearGradient(colors: [.white.opacity(0.04), .black.opacity(0.42)], startPoint: .topLeading, endPoint: .bottomTrailing)
+            if Self.coverFillsBackground(kind, look: style), let cover = entry.cover {
+                // Covers are kept small, so a little blur hides their pixels; the dark keeps white words readable.
+                GeometryReader { proxy in
+                    Image(decorative: cover, scale: 1)
+                        .resizable().scaledToFill()
+                        .frame(width: proxy.size.width, height: proxy.size.height)
+                        .blur(radius: 3, opaque: true)
+                        .clipped()
+                        .overlay(.black.opacity(0.55))
+                        .overlay(LinearGradient(colors: [.black.opacity(0.1), .black.opacity(0.35)], startPoint: .top, endPoint: .bottom))
+                }
+            } else {
+                (entry.song?.tintColor ?? .black).overlay {
+                    LinearGradient(colors: [.white.opacity(0.04), .black.opacity(0.42)], startPoint: .topLeading, endPoint: .bottomTrailing)
+                }
             }
         case .theme: ThemeArt(theme, scene: entry.data?.studio.vibe.scene ?? .dusk, day: entry.today)
         case .photo:
@@ -166,6 +179,11 @@ public struct WidgetCard: View {
     }
 
     /// The sentence this card shows, or nil for the Standard card: also when the widget would show a notice.
+    /// A song said as a sentence stands on its cover, darkened, instead of on the cover's colour.
+    nonisolated public static func coverFillsBackground(_ kind: StudioKind, look: WidgetLook) -> Bool {
+        kind == .song && look.layout == .sentence && look.background == .cover
+    }
+
     nonisolated public static func sentence(_ kind: StudioKind, entry: GoalEntry, look: WidgetLook) -> Sentence? {
         guard look.layout == .sentence, kind.hasSentence, let data = entry.data else { return nil }
         return Sentences.make(kind, data: data, at: entry.date, today: entry.today, github: entry.github, song: entry.song,
