@@ -4,6 +4,8 @@ All notable changes to MAC Widgets. Versions follow [Semantic Versioning](https:
 
 ## Unreleased
 
+## 2.16.0 (2026-12-21)
+
 ### Added
 
 - In Vibe › Themes, choose Stars, Northern lights or Sunset. Adjust the brightness of the moving effects or save a still picture. Sky works in Vibe, on the desktop, in widgets and in the screen saver.
