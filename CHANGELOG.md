@@ -4,6 +4,8 @@ All notable changes to MAC Widgets. Versions follow [Semantic Versioning](https:
 
 ## Unreleased
 
+## 2.21.0 (2026-12-22)
+
 ### Added
 
 - Sentence layout in Widget Studio: countdowns, Days Since, habit streak, number goal, weekly target, study days, Today, Year, GitHub Commits, Now Playing, weather, moon and focus can read as one sentence with coloured chips, on any background, keeping their buttons. Now Playing's sentence stands on the song's cover. Every widget starts as before; choose Layout › Sentence for the ones you want.
