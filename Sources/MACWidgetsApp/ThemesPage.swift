@@ -34,6 +34,8 @@ struct ThemesPage: View {
     /// VoiceOver all end up here.
     @State private var intensity: Double?
     @State private var saveProblem: String?
+    /// The festival whose picture is open in a Preview.
+    @State private var preview: Festival?
 
     private var vibe: VibeSettings { model.data.studio.vibe }
 
@@ -135,6 +137,9 @@ struct ThemesPage: View {
                                 Text(festival.name)
                                 Text(dates(festival)).font(.callout).foregroundStyle(.quiet)
                             }
+                            Spacer(minLength: 8)
+                            Button("Preview") { preview = festival }
+                                .accessibilityLabel("Preview \(festival.name)")
                         }
                     }
                 }
@@ -143,6 +148,7 @@ struct ThemesPage: View {
             }
         }
         .frame(maxWidth: 560, alignment: .leading)
+        .sheet(item: $preview) { festival in FestivalPreview(festival: festival, scene: vibe.scene, today: model.today, dates: dates(festival)) }
     }
 
     /// "Next: 27–31 October 2027" (or "Today" while it lasts), with its days in words.
@@ -322,5 +328,30 @@ struct ThemesPage: View {
         .accessibilityLabel(theme.name)
         .accessibilityHint(automatic ? "Turns off automatic seasons and keeps this choice." : "")
         .accessibilityAddTraits(isChosen ? .isSelected : [])
+    }
+}
+
+/// A festival's picture as the desktop shows it, before its days come.
+struct FestivalPreview: View {
+    let festival: Festival
+    let scene: SnowScene
+    let today: Day
+    let dates: String
+    @Environment(\.dismiss) private var dismiss
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            Text(festival.name).font(.title2.bold())
+            ThemeArt(festival.theme, scene: scene, day: Festival.previewDay(festival, from: today))
+                .frame(width: 640, height: 420)
+                .clipShape(.rect(cornerRadius: 14))
+                .accessibilityLabel("\(festival.name) picture")
+            Text(dates).font(.callout).foregroundStyle(.secondary)
+            HStack {
+                Spacer()
+                Button("Done") { dismiss() }.keyboardShortcut(.defaultAction)
+            }
+        }
+        .padding(22)
     }
 }

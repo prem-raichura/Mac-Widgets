@@ -74,6 +74,12 @@ public enum Festival: String, Codable, CaseIterable, Identifiable, Sendable {
         return start...end
     }
 
+    /// A real day of `festival` to show in a Preview: the first of its next days, or of its last known ones.
+    public static func previewDay(_ festival: Festival, from day: Day) -> Day {
+        if let days = next(festival, from: day) { return days.lowerBound }
+        return next(festival, from: Day(year: lastKnownYear, month: 1, day: 1))!.lowerBound
+    }
+
     /// A colour for each night of Navratri (red, green, blue, 0…1), and gold for Dussehra.
     public static func navratriColour(night: Int) -> [Double] {
         let colours: [[Double]] = [[1, 0.55, 0.1], [0.97, 0.95, 0.9], [0.86, 0.13, 0.18], [0.18, 0.32, 0.85], [1, 0.84, 0.16],

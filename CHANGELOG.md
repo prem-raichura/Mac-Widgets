@@ -6,7 +6,7 @@ All notable changes to MAC Widgets. Versions follow [Semantic Versioning](https:
 
 ### Added
 
-- Festivals in Vibe › Themes: Christmas, New Year, Diwali, Holi, Ganesh Chaturthi, Navratri and Raksha Bandhan. Switch Festivals on and tick the ones you want: on each festival's days its picture replaces your theme in Vibe, widgets, the desktop and the screen saver, and your own theme comes back the day after. Diwali lasts five days, Holi two, Ganesh Chaturthi until Anant Chaturdashi, and Navratri nine nights plus Dussehra, each night in its own colour. Dates that move every year are built in to 2035, for New Delhi. Festivals are off until you switch them on.
+- Festivals in Vibe › Themes: Christmas, New Year, Diwali, Holi, Ganesh Chaturthi, Navratri and Raksha Bandhan. Switch Festivals on and tick the ones you want: on each festival's days its picture replaces your theme in Vibe, widgets, the desktop and the screen saver, and your own theme comes back the day after. Diwali lasts five days, Holi two, Ganesh Chaturthi until Anant Chaturdashi, and Navratri nine nights plus Dussehra, each night in its own colour. Dates that move every year are built in to 2035, for New Delhi. Festivals are off until you switch them on. Preview shows each festival's picture before its days.
 
 ## 2.16.0 (2026-12-21)
 
