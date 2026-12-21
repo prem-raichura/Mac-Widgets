@@ -53,7 +53,7 @@ struct SongCard: View {
                 }
                 Spacer(minLength: 4)
                 names(song, lines: 2, size: 14)
-                SongBar(song: song, isPlaying: isPlaying, isInApp: isInApp).padding(.top, 8)
+                SongBar(song: song, isPlaying: isPlaying, isInApp: isInApp, date: entry.date).padding(.top, 8)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             .accessibilityElement(children: .ignore)
@@ -66,7 +66,7 @@ struct SongCard: View {
                     if let player = song.player { Caption(player) }
                     Spacer(minLength: 2)
                     names(song, lines: 2, size: 16)
-                    SongBar(song: song, isPlaying: isPlaying, isInApp: isInApp).padding(.vertical, 9)
+                    SongBar(song: song, isPlaying: isPlaying, isInApp: isInApp, date: entry.date).padding(.vertical, 9)
                     if hasButtons { buttons(isPlaying, size: 17) }
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -77,7 +77,7 @@ struct SongCard: View {
                 SongCover(picture: entry.cover, side: 176, style: coverStyle)
                 Spacer(minLength: 8)
                 VStack(spacing: 3) { names(song, lines: 1, size: 18) }.multilineTextAlignment(.center)
-                SongBar(song: song, isPlaying: isPlaying, isInApp: isInApp).padding(.vertical, 12)
+                SongBar(song: song, isPlaying: isPlaying, isInApp: isInApp, date: entry.date).padding(.vertical, 12)
                 if hasButtons { buttons(isPlaying, size: 22) }
                 if let player = song.player { Caption(player).padding(.top, 8) }
             }
@@ -238,17 +238,23 @@ private struct SongBar: View {
     let song: Song
     let isPlaying: Bool
     let isInApp: Bool
+    /// When the widget's picture is drawn.
+    let date: Date
+    @Environment(\.widgetRenderingMode) private var mode
 
     var body: some View {
-        if isPlaying, isInApp, let duration = song.duration {
+        switch song.barLook(isPlaying: isPlaying, isInApp: isInApp, isFullColor: mode == .fullColor, at: date) {
+        case .ticking(let duration):
             TimelineView(.periodic(from: .now, by: 1)) { Meter(song.position(at: $0.date) / duration) }
                 .accessibilityHidden(true)
-        } else if isPlaying, let span = song.span {
+        case .moving(let span):
             ProgressView(timerInterval: span, countsDown: false, label: { EmptyView() }, currentValueLabel: { EmptyView() })
                 .progressViewStyle(.linear).tint(PlannerStyle.planner).controlSize(.mini).frame(height: 4)
                 .accessibilityHidden(true)
-        } else if let fraction = song.fraction {
-            Meter(isPlaying ? 1 : fraction).accessibilityHidden(true)
+        case .standing(let share):
+            Meter(share).accessibilityHidden(true)
+        case nil:
+            EmptyView()
         }
     }
 }

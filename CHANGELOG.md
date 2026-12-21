@@ -4,6 +4,10 @@ All notable changes to MAC Widgets. Versions follow [Semantic Versioning](https:
 
 ## Unreleased
 
+### Fixed
+
+- When widgets are dimmed on the desktop, the bar in Now Playing shows how far the song has played instead of looking full. It moves on every few seconds there; in full colour it still moves smoothly.
+
 ## 2.19.0 (2026-12-21)
 
 ### Fixed

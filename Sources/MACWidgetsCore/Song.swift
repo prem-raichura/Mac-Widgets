@@ -58,6 +58,24 @@ public struct Song: Codable, Equatable, Sendable {
         return min(1, max(0, position / duration))
     }
 
+    /// The bar under the song. Faded and tinted widgets draw the bar that macOS moves by itself as full, so there it
+    /// stands at the point the song had reached when the widget was drawn.
+    public func barLook(isPlaying: Bool, isInApp: Bool, isFullColor: Bool, at date: Date) -> SongBarLook? {
+        if isPlaying, isInApp, let duration { return .ticking(duration: duration) }
+        if isPlaying, let span, let duration {
+            return isFullColor ? .moving(span) : .standing(min(1, position(at: date) / duration))
+        }
+        return fraction.map { .standing($0) }
+    }
+
+    /// When a widget draws the song again, so a standing bar keeps up: about thirty steps a song, at least ten seconds apart.
+    public func progressDates(from now: Date) -> [Date] {
+        guard let span else { return [] }
+        let step = max(10, span.upperBound.timeIntervalSince(span.lowerBound) / 30)
+        return Array((1...).lazy.map { span.lowerBound.addingTimeInterval(Double($0) * step) }
+            .prefix { $0 < span.upperBound }.filter { $0 > now })
+    }
+
     /// When the app has ended, nobody tells the widget that the music stopped. Then it is over after its end.
     public func isPlaying(at date: Date) -> Bool {
         guard isPlaying, duration != nil else { return isPlaying }
@@ -151,4 +169,14 @@ extension Store {
             do { try FileManager.default.removeItem(at: url) } catch CocoaError.fileNoSuchFile {}
         }
     }
+}
+
+/// How the bar under a song moves.
+public enum SongBarLook: Equatable, Sendable {
+    /// macOS moves it smoothly by itself.
+    case moving(ClosedRange<Date>)
+    /// Drawn again each second, in the app.
+    case ticking(duration: Double)
+    /// Stands at this share until the next picture.
+    case standing(Double)
 }

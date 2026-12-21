@@ -38,6 +38,8 @@ struct GoalProvider: TimelineProvider {
         let song = song, cover = Store().cover(song)
         // After its end, the song is over, also when nobody tells the widget.
         if let end = song?.span?.upperBound.addingTimeInterval(3), end > .now { dates = (dates + [end]).sorted() }
+        // Faded and tinted widgets show a bar that stands still, so it moves on in steps.
+        if let song { dates += song.progressDates(from: .now) }
         let weather = weather
         // The kept forecast for the next hours, and the moment from which it counts as old.
         if let weather { dates += weather.refreshDates(from: .now) }
