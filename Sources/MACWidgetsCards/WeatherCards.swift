@@ -245,12 +245,8 @@ struct FocusCard: View {
         .cardFont(size).monospacedDigit().lineLimit(1).minimumScaleFactor(0.5)
     }
 
-    private func length(_ timer: FocusTimer, _ settings: FocusSettings) -> Double {
-        Double(timer.phase == .rest ? settings.restMinutes : settings.focusMinutes) * 60
-    }
-
     @ViewBuilder private func bar(_ timer: FocusTimer, _ settings: FocusSettings) -> some View {
-        let total = length(timer, settings)
+        let total = timer.length(settings)
         if let end = timer.endsAt {
             ProgressView(timerInterval: end.addingTimeInterval(-total)...end, countsDown: true, label: { EmptyView() },
                          currentValueLabel: { EmptyView() })

@@ -8,7 +8,7 @@ struct NumbersPage: View {
 
     var body: some View {
         if model.data.numberGoals.isEmpty {
-            EmptyLine(text: "No numbers yet.", button: "Add one") { model.beginAdding(.numbers) }
+            EmptyLine(text: "No numbers yet.", model: model, section: .numbers)
         } else {
             let today = model.today
             ProgressList(model: model, items: model.data.numberGoals, title: \.title, detail: { $0.rowDetail(on: today) },
@@ -33,6 +33,7 @@ private struct Counter: View {
         HStack(spacing: 6) {
             Button { add(-1) } label: { Image(systemName: "minus") }
                 .crystalButton(.icon).disabled(goal.current <= 0).accessibilityLabel("Less \(goal.title)")
+                .onTapGesture {}   // At 0 a click would go through to the row and open it.
                 .opacity(isActive || focused ? 1 : 0).accessibilityHidden(false)
             Button { add(1) } label: { Image(systemName: "plus") }
                 .crystalButton(.icon).accessibilityLabel("More \(goal.title)")

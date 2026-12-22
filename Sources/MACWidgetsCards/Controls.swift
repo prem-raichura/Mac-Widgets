@@ -186,15 +186,22 @@ public struct CrystalField: View {
                 .designType(.body)
                 .foregroundStyle(Color(look.text))
                 .focused($focused)
+                // Here and not further out, where they would name the button too. With a prompt, macOS gives VoiceOver
+                // the prompt and drops the label.
+                .accessibilityLabel(label)
+                .accessibilityHint(error ?? "")
                 .padding(.vertical, 7)
                 .padding(.leading, 11)
                 .padding(.trailing, button == nil ? 11 : 36)
                 .overlay(alignment: .trailing) {
                     if let button {
-                        Button(button.label, systemImage: button.symbol, action: button.action)
-                            .labelStyle(.iconOnly).buttonStyle(.plain)
-                            .foregroundStyle(Color.token(.brandBlue, in: appearance))
-                            .frame(width: 32, height: 28).contentShape(Rectangle())
+                        Button(action: button.action) {
+                            Image(systemName: button.symbol).foregroundStyle(Color.token(.brandBlue, in: appearance))
+                                .frame(width: 32, height: 28).contentShape(Rectangle())
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityLabel(button.label)
+                        .help(button.label)
                     }
                 }
                 .background(shape.fill(Color.fill(look.fill, dark: appearance.dark)))
@@ -211,9 +218,6 @@ public struct CrystalField: View {
                         shape.inset(by: -(ring.offset + ring.width / 2)).stroke(Color(ring.color), lineWidth: ring.width)
                     }
                 }
-                // With a prompt, macOS gives VoiceOver the prompt and drops the label.
-                .accessibilityLabel(label)
-                .accessibilityHint(error ?? "")
             if let error {
                 Text(error).designType(.caption).foregroundStyle(Color.token(.urgentText, dark: appearance.dark))
             }

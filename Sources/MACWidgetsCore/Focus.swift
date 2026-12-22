@@ -44,6 +44,10 @@ public struct FocusTimer: Codable, Equatable, Sendable {
     public private(set) var endsAt: Date?
     /// While it is paused.
     public private(set) var remaining: TimeInterval?
+    /// How long the session or break was when it began. Nil in files of older versions.
+    private var fullLength: TimeInterval?
+    /// True during a break that followed a skipped session, which was not counted.
+    private var skipped: Bool?
     private var rounds = 0
     private var roundsDay: Day?
 
@@ -53,11 +57,27 @@ public struct FocusTimer: Codable, Equatable, Sendable {
 
     public func rounds(on day: Day) -> Int { roundsDay == day ? rounds : 0 }
 
-    public mutating func start(at date: Date, settings: FocusSettings) {
-        phase = .focus
-        endsAt = date.addingTimeInterval(Double(settings.focusMinutes) * 60)
-        remaining = nil
+    public var followsSkip: Bool { skipped ?? false }
+
+    /// The whole session or break that runs. A new setting counts from the next one.
+    public func length(_ settings: FocusSettings) -> TimeInterval {
+        fullLength ?? Self.length(of: phase, settings)
     }
+
+    private static func length(of phase: Phase, _ settings: FocusSettings) -> TimeInterval {
+        Double(phase == .rest ? settings.restMinutes : settings.focusMinutes) * 60
+    }
+
+    private mutating func begin(_ phase: Phase, at date: Date, settings: FocusSettings) {
+        let length = Self.length(of: phase, settings)
+        self.phase = phase
+        endsAt = date.addingTimeInterval(length)
+        remaining = nil
+        fullLength = length
+        skipped = nil
+    }
+
+    public mutating func start(at date: Date, settings: FocusSettings) { begin(.focus, at: date, settings: settings) }
 
     public mutating func pause(at date: Date) {
         guard let end = endsAt else { return }
@@ -74,15 +94,16 @@ public struct FocusTimer: Codable, Equatable, Sendable {
     /// From focus to the rest, without counting the round. From the rest to the end.
     public mutating func skip(at date: Date, settings: FocusSettings) {
         guard phase == .focus else { return stop() }
-        phase = .rest
-        endsAt = date.addingTimeInterval(Double(settings.restMinutes) * 60)
-        remaining = nil
+        begin(.rest, at: date, settings: settings)
+        skipped = true
     }
 
     public mutating func stop() {
         phase = .idle
         endsAt = nil
         remaining = nil
+        fullLength = nil
+        skipped = nil
     }
 
     /// Moves past every end that has come, in order.
@@ -96,8 +117,7 @@ public struct FocusTimer: Codable, Equatable, Sendable {
                 rounds = roundsDay == day ? rounds + 1 : 1
                 roundsDay = day
                 events.append(.focusDone)
-                phase = .rest
-                endsAt = end.addingTimeInterval(Double(settings.restMinutes) * 60)
+                begin(.rest, at: end, settings: settings)
             case .rest:
                 events.append(.restDone)
                 stop()

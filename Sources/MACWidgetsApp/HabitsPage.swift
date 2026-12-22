@@ -8,7 +8,7 @@ struct HabitsPage: View {
 
     var body: some View {
         if model.data.habits.isEmpty {
-            EmptyLine(text: "No habits yet.", button: "Add one") { model.beginAdding(.habits) }
+            EmptyLine(text: "No habits yet.", model: model, section: .habits)
         } else {
             let today = model.today
             ProgressList(model: model, items: model.data.habits, title: \.title, detail: { _ in nil },

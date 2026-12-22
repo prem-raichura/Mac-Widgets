@@ -60,7 +60,7 @@ private struct GlassSheetModifier<SheetContent: View>: ViewModifier {
                     .fixedSize(horizontal: false, vertical: true)
                     .glass(.window, cornerRadius: RadiusToken.sheet.rawValue)
                     .elevation(.e3)
-                    .focusable(takesFocus)
+                    .modifier(TakesFocus(isOn: takesFocus))
                     .focused($focused)
                     .focusEffectDisabled()
                     .onAppear { if takesFocus { focused = true } }
@@ -79,6 +79,15 @@ private struct GlassSheetModifier<SheetContent: View>: ViewModifier {
         guard isPresented else { return }
         onCancel()
         isPresented = false
+    }
+}
+
+/// `focusable(false)` would also keep the keyboard from everything inside.
+private struct TakesFocus: ViewModifier {
+    let isOn: Bool
+
+    func body(content: Content) -> some View {
+        if isOn { content.focusable() } else { content }
     }
 }
 

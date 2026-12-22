@@ -17,34 +17,37 @@ struct PageContent: View {
     @Environment(\.pageMargin) private var margin
 
     var body: some View {
-        ScrollView {
-            Group {
-                switch page {
-                case .github: GitHubPage(model: model, gitHub: gitHub)
-                case .music: SongsPage(model: model, gitHub: gitHub, songs: songs)
-                case .weather: WeatherPage(model: model, gitHub: gitHub)
-                case .focus: FocusPage(model: model)
-                case .nimbus: PetPage(model: model, gitHub: gitHub)
-                case .moods: MoodsPage(model: model, gitHub: gitHub)
-                case .lockScreen: LockScreenPage(model: model, gitHub: gitHub, songs: songs, rest: rest)
-                case .themes: ThemesPage(model: model, rest: rest)
-                case .widgets: WidgetsPage(model: model, gitHub: gitHub, songs: songs)
-                case .settings: SettingsPage(model: model, updates: updates)
-                case .today: TodayView(model: model, gitHub: gitHub, songs: songs)
-                case .dates: DatesPage(model: model)
-                case .numbers: NumbersPage(model: model)
-                case .habits: HabitsPage(model: model)
-                case .milestones: MilestonesPage(model: model)
+        ScrollViewReader { scroll in
+            ScrollView {
+                Group {
+                    switch page {
+                    case .github: GitHubPage(model: model, gitHub: gitHub)
+                    case .music: SongsPage(model: model, gitHub: gitHub, songs: songs)
+                    case .weather: WeatherPage(model: model, gitHub: gitHub)
+                    case .focus: FocusPage(model: model)
+                    case .nimbus: PetPage(model: model, gitHub: gitHub)
+                    case .moods: MoodsPage(model: model, gitHub: gitHub)
+                    case .lockScreen: LockScreenPage(model: model, gitHub: gitHub, songs: songs, rest: rest)
+                    case .themes: ThemesPage(model: model, rest: rest)
+                    case .widgets: WidgetsPage(model: model, gitHub: gitHub, songs: songs)
+                    case .settings: SettingsPage(model: model, updates: updates)
+                    case .today: TodayView(model: model, gitHub: gitHub, songs: songs)
+                    case .dates: DatesPage(model: model)
+                    case .numbers: NumbersPage(model: model)
+                    case .habits: HabitsPage(model: model)
+                    case .milestones: MilestonesPage(model: model)
+                    }
                 }
+                .frame(maxWidth: page.contentWidth, alignment: .topLeading)
+                .frame(maxWidth: .infinity)
+                .padding(.horizontal, margin)
+                .padding(.top, 24)
+                .padding(.bottom, 96)   // Keeps the hills of a theme in view.
+                .reportsRoom()
             }
-            .frame(maxWidth: page.contentWidth, alignment: .topLeading)
-            .frame(maxWidth: .infinity)
-            .padding(.horizontal, margin)
-            .padding(.top, 24)
-            .padding(.bottom, 96)   // Keeps the hills of a theme in view.
-            .reportsRoom()
+            .scrollBounceBehavior(.basedOnSize)
+            .environment(\.pageScroll, scroll)
         }
-        .scrollBounceBehavior(.basedOnSize)
     }
 }
 

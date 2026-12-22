@@ -142,7 +142,7 @@ private struct TimerPill: View {
     @Environment(\.designAppearance) private var appearance
 
     var body: some View {
-        let data = model.data
+        let data = model.data, glass = GlassMaterial.resolve(.floating, in: appearance)
         TimelineView(CountdownSchedule(end: data.focusTimer.endsAt)) { _ in
             let timer = data.focusTimer.settled(at: model.date, settings: data.focusSettings)
             let time = FocusLines.clock(timer, data.focusSettings, at: model.date), what = timer.phase == .rest ? "Break" : data.focusGoalTitle ?? "Focus"
@@ -162,7 +162,7 @@ private struct TimerPill: View {
             .accessibilityAction(named: "Open Focus", open)
         }
         .background { PillGlass().clipShape(Capsule()) }
-        .overlay { Capsule().strokeBorder(Color(GlassMaterial.resolve(.floating, in: appearance).rim), lineWidth: 1) }
+        .overlay { Capsule().strokeBorder(Color(glass.rim), lineWidth: glass.rimWidth) }
         .elevation(.e4)
         .padding(TimerPanel.shadow)
         .onTapGesture(perform: open)

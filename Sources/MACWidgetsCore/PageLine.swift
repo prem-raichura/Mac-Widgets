@@ -91,15 +91,16 @@ public struct PageLine: Equatable, Sendable {
 }
 
 extension NumberGoal {
-    /// The second line of its row: what is left to do, or the target.
+    /// The second line of its row: what is left to do, or the target. The unit is only here, the chip has no room for it.
     public func rowDetail(on today: Day, locale: Locale = .current) -> String {
         let unit = unit.trimmingCharacters(in: .whitespaces)
         let goal = "Target \(target.short)\(unit.isEmpty ? "" : " \(unit)")"
         guard let deadline, current < target else { return goal }
-        if deadline < today { return "Was due \(deadline.short(today: today, locale: locale))" }
-        if deadline == today { return "\((target - current).short) left, due today" }
+        let whole = unit.isEmpty ? "" : "\(target.short) \(unit), "
+        if deadline < today { return "\(whole.isEmpty ? "Was" : "\(whole)was") due \(deadline.short(today: today, locale: locale))" }
+        if deadline == today { return "\(whole)\((target - current).short) left, due today" }
         let pace = note(on: today)
-        return pace.hasSuffix("left") ? "\(pace), due \(deadline.short(today: today, locale: locale))" : "\(pace) until \(deadline.short(today: today, locale: locale))"
+        return whole + (pace.hasSuffix("left") ? "\(pace), due \(deadline.short(today: today, locale: locale))" : "\(pace) until \(deadline.short(today: today, locale: locale))")
     }
 }
 

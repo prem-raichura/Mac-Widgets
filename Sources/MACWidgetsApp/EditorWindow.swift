@@ -43,6 +43,14 @@ final class EditorWindow: NSWindow, NSWindowDelegate {
         if let frameName { setFrameAutosaveName(frameName) }   // Also restores the frame kept under this name.
     }
 
+    /// What gets the keyboard has to be in sight (13). Not after a click: the control would move away under the pointer.
+    override func makeFirstResponder(_ responder: NSResponder?) -> Bool {
+        guard super.makeFirstResponder(responder) else { return false }
+        let isClick = switch NSApp.currentEvent?.type { case .leftMouseDown, .leftMouseUp, .rightMouseDown, .rightMouseUp: true; default: false }
+        if !isClick, let view = firstResponder as? NSView, view.enclosingScrollView != nil { view.scrollToVisible(view.bounds.insetBy(dx: -8, dy: -8)) }
+        return true
+    }
+
     func open() {
         turn += 1
         let wasOpen = isVisible, thisTurn = turn

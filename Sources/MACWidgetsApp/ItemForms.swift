@@ -18,7 +18,7 @@ struct ItemSheetHost: ViewModifier {
                     if editor == .focusGoal {
                         FocusGoalList(model: model)
                     } else {
-                        ItemForm(model: model, editor: editor, isChanged: $isChanged).id(editor.id)
+                        ItemForm(model: model, editor: editor, isChanged: $isChanged).id(model.openings)
                     }
                 }
             }
@@ -38,6 +38,7 @@ private struct ItemForm: View {
     @State private var hasTried = false
     @State private var month: Day?
     @FocusState private var field: ItemDraft.Field?
+    @Environment(\.designAppearance) private var appearance
 
     init(model: AppModel, editor: ItemEditor, isChanged: Binding<Bool>) {
         self.model = model
@@ -54,7 +55,7 @@ private struct ItemForm: View {
             case .number: numberFields(errors)
             case .habit(_, let isNew): if !isNew { checkIns }
             case .milestone:
-                DayEntry(label: "Since", text: $draft.day, error: errors[.day], prompt: "3 Nov", today: model.today, past: true,
+                DayEntry(label: "Since", text: $draft.day, error: errors[.day], prompt: "3 Nov", today: draft.openedOn, past: true,
                          limits: Day.earliest...model.today, choices: [("Today", model.today), ("1 week ago", model.today.adding(-7)), ("1 month ago", model.today.addingMonths(-1))])
                     .focused($field, equals: .day)
             case .focusGoal: EmptyView()
@@ -76,12 +77,12 @@ private struct ItemForm: View {
     }
 
     @ViewBuilder private func dateFields(_ errors: [ItemDraft.Field: String]) -> some View {
-        let today = model.today
+        let today = draft.openedOn
         DayEntry(label: "Date", text: $draft.day, error: errors[.day], prompt: "7 Feb", today: today, past: false,
                  limits: Day.earliest...Day.latest, choices: Self.later(today))
             .focused($field, equals: .day)
         DayEntry(label: "Counting from", text: $draft.start, error: errors[.start], prompt: "1 Dec", today: today, past: true,
-                 limits: Day.earliest...(draft.parsedDay(today: today) ?? Day.latest), choices: [("Today", today), ("1 month ago", today.addingMonths(-1))])
+                 limits: Day.earliest...(draft.parsedDay ?? Day.latest), choices: [("Today", today), ("1 month ago", today.addingMonths(-1))])
             .focused($field, equals: .start)
         Toggle("Keep on Today", isOn: $draft.keepsOnToday).toggleStyle(CrystalToggleStyle())
             .help("Today and Goal Heatmap show this date, also when another one is closer")
@@ -91,11 +92,11 @@ private struct ItemForm: View {
         HStack(alignment: .top, spacing: 10) {
             CrystalField("So far", text: $draft.current, error: errors[.current], prompt: "0").focused($field, equals: .current)
             CrystalField("Target", text: $draft.target, error: errors[.target], prompt: "300").focused($field, equals: .target)
-            CrystalField("Unit, if any", text: $draft.unit, prompt: "pages").focused($field, equals: .unit)
+            CrystalField("Unit, if any", text: $draft.unit, prompt: draft.editor.isNew ? "pages" : "").focused($field, equals: .unit)
         }
         Toggle("Finish by a date", isOn: $draft.hasDeadline).toggleStyle(CrystalToggleStyle())
         if draft.hasDeadline {
-            DayEntry(label: "Finish by", text: $draft.deadline, error: errors[.deadline], prompt: "7 Feb", today: model.today, past: false,
+            DayEntry(label: "Finish by", text: $draft.deadline, error: errors[.deadline], prompt: "7 Feb", today: draft.openedOn, past: false,
                      limits: Day.earliest...Day.latest, choices: Self.later(model.today))
                 .focused($field, equals: .deadline)
         }
@@ -103,12 +104,16 @@ private struct ItemForm: View {
 
     /// Past days can be corrected here. They are saved together with the title.
     private var checkIns: some View {
-        MonthCalendar(
-            month: Binding(get: { month ?? model.today }, set: { month = $0 }), today: model.today,
-            limits: Day.earliest...model.today, isFilled: draft.doneDays.contains, filledValue: "Done"
-        ) { draft.doneDays.formSymmetricDifference([$0]) }
-            .frame(maxWidth: 300)
-            .frame(maxWidth: .infinity)
+        VStack(spacing: 8) {
+            MonthCalendar(
+                month: Binding(get: { month ?? model.today }, set: { month = $0 }), today: model.today,
+                limits: Day.earliest...model.today, isFilled: draft.doneDays.contains, filledValue: "Done"
+            ) { draft.doneDays.formSymmetricDifference([$0]) }
+                .frame(maxWidth: 300)
+            Text("\(draft.doneDays.count) \(draft.doneDays.count == 1 ? "day" : "days") done").designType(.callout)
+                .foregroundStyle(Color.token(.textSecondary, in: appearance)).monospacedDigit()
+        }
+        .frame(maxWidth: .infinity)
     }
 
     private var buttons: some View {
@@ -167,19 +172,24 @@ struct DayEntry: View {
 /// Every date and number, to link Focus to one of them. A click chooses and closes.
 private struct FocusGoalList: View {
     let model: AppModel
-    @FocusState private var focused: UUID?
+    /// The place in the list, because "No goal" has no id.
+    @FocusState private var focused: Int?
 
     var body: some View {
         let goals: [(id: UUID?, title: String)] = [(nil, "No goal")] + model.data.dateGoals.map { ($0.id, $0.title) } + model.data.numberGoals.map { ($0.id, $0.title) }
         let linked = model.data.focusGoalTitle == nil ? nil : model.data.focusSettings.goal
         VStack(alignment: .leading, spacing: 14) {
-            ScrollView {
-                VStack(spacing: 6) {
-                    ForEach(goals, id: \.id) { goal in
-                        GoalChoice(title: goal.title, isChosen: goal.id == linked) { model.setFocusGoal(goal.id) }
+            ScrollViewReader { scroll in
+                ScrollView {
+                    VStack(spacing: 6) {
+                        ForEach(Array(goals.enumerated()), id: \.offset) { index, goal in
+                            GoalChoice(title: goal.title, isChosen: goal.id == linked, index: index, focused: $focused) { model.setFocusGoal(goal.id) }
+                        }
                     }
+                    .padding(5)   // Room for the focus ring.
                 }
-                .padding(5)   // Room for the focus ring.
+                .onAppear { focused = goals.firstIndex { $0.id == linked } }
+                .onChange(of: focused) { _, new in if let new { scroll.scrollTo(new) } }
             }
             .scrollBounceBehavior(.basedOnSize)
             .frame(maxHeight: 260)
@@ -195,9 +205,10 @@ private struct FocusGoalList: View {
 private struct GoalChoice: View {
     let title: String
     let isChosen: Bool
+    let index: Int
+    var focused: FocusState<Int?>.Binding
     let choose: () -> Void
     @State private var hovering = false
-    @FocusState private var focused: Bool
     @Environment(\.designAppearance) private var appearance
 
     var body: some View {
@@ -213,7 +224,7 @@ private struct GoalChoice: View {
             .background(Color.token(.brandBlue, in: appearance).opacity(hovering ? 0.08 : 0))
             .row()
             .overlay {
-                if focused {
+                if focused.wrappedValue == index {
                     let ring = ButtonLook.focusRing(dark: appearance.dark)
                     shape.inset(by: -(ring.offset + ring.width / 2)).stroke(Color(ring.color), lineWidth: ring.width)
                 }
@@ -221,7 +232,7 @@ private struct GoalChoice: View {
             .contentShape(shape)
         }
         .buttonStyle(.plain)
-        .focused($focused)
+        .focused(focused, equals: index)
         .focusEffectDisabled()
         .onHover { hovering = $0 }
         .accessibilityAddTraits(isChosen ? .isSelected : [])

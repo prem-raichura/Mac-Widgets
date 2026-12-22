@@ -27,9 +27,11 @@ struct NoticeHost: ViewModifier {
     private var time: Double { NSWorkspace.shared.isVoiceOverEnabled ? 20 : NoticeTiming.quickFeedback }
 
     func body(content: Content) -> some View {
+        // A sheet has its buttons there. The notice comes back after it, with its whole time.
+        let shown = model.isEditing ? nil : model.notice
         content.overlay(alignment: .bottom) {
             ZStack {
-                if let notice = model.notice {
+                if let notice = shown {
                     toast(notice)
                         .id(notice.id)
                         .onHover { hovering = $0 }
@@ -42,7 +44,7 @@ struct NoticeHost: ViewModifier {
                 }
             }
             .padding(.bottom, 20)
-            .animation(model.notice == nil && !reduceMotion ? .designExit : .token(.pop, lowPower: appearance.lowPower, reduceMotion: reduceMotion), value: model.notice)
+            .animation(shown == nil && !reduceMotion ? .designExit : .token(.pop, lowPower: appearance.lowPower, reduceMotion: reduceMotion), value: shown)
             .onChange(of: model.notice) { hovering = false }
         }
     }
@@ -51,9 +53,11 @@ struct NoticeHost: ViewModifier {
         if notice.canUndo {
             Toast(notice.text, actionTitle: "Undo") { model.undoDelete() }
                 .background {
-                    // Not while a sheet is open: there Command-Z belongs to the text.
-                    Button("Undo") { model.undoDelete() }.keyboardShortcut("z", modifiers: .command).opacity(0)
-                        .disabled(model.isEditing).accessibilityHidden(true).focusable(false)
+                    Button("Undo") {
+                        // While somebody types, Command-Z belongs to the text.
+                        if let text = NSApp.keyWindow?.firstResponder as? NSTextView { text.undoManager?.undo() } else { model.undoDelete() }
+                    }.keyboardShortcut("z", modifiers: .command).opacity(0)
+                        .accessibilityHidden(true).focusable(false)
                 }
         } else {
             Toast(notice.text)

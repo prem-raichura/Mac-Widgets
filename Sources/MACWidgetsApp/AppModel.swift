@@ -11,6 +11,11 @@ final class AppModel {
     private(set) var page = AppPage.today
     /// The sheet over the window that adds or changes something.
     private(set) var editor: ItemEditor?
+    /// Counts the sheets, so that each one starts with a new form.
+    private(set) var openings = 0
+    /// Who gets the keyboard now that the sheet has closed. Nil while one is open.
+    private(set) var focusReturn: EditorOpener?
+    @ObservationIgnored private var opener = EditorOpener.add
     /// One line at the bottom of the window, for a few seconds.
     private(set) var notice: Notice?
     @ObservationIgnored private var removal: Removal?
@@ -234,28 +239,48 @@ final class AppModel {
 
 /// Dates, numbers, habits and milestones: adding, changing, moving, deleting and undoing.
 extension AppModel {
-    func beginAdding(_ section: PlannerSection) {
+    func beginAdding(_ section: PlannerSection, from opener: EditorOpener = .add) {
         guard !isEditing, let new = ItemEditor.new(section, today: today) else { return }
-        editor = new
+        open(new, from: opener)
     }
 
     func edit(_ id: UUID) {
         guard !isEditing, let found = ItemEditor.find(id, in: data) else { return }
         refreshToday()
-        editor = found
+        open(found, from: .row)
     }
 
-    func chooseFocusGoal() {
+    func chooseFocusGoal(from opener: EditorOpener = .linkedGoal) {
         guard !isEditing else { return }
-        editor = .focusGoal
+        open(.focusGoal, from: opener)
     }
 
-    func closeEditor() { editor = nil }
+    private func open(_ editor: ItemEditor, from opener: EditorOpener) {
+        self.opener = opener
+        focusReturn = nil
+        openings += 1
+        self.editor = editor
+    }
+
+    func closeEditor() {
+        guard let closing = editor else { return }
+        editor = nil
+        focusReturn = focusReturn(after: closing)
+    }
+
+    /// What opened the sheet, or what is left when that has gone with it.
+    private func focusReturn(after closing: ItemEditor) -> EditorOpener {
+        guard let section = closing.section, let item = closing.item else { return opener == .goalName && data.focusGoalTitle == nil ? .linkedGoal : opener }
+        let isSaved = ItemEditor.find(item, in: data) != nil
+        if closing.isNew, !isSaved { return opener }
+        let others = data.count(of: section) - (closing.isNew ? 1 : 0)
+        return others > 0 && (!closing.isNew || page == AppPage(section)) ? .row : .add
+    }
 
     /// False while something in the draft is wrong, or when it could not be saved.
     func save(_ draft: ItemDraft) -> Bool {
-        guard draft.errors(today: today).isEmpty, update({ draft.apply(to: &$0, today: today) }) else { return false }
-        editor = nil
+        guard draft.errors(today: today).isEmpty, update({ draft.apply(to: &$0) }) else { return false }
+        closeEditor()
         // On its own page the new row says it already.
         if draft.editor.isNew, let section = draft.editor.section, page != AppPage(section) {
             show(Notice(text: "\(Notice.name(draft.title)) added."), undoing: nil)
@@ -264,14 +289,14 @@ extension AppModel {
     }
 
     func setFocusGoal(_ id: UUID?) {
-        if update({ $0.focusSettings.goal = id }) { editor = nil }
+        if update({ $0.focusSettings.goal = id }) { closeEditor() }
     }
 
     /// At once, because Undo brings everything back.
     func delete(_ id: UUID) {
         var removed: Removal?
         guard update({ removed = $0.remove(id) }), let removed else { return }
-        editor = nil
+        closeEditor()
         show(Notice(text: "\(Notice.name(removed.title)) deleted.", canUndo: true), undoing: removed)
     }
 

@@ -43,9 +43,14 @@ extension Day {
 
     // MARK: Reading
 
-    /// Lower case, without accents, and with dots and commas after letters taken away.
+    /// Lower case, without accents and commas, and with the digits of every script as 0 to 9.
     private static func plain(_ text: String) -> String {
-        text.folding(options: [.caseInsensitive, .diacriticInsensitive, .widthInsensitive], locale: nil)
+        // Only digits: the Chinese signs for numbers are part of the names of months.
+        String(text.map { sign in
+            guard sign.unicodeScalars.count == 1, sign.unicodeScalars.first?.properties.generalCategory == .decimalNumber, let value = sign.wholeNumberValue else { return sign }
+            return Character("\(value)")
+        })
+        .folding(options: [.caseInsensitive, .diacriticInsensitive, .widthInsensitive], locale: nil)
             .replacing(#/[,،]/#, with: " ").split(whereSeparator: \.isWhitespace).joined(separator: " ")
     }
 
@@ -57,7 +62,8 @@ extension Day {
     /// "2027-02-07", "7/2/2027", "7.2.27", "7/2", in the order of the Mac's region.
     private static func numbers(in text: String, locale: Locale) -> (day: Int, month: Int, year: Int?)? {
         if let iso = text.wholeMatch(of: #/(\d{4})-(\d{1,2})-(\d{1,2})/#) {
-            return (Int(iso.3)!, Int(iso.2)!, Int(iso.1)!)
+            guard let day = Int(iso.3), let month = Int(iso.2), let year = Int(iso.1) else { return nil }
+            return (day, month, year)
         }
         guard let match = text.wholeMatch(of: #/(\d{1,2})[\/.\-](\d{1,2})(?:[\/.\-](\d{4}|\d{2}))?\.?/#), let first = Int(match.1), let second = Int(match.2) else { return nil }
         let year = match.3.flatMap { Int($0) }.map { $0 < 100 ? 2000 + $0 : $0 }
@@ -76,12 +82,21 @@ extension Day {
             months += names([calendar.shortMonthSymbols, calendar.monthSymbols, calendar.shortStandaloneMonthSymbols, calendar.standaloneMonthSymbols])
             weekdays.formUnion(names([calendar.shortWeekdaySymbols, calendar.weekdaySymbols, calendar.shortStandaloneWeekdaySymbols, calendar.standaloneWeekdaySymbols]).joined())
         }
+        /// The exact name, or like "Sept" at least three letters that only one name begins with.
+        func number(ofMonth token: String) -> Int? {
+            if let index = months.lazy.compactMap({ $0.firstIndex(of: token) }).first { return index + 1 }
+            guard token.count >= 3 else { return nil }
+            return months.lazy.compactMap { names in
+                let fitting = names.indices.filter { names[$0].hasPrefix(token) }
+                return fitting.count == 1 ? fitting[0] + 1 : nil
+            }.first
+        }
         var month: Int?, values: [String] = []
         for token in text.split(separator: " ").map({ String($0).replacing(".", with: "") }) where !token.isEmpty && !weekdays.contains(token) {
             if token.allSatisfy(\.isNumber) {
                 values.append(token)
-            } else if month == nil, let index = months.lazy.compactMap({ $0.firstIndex(of: token) }).first {
-                month = index + 1
+            } else if month == nil, let found = number(ofMonth: token) {
+                month = found
             } else {
                 return nil
             }

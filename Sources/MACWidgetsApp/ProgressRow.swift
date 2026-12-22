@@ -65,6 +65,7 @@ struct ProgressList<Item: Identifiable, Extra: View, Trailing: View>: View where
     @FocusState private var focused: UUID?
     @Environment(\.designAppearance) private var appearance
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.pageScroll) private var scroll
     private let gap = 8.0
 
     var body: some View {
@@ -74,7 +75,7 @@ struct ProgressList<Item: Identifiable, Extra: View, Trailing: View>: View where
                     .onGeometryChange(for: Double.self) { $0.size.height } action: { height = $0 }
                     // The dragged row follows the hand; only the others move by themselves.
                     .offset(y: offset(of: item.id, index))
-                    .animation(drag == nil || drag?.id == item.id ? nil : .token(.release, lowPower: appearance.lowPower, reduceMotion: reduceMotion),
+                    .animation(drag?.id == item.id ? nil : .token(.release, lowPower: appearance.lowPower, reduceMotion: reduceMotion),
                                value: offset(of: item.id, index))
                     .zIndex(drag?.id == item.id ? 1 : 0)
                     .arrives(index + 1)
@@ -85,12 +86,16 @@ struct ProgressList<Item: Identifiable, Extra: View, Trailing: View>: View where
         .onChange(of: focused) { old, new in
             if new == nil { byKeyboard = false } else if old == nil { byKeyboard = NSApp.currentEvent?.type == .keyDown }
         }
+        // The row with the keyboard is always in sight.
+        .onChange(of: focused) { _, new in if let new { scroll?.scrollTo(new) } }
         .onChange(of: model.editor?.item) { _, item in
-            // Back to the row whose sheet has closed.
-            if let item { opened = item } else if let id = opened {
-                opened = nil
-                Task { focused = items.contains { $0.id == id } ? id : items.first?.id }
-            }
+            // A sheet ends a drag without telling it.
+            drag = nil
+            if let item { opened = item }
+        }
+        .onChange(of: model.focusReturn) { _, new in
+            // Back to the row whose sheet has closed, or another one when it was deleted.
+            if new == .row { Task { focused = items.contains { $0.id == opened } ? opened : items.first?.id } }
         }
     }
 
@@ -150,12 +155,14 @@ struct ProgressList<Item: Identifiable, Extra: View, Trailing: View>: View where
             byKeyboard = true
             if press.modifiers.contains(.option) {
                 model.move(id, by: step)
+                Task { scroll?.scrollTo(id) }
             } else if items.indices.contains(index + step) {
                 focused = items[index + step].id
             }
             return .handled
         }
-        .onKeyPress(keys: [.delete, .deleteForward]) { _ in
+        // The Delete key of a Mac sends U+007F, which is not `.delete`. Not while it is held: Undo brings back one.
+        .onKeyPress(keys: [.delete, .deleteForward, KeyEquivalent("\u{7F}")], phases: .down) { _ in
             let next = items.indices.contains(index + 1) ? items[index + 1].id : index > 0 ? items[index - 1].id : nil
             model.delete(id)
             focused = next
@@ -182,7 +189,7 @@ struct ProgressList<Item: Identifiable, Extra: View, Trailing: View>: View where
         DragGesture(minimumDistance: 6, coordinateSpace: .global)
             .onChanged { value in
                 guard items.count > 1 else { return }
-                if drag == nil { drag = Drag(id: id, from: index, offset: 0) }
+                if drag?.id != id { drag = Drag(id: id, from: index, offset: 0) }
                 drag?.offset = value.translation.height
             }
             .onEnded { value in
@@ -210,14 +217,14 @@ private struct Lifted: ViewModifier {
 /// A page without anything on it yet: one sentence and the way to begin.
 struct EmptyLine: View {
     let text: String
-    let button: String
-    let add: () -> Void
+    let model: AppModel
+    let section: PlannerSection
     @Environment(\.designAppearance) private var appearance
 
     var body: some View {
         HStack(spacing: 12) {
             Text(text).designType(.body).foregroundStyle(Color.token(.textSecondary, in: appearance))
-            Button(button, action: add).crystalButton(.primary, small: true)
+            Button("Add one") { model.beginAdding(section, from: .empty) }.crystalButton(.primary, small: true).takesFocusBack(model, as: .empty)
         }
         .padding(.top, 8)
         .arrives(1)

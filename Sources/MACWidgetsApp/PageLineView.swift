@@ -6,8 +6,8 @@ import SwiftUI
 struct PageLineView: View {
     let line: PageLine
     var isLarge = false
-    /// What a click on the goal's name does.
-    var openGoal: (() -> Void)?
+    /// Makes the goal's name a button that links Focus to another one.
+    var model: AppModel?
     @Environment(\.designAppearance) private var appearance
 
     /// Lines of pieces: words one by one, so that lines break between them, and chips whole.
@@ -44,8 +44,8 @@ struct PageLineView: View {
             .accessibilityHidden(true)
         case .goal(let title, let after):
             HStack(spacing: 0) {
-                if let openGoal {
-                    GoalName(title: title, isLarge: isLarge, open: openGoal)
+                if let model {
+                    GoalName(title: title, isLarge: isLarge) { model.chooseFocusGoal(from: .goalName) }.takesFocusBack(model, as: .goalName)
                 } else {
                     Text(title).designType(isLarge ? .display : .body).lineLimit(1).accessibilityHidden(true)
                 }

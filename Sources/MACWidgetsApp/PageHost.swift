@@ -33,7 +33,15 @@ enum PageMargin {
 
 private struct PageMarginKey: EnvironmentKey { static let defaultValue = PageMargin.wide }
 
+/// Scrolls the page. Nil outside of one.
+private struct PageScrollKey: EnvironmentKey { static var defaultValue: ScrollViewProxy? { nil } }
+
 extension EnvironmentValues {
+    var pageScroll: ScrollViewProxy? {
+        get { self[PageScrollKey.self] }
+        set { self[PageScrollKey.self] = newValue }
+    }
+
     var pageMargin: Double {
         get { self[PageMarginKey.self] }
         set { self[PageMarginKey.self] = newValue }
@@ -122,7 +130,6 @@ private struct PageFrame: View {
     let rules: MotionRules
     @Environment(\.colorScheme) private var scheme
     @Environment(\.pageMargin) private var margin
-    @Environment(\.designAppearance) private var appearance
     /// The width of the scrolling content. A scroll bar that is always visible takes some, and the title keeps in line.
     @State private var room = Double.infinity
 
@@ -133,7 +140,7 @@ private struct PageFrame: View {
             HStack {
                 if page == .today {
                     // The sentence below is the title; the sidebar already says Today.
-                    Text(TodayView.page(model).date).designType(.callout).foregroundStyle(Color.token(.textSecondary, in: appearance))
+                    TodayDate(model: model)
                 } else {
                     Text(page.label).designType(.title).accessibilityAddTraits(.isHeader)
                 }
@@ -168,12 +175,27 @@ private struct PageFrame: View {
             .crystalButton(.primary)
             .fixedSize()
             .help("Add a date, number, habit or milestone")
+            .takesFocusBack(model, as: .add)
         } else if let section = page.section {
             Button("Add", systemImage: "plus") { model.beginAdding(section) }
                 .crystalButton(.primary)
                 .keyboardShortcut("n", modifiers: .command)
                 .help("Add a \(section.itemName)")
                 .accessibilityLabel("Add a \(section.itemName)")
+                .takesFocusBack(model, as: .add)
+        }
+    }
+}
+
+/// The date above the sentence. It changes with the clock like the sentence, and at once when the window opens again.
+private struct TodayDate: View {
+    let model: AppModel
+    @Environment(\.designAppearance) private var appearance
+
+    var body: some View {
+        let _ = model.today
+        TimelineView(.everyMinute) { _ in
+            Text(TodayView.page(model).date).designType(.callout).foregroundStyle(Color.token(.textSecondary, in: appearance))
         }
     }
 }

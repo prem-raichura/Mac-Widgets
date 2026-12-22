@@ -8,7 +8,7 @@ struct MilestonesPage: View {
 
     var body: some View {
         if model.data.milestones.isEmpty {
-            EmptyLine(text: "No milestones yet.", button: "Add one") { model.beginAdding(.milestones) }
+            EmptyLine(text: "No milestones yet.", model: model, section: .milestones)
         } else {
             let today = model.today
             ProgressList(model: model, items: model.data.milestones, title: \.title, detail: { "Since \($0.date.short(today: today))" },

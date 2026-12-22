@@ -23,7 +23,7 @@ struct FocusPage: View {
         let timer = data.focusTimer.settled(at: date, settings: settings)
         return VStack(alignment: .leading, spacing: 0) {
             Text(FocusLines.session(data, at: date)).designType(.callout).foregroundStyle(Color.token(.textSecondary, in: appearance)).arrives(0)
-            PageLineView(line: FocusLines.sentence(data, at: date), isLarge: true) { model.chooseFocusGoal() }
+            PageLineView(line: FocusLines.sentence(data, at: date), isLarge: true, model: model)
                 .padding(.top, 10).arrives(1)
                 .accessibilityAddTraits(.updatesFrequently)
             ProgressLine(fraction: FocusLines.fraction(data, at: date), isBreak: timer.phase == .rest).padding(.top, 18).arrives(2)
@@ -48,7 +48,8 @@ struct FocusPage: View {
             SettingRow("Break length") { CrystalStepper("Break length", value: binding(\.restMinutes), range: FocusSettings.restRange, unit: "min") }.arrives(5)
             SettingRow("Sessions per round") { CrystalStepper("Sessions per round", value: binding(\.sessionsPerRound), range: FocusSettings.roundRange) }.arrives(6)
             SettingRow("Linked goal") {
-                Button(model.data.focusGoalTitle.map(Notice.name) ?? "Choose") { model.chooseFocusGoal() }.crystalButton(.secondary, small: true)
+                Button(model.data.focusGoalTitle.map(Notice.name) ?? "Choose") { model.chooseFocusGoal(from: .linkedGoal) }.crystalButton(.secondary, small: true)
+                    .takesFocusBack(model, as: .linkedGoal)
                     .accessibilityLabel("Linked goal, \(model.data.focusGoalTitle ?? "none"), choose")
             }
             .arrives(7)
@@ -97,7 +98,6 @@ private struct ProgressLine: View {
     let fraction: Double
     let isBreak: Bool
     @Environment(\.designAppearance) private var appearance
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         let color = Color.token(isBreak ? .brandPeach : .brandBlue, in: appearance)
@@ -106,8 +106,8 @@ private struct ProgressLine: View {
                 .overlay(alignment: .leading) { Capsule().fill(color).frame(width: space.size.width * fraction) }
                 .clipShape(Capsule())
         }
+        // Without an animation: a second is less than half a point, and moving that costs 6% of a processor for hours.
         .frame(height: 5)
-        .animation(reduceMotion ? nil : .linear(duration: 0.6), value: fraction)
         .accessibilityHidden(true)   // The sentence says it.
     }
 }

@@ -56,8 +56,8 @@ struct TodayView: View {
         VStack(alignment: .leading, spacing: 12) {
             Text("Add a date to count down to, or a habit to keep.").designType(.body).foregroundStyle(Color.token(.textSecondary, in: appearance))
             HStack(spacing: 8) {
-                Button("Add a date") { model.beginAdding(.dates) }.crystalButton(.primary)
-                Button("Add a habit") { model.beginAdding(.habits) }.crystalButton(.secondary)
+                Button("Add a date") { model.beginAdding(.dates, from: .firstDate) }.crystalButton(.primary).takesFocusBack(model, as: .firstDate)
+                Button("Add a habit") { model.beginAdding(.habits, from: .firstHabit) }.crystalButton(.secondary).takesFocusBack(model, as: .firstHabit)
             }
         }
     }

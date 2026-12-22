@@ -1,5 +1,47 @@
 import Foundation
 import MACWidgetsCore
+import SwiftUI
+
+/// What can open the sheet, and gets the keyboard back from it (13).
+enum EditorOpener {
+    /// The button at the top of the page, also for links and shortcuts.
+    case add
+    case firstDate, firstHabit
+    /// The button of a list without anything on it.
+    case empty
+    case row
+    case goalName, linkedGoal
+}
+
+extension AppData {
+    func count(of section: PlannerSection) -> Int {
+        switch section {
+        case .today: 0
+        case .dates: dateGoals.count
+        case .numbers: numberGoals.count
+        case .habits: habits.count
+        case .milestones: milestones.count
+        }
+    }
+}
+
+/// Takes the keyboard back when the sheet that this control opened has closed.
+private struct TakesFocusBack: ViewModifier {
+    let model: AppModel
+    let opener: EditorOpener
+    @FocusState private var focused: Bool
+
+    func body(content: Content) -> some View {
+        content.focused($focused).onChange(of: model.focusReturn) { _, new in
+            // Once what is behind the sheet can take it again.
+            if new == opener { Task { focused = true } }
+        }
+    }
+}
+
+extension View {
+    func takesFocusBack(_ model: AppModel, as opener: EditorOpener) -> some View { modifier(TakesFocusBack(model: model, opener: opener)) }
+}
 
 /// What the sheet over the window is open for.
 enum ItemEditor: Equatable, Identifiable {
@@ -65,6 +107,8 @@ struct ItemDraft {
     enum Field: Hashable, CaseIterable { case title, day, start, current, target, unit, deadline }
 
     let editor: ItemEditor
+    /// Dates without a year were written on this day, so they are also read with it, whatever day it is when they are saved.
+    let openedOn: Day
     var title = ""
     /// The date, or for a milestone the day it began.
     var day = ""
@@ -79,6 +123,7 @@ struct ItemDraft {
 
     init(_ editor: ItemEditor, data: AppData, today: Day) {
         self.editor = editor
+        openedOn = today
         switch editor {
         case .date(let goal, let isNew):
             title = goal.title
@@ -111,9 +156,9 @@ struct ItemDraft {
 
     private var isMilestone: Bool { if case .milestone = editor { true } else { false } }
 
-    func parsedDay(today: Day) -> Day? { Day(typed: day, today: today, past: isMilestone) }
-    func parsedStart(today: Day) -> Day? { Day(typed: start, today: today, past: true) }
-    func parsedDeadline(today: Day) -> Day? { Day(typed: deadline, today: today) }
+    var parsedDay: Day? { Day(typed: day, today: openedOn, past: isMilestone) }
+    var parsedStart: Day? { Day(typed: start, today: openedOn, past: true) }
+    var parsedDeadline: Day? { Day(typed: deadline, today: openedOn) }
 
     private static let format = FloatingPointFormatStyle<Double>.number.grouping(.never).precision(.significantDigits(1...17))
     private static func text(_ number: Double) -> String { number.formatted(format) }
@@ -126,9 +171,9 @@ struct ItemDraft {
         let noDate = "Pick a real date, like 7 Feb.", noNumber = "Type a number, like 8."
         switch editor {
         case .date:
-            let target = parsedDay(today: today)
+            let target = parsedDay
             if target == nil { errors[.day] = noDate }
-            if let first = parsedStart(today: today) {
+            if let first = parsedStart {
                 // A start that nobody touched moves along with the date.
                 if let target, first > target, start != openedStart { errors[.start] = "Pick a day before the date." }
             } else {
@@ -141,10 +186,10 @@ struct ItemDraft {
             } else {
                 errors[.target] = noNumber
             }
-            if hasDeadline, parsedDeadline(today: today) == nil { errors[.deadline] = noDate }
+            if hasDeadline, parsedDeadline == nil { errors[.deadline] = noDate }
         case .milestone:
-            if let date = parsedDay(today: today) {
-                if date > today { errors[.day] = "Pick today or an earlier day." }
+            if let date = parsedDay {
+                if date > max(today, openedOn) { errors[.day] = "Pick today or an earlier day." }
             } else {
                 errors[.day] = noDate
             }
@@ -154,11 +199,11 @@ struct ItemDraft {
     }
 
     /// Writes the draft into the saved data, together with what happened there while the sheet was open.
-    func apply(to data: inout AppData, today: Day) {
+    func apply(to data: inout AppData) {
         let title = title.trimmingCharacters(in: .whitespacesAndNewlines)
         switch editor {
         case .date(var goal, let isNew):
-            guard let target = parsedDay(today: today), let start = parsedStart(today: today) else { return }
+            guard let target = parsedDay, let start = parsedStart else { return }
             goal.title = title
             goal.target = target
             goal.start = min(start, target)
@@ -175,7 +220,7 @@ struct ItemDraft {
             goal.unit = unit.trimmingCharacters(in: .whitespaces)
             goal.current = current
             goal.target = target
-            goal.deadline = hasDeadline ? parsedDeadline(today: today) : nil
+            goal.deadline = hasDeadline ? parsedDeadline : nil
             Self.put(goal, isNew: isNew, into: &data.numberGoals) { goal.keepingProgress(of: $0, openedAs: opened) }
         case .habit(let opened, let isNew):
             var habit = opened
@@ -183,7 +228,7 @@ struct ItemDraft {
             habit.doneDays = doneDays
             Self.put(habit, isNew: isNew, into: &data.habits) { $0.merging(habit, openedAs: opened) }
         case .milestone(var milestone, let isNew):
-            guard let date = parsedDay(today: today) else { return }
+            guard let date = parsedDay else { return }
             milestone.title = title
             milestone.date = date
             Self.put(milestone, isNew: isNew, into: &data.milestones) { _ in milestone }

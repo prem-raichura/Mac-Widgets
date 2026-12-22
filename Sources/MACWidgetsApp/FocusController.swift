@@ -84,7 +84,7 @@ final class FocusController {
         switch event {
         case .focusDone:
             content.title = "Session done"
-            content.body = "Time for a \(settings.restMinutes) min break."
+            content.body = FocusLines.breakTime(settings.restMinutes)
         case .restDone:
             content.title = "Break over"
             content.body = "Start the next session when you are ready."

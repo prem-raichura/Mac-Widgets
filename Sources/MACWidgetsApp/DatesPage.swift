@@ -8,7 +8,7 @@ struct DatesPage: View {
 
     var body: some View {
         if model.data.dateGoals.isEmpty {
-            EmptyLine(text: "No dates yet.", button: "Add one") { model.beginAdding(.dates) }
+            EmptyLine(text: "No dates yet.", model: model, section: .dates)
         } else {
             let today = model.today
             ProgressList(model: model, items: model.data.dateGoals, title: \.title, detail: { $0.target.short(today: today) },

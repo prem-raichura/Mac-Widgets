@@ -22,7 +22,9 @@ public struct TodayPage: Equatable, Sendable {
         return TodayPage(
             date: date.formatted(style.weekday(.wide).day().month(.wide)),
             greeting: PageLine([.words(first.isEmpty ? "\(hello)." : "\(hello), \(first).")] + (matter.map { [.lineBreak] + $0 } ?? [])),
-            notes: deadlines(data, except: main?.id, on: today) + chosen(data, on: today) + (hour >= eveningHour ? openHabits(data.habits, on: today) : []),
+            notes: deadlines(data, except: main?.id, on: today) + chosen(data, on: today)
+                // Without a date the greeting is about the habits already.
+                + (hour >= eveningHour && main != nil ? openHabits(data.habits, on: today) : []),
             invites: matter == nil)
     }
 
