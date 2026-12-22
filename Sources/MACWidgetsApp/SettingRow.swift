@@ -5,19 +5,27 @@ import SwiftUI
 /// A setting with its control on the right, on the same glass as the rows of the lists.
 struct SettingRow<Control: View>: View {
     let title: String
+    let note: String?
     @ViewBuilder let control: Control
     @Environment(\.designAppearance) private var appearance
 
-    init(_ title: String, @ViewBuilder control: () -> Control) {
+    /// `note` is a quiet line under the title and its control.
+    init(_ title: String, note: String? = nil, @ViewBuilder control: () -> Control) {
         self.title = title
+        self.note = note
         self.control = control()
     }
 
     var body: some View {
-        HStack(spacing: 12) {
-            Text(title).designType(.body).foregroundStyle(Color.token(.textPrimary, in: appearance)).lineLimit(1).layoutPriority(1).accessibilityHidden(true)
-            Spacer(minLength: 0)
-            control
+        VStack(alignment: .leading, spacing: 4) {
+            HStack(spacing: 12) {
+                Text(title).designType(.body).foregroundStyle(Color.token(.textPrimary, in: appearance)).lineLimit(1).layoutPriority(1).accessibilityHidden(true)
+                Spacer(minLength: 0)
+                control
+            }
+            if let note {
+                Text(note).designType(.callout).foregroundStyle(Color.token(.textSecondary, in: appearance)).fixedSize(horizontal: false, vertical: true)
+            }
         }
         .row()
     }

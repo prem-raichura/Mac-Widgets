@@ -76,4 +76,32 @@ public struct GitHubLines: Equatable, Sendable {
             return LiveLine(activity == nil ? "Getting your first counts." : "Getting today’s counts.")
         }
     }
+
+    /// "Updated 13:50", with the day when it was not today.
+    public static func updated(_ moment: Date?, isSyncing: Bool, at date: Date, calendar: Calendar = .current, locale: Locale = .current) -> String {
+        if isSyncing { return "Updating" }
+        guard let moment else { return "Not updated yet" }
+        let time = moment.formatted(Date.FormatStyle(locale: locale, calendar: calendar, timeZone: calendar.timeZone).hour().minute())
+        let day = Day(moment, calendar: calendar), today = Day(date, calendar: calendar)
+        return "Updated \(day == today ? time : "\(day.short(today: today, locale: locale)), \(time)")"
+    }
+}
+
+/// The contributions of a year as columns of weeks, and how many they are together: the number GitHub shows as well.
+public struct GitHubYear: Sendable {
+    public let weeks: [[HabitGrid.Cell]]
+    public let total: Int
+
+    public init(_ activity: GitHubActivity, on today: Day, firstWeekday: Int) {
+        let days = Dictionary(activity.days.map { ($0.day, $0) }, uniquingKeysWith: { $1 })
+        // GitHub's year begins on a Sunday. When the weeks here begin on another day, its first days need one more column.
+        let offset = (today.weekday - firstWeekday + 7) % 7, known = days.keys.min().map { $0.days(to: today) } ?? 0
+        let count = min(54, max(53, (max(0, known - offset) + 6) / 7 + 1))
+        weeks = HabitGrid(today: today, weeks: count, firstWeekday: firstWeekday) { Double(days[$0]?.level ?? 0) / 4 }.weeks
+        total = weeks.joined().reduce(0) { $0 + ($1.fraction == nil ? 0 : days[$1.day]?.contributions ?? 0) }
+    }
+
+    public func words(locale: Locale = .current) -> String {
+        "\(total.formatted(.number.locale(locale))) contribution\(total == 1 ? "" : "s") in a year"
+    }
 }

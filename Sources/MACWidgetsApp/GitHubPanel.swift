@@ -1,4 +1,3 @@
-import AppKit
 import MACWidgetsCore
 import SwiftUI
 
@@ -11,7 +10,6 @@ struct GitHubPanel: View {
     let showsGoal: Bool
 
     @Environment(\.openURL) private var openURL
-    @State private var copied = false
     @State private var askingForPrivate = false
     @State private var askingToDisconnect = false
     @State private var disconnected = false
@@ -35,8 +33,6 @@ struct GitHubPanel: View {
         }
         .toggleStyle(.switch)
         .fixedSize(horizontal: false, vertical: true)
-        .onChange(of: account.state) { _, new in announce(new) }
-        .onChange(of: account.signIns) { AccessibilityNotification.Announcement("GitHub is connected.").post() }
         .confirmationDialog("Include private totals?", isPresented: $askingForPrivate) {
             Button("Continue to GitHub") { account.connect(includePrivate: true) }
         } message: {
@@ -114,7 +110,7 @@ struct GitHubPanel: View {
                     .textSelection(.enabled)
                     .speechSpellsOutCharacters()
                 Spacer()
-                Button(copied ? "Copied" : "Copy", systemImage: copied ? "checkmark" : "doc.on.doc") { copy(code) }
+                Button(account.isCodeCopied ? "Copied" : "Copy", systemImage: account.isCodeCopied ? "checkmark" : "doc.on.doc") { account.copyCode() }
             }
             HStack {
                 Button("Open GitHub") { openURL(DeviceCode.page) }
@@ -197,19 +193,5 @@ struct GitHubPanel: View {
 
     private func note(_ text: String) -> some View {
         Text(text).font(.callout).foregroundStyle(.quiet)
-    }
-
-    private func copy(_ code: DeviceCode) {
-        NSPasteboard.general.clearContents()
-        copied = NSPasteboard.general.setString(code.userCode, forType: .string)
-    }
-
-    private func announce(_ new: GitHubAccount.State) {
-        switch new {
-        case .waiting(let code):
-            copy(code)
-            AccessibilityNotification.Announcement("The code for GitHub is copied.").post()
-        default: copied = false
-        }
     }
 }

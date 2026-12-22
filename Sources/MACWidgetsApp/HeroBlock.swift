@@ -24,12 +24,17 @@ struct HeroBlock<Content: View>: View {
 struct LiveLineView: View {
     let line: LiveLine
     let inHero: Bool
+    let other: LiveAction?
+    let isOff: Bool
     let perform: (LiveAction) -> Void
     @Environment(\.designAppearance) private var appearance
 
-    init(_ line: LiveLine, inHero: Bool, perform: @escaping (LiveAction) -> Void) {
+    /// `other` is a second way beside the first. `isOff` is for an action that has to wait.
+    init(_ line: LiveLine, inHero: Bool, other: LiveAction? = nil, isOff: Bool = false, perform: @escaping (LiveAction) -> Void) {
         self.line = line
         self.inHero = inHero
+        self.other = other
+        self.isOff = isOff
         self.perform = perform
     }
 
@@ -38,14 +43,14 @@ struct LiveLineView: View {
             if inHero {
                 VStack(alignment: .leading, spacing: 14) {
                     words(.headline)
-                    button(.primary, small: false)
+                    if line.action != nil || other != nil { HStack(spacing: 8) { buttons(.primary, small: false) } }
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
             } else {
                 HStack(spacing: 12) {
                     words(.body)
                     Spacer(minLength: 0)
-                    button(.secondary, small: true)
+                    buttons(.secondary, small: true)
                 }
                 .row()
             }
@@ -72,8 +77,9 @@ struct LiveLineView: View {
         .accessibilityElement(children: .combine)
     }
 
-    @ViewBuilder private func button(_ kind: ButtonKind, small: Bool) -> some View {
-        if let action = line.action { Button(action.title) { perform(action) }.crystalButton(kind, small: small).fixedSize() }
+    @ViewBuilder private func buttons(_ kind: ButtonKind, small: Bool) -> some View {
+        if let action = line.action { Button(action.title) { perform(action) }.crystalButton(kind, small: small).fixedSize().disabled(isOff) }
+        if let other { Button(other.title) { perform(other) }.crystalButton(.secondary, small: small).fixedSize() }
     }
 }
 

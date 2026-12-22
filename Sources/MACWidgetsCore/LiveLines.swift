@@ -17,6 +17,9 @@ public struct LiveLine: Equatable, Sendable {
 
 public enum LiveAction: CaseIterable, Sendable {
     case turnOnMusic, tryMusic, chooseCity, tryWeather, connectGitHub, reconnectGitHub, allowGitHub, syncGitHub, openLockScreen, openNotifications
+    /// The way out when macOS does not hand out the sign-in.
+    case connectAgain
+    case stopGitHub, openGitHubAccess
 
     public var title: String {
         switch self {
@@ -29,6 +32,9 @@ public enum LiveAction: CaseIterable, Sendable {
         case .syncGitHub: "Sync now"
         case .openLockScreen: "Open Lock screen"
         case .openNotifications: "Open System Settings"
+        case .connectAgain: "Connect again"
+        case .stopGitHub: "Stop"
+        case .openGitHubAccess: "Open GitHub settings"
         }
     }
 }

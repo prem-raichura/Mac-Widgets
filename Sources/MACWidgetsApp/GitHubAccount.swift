@@ -1,6 +1,7 @@
 import AppKit
 import MACWidgetsCore
 import Observation
+import SwiftUI
 import WidgetKit
 
 /// The connected GitHub account. Signs in, keeps the sign-in valid and saves the counts for the widgets.
@@ -27,8 +28,8 @@ final class GitHubAccount {
     private(set) var signInProblem: String?
     /// While macOS shows its question about the saved sign-in.
     private(set) var isAskingMac = false
-    /// Goes up with every new sign-in.
-    private(set) var signIns = 0
+    /// The code on the screen is in the clipboard.
+    private(set) var isCodeCopied = false
     private(set) var attempt: Task<Void, Never>?
     private var running: Task<Void, Never>?
     private var token: GitHubToken?
@@ -45,6 +46,8 @@ final class GitHubAccount {
     @ObservationIgnored private let now: () -> Date
     @ObservationIgnored private let sleep: (Int) async throws -> Void
     @ObservationIgnored private let reloadWidgets: () -> Void
+    @ObservationIgnored private let copy: (String) -> Bool
+    @ObservationIgnored private let announce: (String) -> Void
 
     init(
         client: GitHubClient = GitHubClient(clientID: GitHubClient.appID), vault: any TokenVault = KeychainVault(),
@@ -52,7 +55,12 @@ final class GitHubAccount {
         sleep: @escaping (Int) async throws -> Void = { try await Task.sleep(for: .seconds($0)) },
         reloadWidgets: @escaping () -> Void = {
             for kind in StudioKind.allCases where kind.usesGitHub { WidgetCenter.shared.reloadTimelines(ofKind: kind.rawValue) }
-        }
+        },
+        copy: @escaping (String) -> Bool = {
+            NSPasteboard.general.clearContents()
+            return NSPasteboard.general.setString($0, forType: .string)
+        },
+        announce: @escaping (String) -> Void = { AccessibilityNotification.Announcement($0).post() }
     ) {
         self.client = client
         self.vault = vault
@@ -60,6 +68,8 @@ final class GitHubAccount {
         self.now = now
         self.sleep = sleep
         self.reloadWidgets = reloadWidgets
+        self.copy = copy
+        self.announce = announce
     }
 
     var state: State {
@@ -84,8 +94,10 @@ final class GitHubAccount {
 
     /// At most one question a minute, and none while GitHub asks to wait.
     var canSync: Bool {
-        token != nil && now() >= (waitUntil ?? .distantPast) && (lastSync.map { now().timeIntervalSince($0) >= 60 } ?? true)
+        token != nil && now() >= (nextSync ?? .distantPast)
     }
+    /// When GitHub may be asked again. Nil when nothing was asked yet.
+    var nextSync: Date? { [waitUntil, lastSync?.addingTimeInterval(60)].compactMap { $0 }.max() }
 
     // MARK: Starting
 
@@ -139,7 +151,7 @@ final class GitHubAccount {
                 let token = try await signIn(includePrivate: includePrivate)
                 try Task.checkCancellation()
                 attempt = nil
-                signIns += 1
+                announce("GitHub is connected.")
                 await use(token)
             } catch is CancellationError {
                 // cancel() has already cleaned up, and another attempt may be running.
@@ -152,6 +164,10 @@ final class GitHubAccount {
         }
     }
 
+    func copyCode() {
+        if let code { isCodeCopied = copy(code.userCode) }
+    }
+
     func cancel() {
         attempt?.cancel()
         attempt = nil
@@ -162,6 +178,9 @@ final class GitHubAccount {
         let code = try await client.requestCode(includePrivate: includePrivate)
         try Task.checkCancellation()
         self.code = code
+        // Here and not in a view: the page and Widget Studio can be open at the same time.
+        copyCode()
+        if isCodeCopied { announce("The code for GitHub is copied.") }
         var interval = code.interval
         while true {
             try await sleep(interval)
@@ -205,7 +224,7 @@ final class GitHubAccount {
         switch answer {
         case .success(let saved?):
             cancel()   // Nobody needs a code any more.
-            signIns += 1
+            announce("GitHub is connected.")
             await use(saved)
         case .success(nil): connection = activity != nil ? .needsReconnect : .off
         case .failure: signInProblem = "macOS did not allow it. Try again and enter your Mac password, or connect again."
