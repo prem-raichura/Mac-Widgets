@@ -26,7 +26,7 @@ struct GreetingCard: View {
                 Text(greeting.hello).font(WidgetLook.Face.caveat.font(size: 28, weight: .bold)).minimumScaleFactor(0.6)
                 HStack(spacing: 6) {
                     Chip(greeting.month, fill: Color(red: 0.80, green: 0.10, blue: 0.16), isFullColor: isFullColor)
-                    Text("\(greeting.day)").cardFont(19, emphasis: true).padding(.trailing, 8)
+                    Text("\(greeting.day)").cardFont(19, emphasis: true, for: .number).padding(.trailing, 8)
                 }
                 .padding(2).background(Capsule().fill(.primary.opacity(0.12)))
                 Text(greeting.weekday).cardFont(20, emphasis: true)
@@ -34,7 +34,7 @@ struct GreetingCard: View {
             HStack(spacing: 7) {
                 Text("It's").cardFont(20, emphasis: true)
                 ClockFace(hands: greeting.hands).frame(width: 26, height: 26)
-                Text(greeting.time).cardFont(20, emphasis: true).monospacedDigit()
+                Text(greeting.time).cardFont(20, emphasis: true, for: .number).monospacedDigit()
                 Text("and").cardFont(20, emphasis: true)
                 link(.vibe(.weather)) {
                     Chip(greeting.weather?.text ?? "–°", symbol: greeting.weather?.symbol,
@@ -93,7 +93,7 @@ private struct Chip<Fill: ShapeStyle>: View {
 
     var body: some View {
         HStack(spacing: 5) {
-            Text(text).cardFont(17, emphasis: true)
+            Text(text).cardFont(17, emphasis: true, for: .of(text))
             if let symbol { Image(systemName: symbol).font(.system(size: 15, weight: .semibold)).accessibilityHidden(true) }
         }
         .foregroundStyle(!isFullColor ? AnyShapeStyle(.primary) : darkText ? AnyShapeStyle(.black.opacity(0.85)) : AnyShapeStyle(.white))

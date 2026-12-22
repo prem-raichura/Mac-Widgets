@@ -53,7 +53,7 @@ struct SentenceCard: View {
     @ViewBuilder private func piece(_ part: Sentence.Part, size: CGFloat) -> some View {
         switch part {
         case .words(let word):
-            Text(word).cardFont(size, emphasis: true).lineLimit(1).accessibilityHidden(true)
+            Text(word).cardFont(size, emphasis: true, for: .of(word)).lineLimit(1).accessibilityHidden(true)
         case .chip(let label, let symbol, let tone, let after):
             HStack(spacing: 1) {
                 chip(label, symbol: symbol, tone: tone, size: size)
@@ -71,7 +71,7 @@ struct SentenceCard: View {
 
     private func chip(_ label: String, symbol: String?, tone: Sentence.Tone, size: CGFloat) -> some View {
         HStack(spacing: 4) {
-            Text(label).cardFont(size - 1, emphasis: true).lineLimit(1)
+            Text(label).cardFont(size - 1, emphasis: true, for: .of(label)).lineLimit(1)
             if let symbol { Image(systemName: symbol).font(.system(size: size - 3, weight: .semibold)).accessibilityHidden(true) }
         }
         .foregroundStyle(mode != .fullColor ? AnyShapeStyle(.primary)

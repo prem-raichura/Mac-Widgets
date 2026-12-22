@@ -20,7 +20,7 @@ struct MoodsCard: View {
         let today = entry.today, todayMood = data.mood(on: today)
         VStack(alignment: .leading, spacing: family == .systemLarge ? 10 : 8) {
             HStack(alignment: .firstTextBaseline) {
-                Text(family == .systemLarge ? String(today.year) : today.startOfDay().formatted(.dateTime.month(.wide))).cardFont(13, emphasis: true)
+                Text(family == .systemLarge ? String(today.year) : today.startOfDay().formatted(.dateTime.month(.wide))).cardFont(13, emphasis: true, for: family == .systemLarge ? .number : .words)
                 Spacer()
                 Caption(todayMood.map { "Today: \($0.name)" } ?? "How was today?")
             }
@@ -64,6 +64,7 @@ struct MoodsCard: View {
         }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(summary(data, from: Day(String(format: "%04d-%02d-01", today.year, today.month))!, to: today, period: "this month"))
+        .accessibilityAddTraits(.isImage)
     }
 
     private func yearGrid(_ data: AppData, _ today: Day) -> some View {
@@ -85,6 +86,7 @@ struct MoodsCard: View {
         }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(summary(data, from: Day(String(format: "%04d-01-01", today.year))!, to: today, period: "this year"))
+        .accessibilityAddTraits(.isImage)
     }
 
     private func summary(_ data: AppData, from start: Day, to end: Day, period: String) -> String {

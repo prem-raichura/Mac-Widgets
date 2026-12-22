@@ -23,31 +23,44 @@ public extension WidgetLook.Face {
     var design: Font.Design {
         switch self {
         case .system, .caveat: .default
-        case .rounded: .rounded
+        case .rounded, .mixed: .rounded
         case .serif: .serif
         case .mono: .monospaced
         }
     }
 
     /// Caveat writes smaller than the system faces, so it is drawn a fifth larger to sit beside them.
-    func font(size: CGFloat, weight: Font.Weight) -> Font {
-        guard self == .caveat else { return .system(size: size, weight: weight, design: design) }
+    func font(size: CGFloat, weight: Font.Weight, for text: CardText = .words) -> Font {
+        guard self == .caveat || (self == .mixed && text == .words && size >= Self.smallestHandwriting) else { return .system(size: size, weight: weight, design: design) }
         CardFonts.ensureRegistered()
         return .custom(CardFonts.caveat, size: size * 1.2).weight(weight)
     }
+}
+
+public extension WidgetLook.Face {
+    /// Below this, handwriting is hard to read.
+    static var smallestHandwriting: CGFloat { 12 }
+}
+
+/// Numbers, times and dates are written round, everything else by hand (D-030).
+public enum CardText: Sendable {
+    case words, number
+
+    public static func of(_ text: String) -> CardText { text.contains(where: \.isNumber) ? .number : .words }
 }
 
 private struct CardFont: ViewModifier {
     @Environment(\.widgetLook) private var look
     let size: CGFloat
     let emphasis: Bool
+    let text: CardText
     func body(content: Content) -> some View {
         let weight: Font.Weight = switch look.weight {
         case .regular: emphasis ? .medium : .regular
         case .medium: emphasis ? .semibold : .medium
         case .bold: .bold
         }
-        content.font(look.font.font(size: size, weight: weight))
+        content.font(look.font.font(size: size, weight: weight, for: text))
     }
 }
 
@@ -64,10 +77,34 @@ private struct NumberMotion: ViewModifier {
 }
 
 extension View {
-    func cardFont(_ size: CGFloat, emphasis: Bool = false) -> some View {
-        modifier(CardFont(size: size, emphasis: emphasis))
+    func cardFont(_ size: CGFloat, emphasis: Bool = false, for text: CardText = .words) -> some View {
+        modifier(CardFont(size: size, emphasis: emphasis, text: text))
     }
     func numberMotion(_ text: String) -> some View { modifier(NumberMotion(value: text)) }
+}
+
+/// Crystal glass, drawn (D-029). A widget cannot blur what is behind it, so nothing of the wallpaper comes through, and the
+/// words read the same over every one.
+struct Frost: View {
+    /// In the app the card has its own corners; on the desktop macOS gives them.
+    let isPreview: Bool
+    @Environment(\.colorScheme) private var scheme
+
+
+    var body: some View {
+        let dark = scheme == .dark
+        let top = dark ? Color(RGBA(hex: 0x2B3648)) : Color(RGBA(hex: 0xF8FAFD)), bottom = dark ? Color(RGBA(hex: 0x1D2635)) : Color(RGBA(hex: 0xE6EDF6))
+        LinearGradient(colors: [top, bottom], startPoint: .top, endPoint: .bottom)
+            .overlay {
+                let rim = Color.white.opacity(dark ? 0.14 : 0.85)
+                if isPreview { RoundedRectangle(cornerRadius: 24, style: .continuous).strokeBorder(rim) } else { ContainerRelativeShape().strokeBorder(rim) }
+            }
+            .overlay(alignment: .top) {
+                // The light that catches the upper edge.
+                LinearGradient(colors: [.clear, .white.opacity(dark ? 0.22 : 0.95), .clear], startPoint: .leading, endPoint: .trailing)
+                    .frame(height: 1).padding(.horizontal, 28).padding(.top, 1)
+            }
+    }
 }
 
 /// SwiftUI draws the same layout for the Studio preview and for the desktop.
@@ -136,7 +173,7 @@ public struct WidgetCard: View {
                 // Dark enough for grey text, also in front of white.
                 Color(white: 0.07).opacity(0.84).overlay { RoundedRectangle(cornerRadius: 24).strokeBorder(.white.opacity(0.14)) }
             } else {
-                Color(nsColor: .windowBackgroundColor)
+                Frost(isPreview: preview)
             }
         case .gradient:
             let tint = style.accent.color(dark: false)

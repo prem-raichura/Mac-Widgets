@@ -79,11 +79,12 @@ struct HabitCalendarView: View {
                             }
                         }
                     }
-                    .cardFont(large ? 13 : 10, emphasis: true)
+                    .cardFont(large ? 13 : 10, emphasis: true, for: .number)
                     .frame(width: large ? nil : 184)
                 }
                 .accessibilityElement(children: .ignore)
                 .accessibilityLabel("\(habit.title), \(total) days done this month")
+                .accessibilityAddTraits(.isImage)
                 .widgetURL(DeepLink.show(.habits).url)
             } else {
                 Notice(title: "Habit Calendar", action: "Add your first habit.", section: .habits)

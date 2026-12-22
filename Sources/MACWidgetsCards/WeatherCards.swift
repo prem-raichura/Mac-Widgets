@@ -87,9 +87,9 @@ struct WeatherCard: View {
 
     private func column(_ top: String, _ symbol: String, _ bottom: String) -> some View {
         VStack(spacing: 4) {
-            Text(top).cardFont(11).foregroundStyle(.quiet)
+            Text(top).cardFont(11, for: .of(top)).foregroundStyle(.quiet)
             Image(systemName: symbol).symbolRenderingMode(.hierarchical).font(.system(size: 15)).frame(height: 17).accessibilityHidden(true)
-            Text(bottom).cardFont(12, emphasis: true).lineLimit(1).minimumScaleFactor(0.7)
+            Text(bottom).cardFont(12, emphasis: true, for: .of(bottom)).lineLimit(1).minimumScaleFactor(0.7)
         }
         .frame(maxWidth: .infinity)
         .accessibilityElement(children: .combine)
@@ -154,6 +154,7 @@ public struct MoonDisc: View {
                            with: .color(.primary.opacity(0.12)), lineWidth: 1)
         }
         .accessibilityLabel("\(moon.phase.name), \(Int((moon.illumination * 100).rounded())) percent lit")
+        .accessibilityAddTraits(.isImage)
     }
 }
 
@@ -240,7 +241,7 @@ struct FocusCard: View {
                 Text(String(format: "%d:%02d", seconds / 60, seconds % 60))
             }
         }
-        .cardFont(size).monospacedDigit().lineLimit(1).minimumScaleFactor(0.5)
+        .cardFont(size, for: .number).monospacedDigit().lineLimit(1).minimumScaleFactor(0.5)
     }
 
     @ViewBuilder private func bar(_ timer: FocusTimer, _ settings: FocusSettings) -> some View {

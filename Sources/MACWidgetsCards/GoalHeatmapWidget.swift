@@ -38,7 +38,7 @@ private struct GoalHeatmapSmall: View {
         VStack(alignment: .leading, spacing: 7) {
             Title(goal.title)
             GoalHeatmap(grid: grid, anchor: .topLeading)
-            Text(goal.status(on: today).label).numberMotion(goal.status(on: today).label).cardFont(13, emphasis: true).lineLimit(1)
+            Text(goal.status(on: today).label).numberMotion(goal.status(on: today).label).cardFont(13, emphasis: true, for: .of(goal.status(on: today).label)).lineLimit(1)
             if let scale = grid.scale { Caption(scale) }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -81,7 +81,7 @@ private struct GoalHeatmapRow: View {
                 Title(goal.title)
                 if let scale = grid.scale { Caption(scale) }
                 Spacer(minLength: 8)
-                Text(goal.status(on: today).label).numberMotion(goal.status(on: today).label).cardFont(13, emphasis: true).fixedSize()
+                Text(goal.status(on: today).label).numberMotion(goal.status(on: today).label).cardFont(13, emphasis: true, for: .of(goal.status(on: today).label)).fixedSize()
             }
             GoalHeatmap(grid: grid, anchor: .topLeading)
         }
@@ -98,5 +98,6 @@ extension View {
     fileprivate func spoken(_ goal: DateGoal, on today: Day) -> some View {
         accessibilityElement(children: .ignore)
             .accessibilityLabel("\(goal.title), Goal heatmap, \(goal.status(on: today).label)")
+            .accessibilityAddTraits(.isImage)
     }
 }

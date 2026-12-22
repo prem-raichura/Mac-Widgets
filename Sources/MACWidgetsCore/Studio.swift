@@ -51,7 +51,8 @@ public enum StudioKind: String, Codable, CaseIterable, Identifiable, Sendable {
 }
 
 public struct WidgetLook: Codable, Equatable, Sendable {
-    public enum Face: String, Codable, CaseIterable, Sendable { case system, rounded, serif, mono, caveat }
+    /// Mixed writes words by hand and numbers round (D-030).
+    public enum Face: String, Codable, CaseIterable, Sendable { case mixed, system, rounded, serif, mono, caveat }
     public enum Weight: String, Codable, CaseIterable, Sendable { case regular, medium, bold }
     public enum Accent: String, Codable, CaseIterable, Sendable { case blue, teal, amber, rose, violet, graphite }
     public enum Surface: String, Codable, CaseIterable, Sendable { case plain, gradient, photo, theme, cover }
@@ -59,7 +60,7 @@ public struct WidgetLook: Codable, Equatable, Sendable {
     public enum Cell: String, Codable, CaseIterable, Sendable { case squares, dots }
     public enum Position: String, Codable, CaseIterable, Sendable { case start, center, end }
 
-    public var font: Face = .caveat
+    public var font: Face = .mixed
     public var weight: Weight = .regular
     public var accent: Accent = .blue
     public var background: Surface = .plain

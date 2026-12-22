@@ -68,7 +68,7 @@ private struct WeekBars: View {
             HStack(spacing: 0) {
                 ForEach(progress.days, id: \.self) { day in
                     Text(Calendar.current.veryShortStandaloneWeekdaySymbols[day.weekday - 1])
-                        .cardFont(10, emphasis: day == today)
+                        .cardFont(10, emphasis: day == today, for: .number)
                         .foregroundStyle(day == today ? AnyShapeStyle(.primary) : AnyShapeStyle(.quiet))
                         .frame(maxWidth: .infinity)
                 }
@@ -119,6 +119,7 @@ struct GitHubContributionsCard: View {
             .accessibilityElement(children: .ignore)
             .accessibilityLabel("\(activity.total.formatted()) GitHub contributions in the last year."
                 + (status.map { " \($0)." } ?? ""))
+            .accessibilityAddTraits(.isImage)
             .widgetURL(DeepLink.vibe(.github).url)
         } else {
             Notice(title: "GitHub Contributions", action: "Connect GitHub to see your year.", link: .vibe(.github))

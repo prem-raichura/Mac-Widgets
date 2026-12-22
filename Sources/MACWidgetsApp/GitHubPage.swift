@@ -41,7 +41,7 @@ struct GitHubPage: View {
         .onReceive(NotificationCenter.default.publisher(for: NSApplication.willTerminateNotification)) { _ in targets.save() }
     }
 
-    private var firstWeekday: Int { model.data.studio.weekStart.weekday ?? Calendar.current.firstWeekday }
+    private var firstWeekday: Int { model.data.studio.weekStart.weekday }
 
     /// `today` is here so that the page is drawn again at midnight.
     private func lines(on today: Day) -> GitHubLines {

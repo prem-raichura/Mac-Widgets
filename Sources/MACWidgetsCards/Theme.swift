@@ -10,7 +10,7 @@ struct Title: View {
     init(_ text: String) { self.text = text }
 
     var body: some View {
-        Text(text).cardFont(13, emphasis: true)
+        Text(text).cardFont(13, emphasis: true, for: .of(text))
             .foregroundStyle(look.accent == .blue ? .quiet : .planner).lineLimit(1)
     }
 }
@@ -23,7 +23,7 @@ struct Figure: View {
     var body: some View {
         Text(text)
             .numberMotion(text)
-            .cardFont(size)
+            .cardFont(size, for: .of(text))
             .monospacedDigit()
             .tracking(-size * 0.03)
             .lineLimit(1)
@@ -38,7 +38,7 @@ struct Caption: View {
     init(_ text: String) { self.text = text }
 
     var body: some View {
-        Text(text).numberMotion(text).cardFont(12).foregroundStyle(.quiet).lineLimit(1).minimumScaleFactor(0.8)
+        Text(text).numberMotion(text).cardFont(12, for: .of(text)).foregroundStyle(.quiet).lineLimit(1).minimumScaleFactor(0.8)
     }
 }
 
