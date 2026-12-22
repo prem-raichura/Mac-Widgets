@@ -21,7 +21,10 @@ public enum MoodReminder {
 
     /// Eight in the evening wherever the Mac is by then.
     public static func moment(_ day: Day) -> DateComponents {
-        DateComponents(calendar: Calendar(identifier: .gregorian), year: day.year, month: day.month, day: day.day, hour: hour)
+        // A calendar of its own would keep the time zone in which the week was planned.
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = .autoupdatingCurrent
+        return DateComponents(calendar: calendar, year: day.year, month: day.month, day: day.day, hour: hour)
     }
 
     /// The line under the switch.

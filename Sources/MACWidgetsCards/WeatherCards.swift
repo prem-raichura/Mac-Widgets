@@ -77,7 +77,7 @@ struct WeatherCard: View {
             Divider()
             HStack(spacing: 0) {
                 ForEach(weather.days(from: entry.date).dropFirst().prefix(3), id: \.date) { day in
-                    column(weather.time(day.date, .dateTime.weekday(.abbreviated)), WeatherCondition(code: day.code).symbol(isDay: true),
+                    column(weather.time(day.noon, .dateTime.weekday(.abbreviated)), WeatherCondition(code: day.code).symbol(isDay: true),
                            "\(degrees(day.high)) \(degrees(day.low))")
                 }
             }

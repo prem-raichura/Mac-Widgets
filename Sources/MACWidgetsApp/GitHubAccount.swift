@@ -133,9 +133,15 @@ final class GitHubAccount {
         }
         Task { [weak self] in
             for await _ in NotificationCenter.default.notifications(named: .NSCalendarDayChanged).map({ _ in }) {
-                await self?.sync()
+                await self?.beginDay()
             }
         }
+    }
+
+    /// Yesterday's counts say nothing about today, so the app's own minute of rest does not count. GitHub's does.
+    func beginDay() async {
+        lastSync = nil
+        await sync()
     }
 
     // MARK: Connecting
@@ -278,6 +284,7 @@ final class GitHubAccount {
             lastSync = now()
             if !isSaved, let token { save(token) }
             problem = isSaved ? nil : Self.notSaved
+            signInProblem = nil   // The connection works, whatever was refused before.
             try accept(fresh)
         } catch is CancellationError {
         } catch {

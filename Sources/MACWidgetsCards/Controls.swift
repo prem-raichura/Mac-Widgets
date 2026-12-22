@@ -380,10 +380,12 @@ public struct CrystalStepper: View {
     let range: ClosedRange<Int>
     let unit: String
     let one: String?
+    let repeats: Bool
 
-    /// `one` is the unit of a single one: "1 commit", "2 commits". Held down, − and + go on.
-    public init(_ label: String, value: Binding<Int>, step: Int = 1, range: ClosedRange<Int>, unit: String = "", one: String? = nil) {
-        self.label = label; self._value = value; self.step = step; self.range = range; self.unit = unit; self.one = one
+    /// `one` is the unit of a single one: "1 commit", "2 commits". With `repeats`, − and + go on while they are held
+    /// down: only where not every step writes the file.
+    public init(_ label: String, value: Binding<Int>, step: Int = 1, range: ClosedRange<Int>, unit: String = "", one: String? = nil, repeats: Bool = false) {
+        self.repeats = repeats; self.label = label; self._value = value; self.step = step; self.range = range; self.unit = unit; self.one = one
     }
 
     static func text(_ value: Int, unit: String, one: String?) -> String {
@@ -415,7 +417,7 @@ public struct CrystalStepper: View {
                 .disabled(value >= range.upperBound)
                 .accessibilityLabel("More \(label)")
         }
-        .buttonRepeatBehavior(.enabled)
+        .buttonRepeatBehavior(repeats ? .enabled : .disabled)
         .accessibilityElement(children: .contain)
     }
 

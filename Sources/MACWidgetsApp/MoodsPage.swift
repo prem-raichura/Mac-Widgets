@@ -27,6 +27,7 @@ struct MoodsPage: View {
             Text("Moods stay on this Mac.").designType(.callout).foregroundStyle(Color.token(.textSecondary, in: appearance))
                 .frame(maxWidth: .infinity, alignment: .leading).row().arrives(3)
         }
+        .onChange(of: model.moodQuestions) { choose(nil) }
     }
 
     // MARK: The day
@@ -93,7 +94,7 @@ struct MoodsPage: View {
                 step(-1, "chevron.left", "Previous year", from: year, in: years)
                 step(1, "chevron.right", "Next year", from: year, in: years)
             }
-            MoodGrid(year: MoodYear(year), moods: moods, day: day, today: today, pointed: $pointed, choose: choose)
+            MoodGrid(year: MoodYear(year), moods: moods, moodOn: model.data.mood(on:), day: day, today: today, pointed: $pointed, choose: choose)
             Text(MoodYear.words(shown, model.data.mood(on: shown), today: today)).designType(.body).foregroundStyle(Color.token(.textPrimary, in: appearance))
                 .accessibilityHidden(true)   // The grid says it.
             if counts.isEmpty {
@@ -148,7 +149,10 @@ private struct Swatch: View {
 /// Twelve months of days, drawn as one picture: as 365 buttons, the page took 0.2 s to open. One stop for the Tab key.
 private struct MoodGrid: View {
     let year: MoodYear
+    /// Of the year on show, for the squares and the months.
     let moods: [Day: MoodLevel]
+    /// The chosen day can be in another year.
+    let moodOn: (Day) -> MoodLevel?
     let day: Day
     let today: Day
     @Binding var pointed: Day?
@@ -159,7 +163,7 @@ private struct MoodGrid: View {
     @Environment(\.pageScroll) private var scroll
     @Environment(\.accessibilityDifferentiateWithoutColor) private var needsNumbers
 
-    private static let gap = 3.0, names = 36.0, months = Calendar.current.shortMonthSymbols
+    private static let gap = 3.0, names = 36.0, months = MoodYear.monthNames()
     private var side: Double { min(19, max(8, ((width - Self.names - Self.gap * 30) / 31).rounded(.down))) }
 
     var body: some View {
@@ -210,13 +214,11 @@ private struct MoodGrid: View {
         .onGeometryChange(for: Double.self) { $0.size.width } action: { width = $0 }
     }
 
-    private func words(_ day: Day) -> String { MoodYear.words(day, moods[day], today: today) }
+    private func words(_ day: Day) -> String { MoodYear.words(day, moodOn(day), today: today) }
     private func found(at point: CGPoint) -> Day? { year.day(at: point, side: side, gap: Self.gap, today: today) }
 
     private func move(_ move: MoodYear.Move) -> KeyPress.Result {
-        // In a year that was only leafed to, the first press goes to that year.
-        let from = day.year == year.year ? day : min(Day(String(format: "%04d-12-31", year.year)) ?? today, today)
-        let new = MoodYear.move(from, move, today: today)
+        let new = MoodYear.move(day, move, shownYear: year.year, today: today)
         choose(new)
         scroll?.scrollTo("month-\(new.month)")
         AccessibilityNotification.Announcement(words(new)).post()

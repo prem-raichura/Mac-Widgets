@@ -7,6 +7,7 @@ struct SongsPage: View {
     let model: AppModel
     let songs: SongWatcher
     @State private var cover: CGImage?
+    @Environment(\.undoManager) private var undo
     /// The last try to put the song on the lock screen found no room.
     @State private var isLockScreenFull = false
     /// What has the keyboard, and what gets it when that goes away.
@@ -17,7 +18,7 @@ struct SongsPage: View {
         let isOn = model.data.showsSongs
         VStack(alignment: .leading, spacing: 8) {
             // A song whose player says nothing more is over a moment after its end, and then the button says Play.
-            TimelineView(.explicit([.distantPast] + (songs.song?.span.map { [$0.upperBound.addingTimeInterval(2)] } ?? []))) { _ in now }
+            TimelineView(.explicit([.distantPast] + (songs.song?.span.map { [$0.upperBound.addingTimeInterval(2)] } ?? []) + [.distantFuture])) { _ in now }
                 .padding(.bottom, 8)
             if isOn {
                 Toggle("Show what is playing", isOn: Binding(get: { model.data.showsSongs }, set: { turn($0) }))
@@ -53,7 +54,7 @@ struct SongsPage: View {
     private var lockScreen: some View {
         VStack(alignment: .leading, spacing: 4) {
             Toggle("Show on lock screen", isOn: Binding(get: { model.data.lockScreen.widgets.contains(.song) }, set: { on in
-                let fits = Self.setOnLockScreen(on, in: model)
+                let fits = Self.setOnLockScreen(on, in: model, undo: undo)
                 // After the change itself, which clears it.
                 Task { isLockScreenFull = !fits }
             }))
@@ -83,14 +84,15 @@ struct SongsPage: View {
     }
 
     /// False when there is no room for the song. Then nothing changes.
-    static func setOnLockScreen(_ on: Bool, in model: AppModel) -> Bool {
+    static func setOnLockScreen(_ on: Bool, in model: AppModel, undo: UndoManager? = nil) -> Bool {
         var settings = model.data.lockScreen
         if on {
             guard settings.widgets.contains(.song) || settings.add(.song) else { return false }
         } else {
             settings.remove(.song)
         }
-        model.update { $0.lockScreen = settings }
+        // Like every change of the lock screen, so that Command-Z takes back this one and not an older one.
+        LockScreenPage.save(settings, in: model, undo: undo)
         return true
     }
 
@@ -189,6 +191,7 @@ struct SongButtons: View {
                 .accessibilityLabel(action.label(isPlaying: isPlaying))
             }
         }
+        .disabled(songs.isPlayerGone)   // Nobody would play, or another player with another song.
     }
 }
 

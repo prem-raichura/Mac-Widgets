@@ -192,6 +192,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
         await MainActor.run {
             if turnsOff { return updates.turnOffNotifications() }
             switch target {
+            case .page(.moods): model.askAboutToday()
             case .page(let page): model.show(page)
             case .update: updates.showBanner()
             }

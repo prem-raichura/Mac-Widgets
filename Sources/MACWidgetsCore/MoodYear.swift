@@ -34,6 +34,20 @@ public struct MoodYear: Equatable, Sendable {
         return min(new, today)
     }
 
+    /// In a year that was only leafed to, the first key goes into that year, and not out of it again.
+    public static func move(_ day: Day, _ move: Move, shownYear: Int, today: Day) -> Day {
+        guard day.year != shownYear else { return Self.move(day, move, today: today) }
+        let last = min(Day(year: shownYear, month: 12, day: 31), today)
+        return min(Self.move(last, move, today: today), last)
+    }
+
+    /// Short names for the twelve rows, in the person's language. The Mac's own calendar may have other months.
+    public static func monthNames(locale: Locale = .current) -> [String] {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.locale = locale
+        return calendar.shortStandaloneMonthSymbols
+    }
+
     /// "Tue, 3 Mar: Good"
     public static func words(_ day: Day, _ mood: MoodLevel?, today: Day, locale: Locale = .current) -> String {
         "\(day.short(today: today, locale: locale)): \(mood?.name ?? "no mood")"

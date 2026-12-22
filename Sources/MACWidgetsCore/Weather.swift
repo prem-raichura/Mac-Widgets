@@ -132,6 +132,9 @@ public struct Weather: Codable, Equatable, Sendable {
         public let sunrise: Date?
         public let sunset: Date?
 
+        /// For its name: `date` can be an hour off midnight when the clocks change within the forecast.
+        public var noon: Date { date.addingTimeInterval(12 * 3600) }
+
         public init(date: Date, high: Double, low: Double, code: Int, sunrise: Date?, sunset: Date?) {
             self.date = date
             self.high = high

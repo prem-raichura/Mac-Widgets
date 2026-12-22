@@ -31,7 +31,8 @@ final class CitySearch {
     /// False while another name has been typed and its answer is not there yet.
     var isCurrent: Bool { name == searched }
     var choice: WeatherPlace? { isCurrent && places.indices.contains(mark) ? places[mark] : nil }
-    var spoken: String? { message ?? (places.count == 1 ? "1 city found." : "\(places.count) cities found.") }
+    /// With the first city, because Return takes it.
+    var spoken: String? { message ?? places.first.map { "\(places.count == 1 ? "1 city" : "\(places.count) cities") found. \($0.label)." } }
 
     /// After every change of the text.
     func run() async {
@@ -95,8 +96,8 @@ struct CitySheet: View {
             CrystalField("City", text: $search.text, prompt: "Pune")
                 .focused($hasFocus)
                 .onSubmit { if let place = search.choice { choose(place) } }
-                .onKeyPress(.downArrow) { search.move(1); return .handled }
-                .onKeyPress(.upArrow) { search.move(-1); return .handled }
+                .onKeyPress(.downArrow) { move(1) }
+                .onKeyPress(.upArrow) { move(-1) }
             if !search.places.isEmpty { results }
             if search.isCurrent, let message = search.message {
                 HStack(spacing: 12) {
@@ -116,6 +117,13 @@ struct CitySheet: View {
         .onAppear { hasFocus = true }
         .task(id: search.text) { await search.run() }
         .onChange(of: search.answers) { if let spoken = search.spoken { AccessibilityNotification.Announcement(spoken).post() } }
+    }
+
+    /// The keyboard stays in the field, so VoiceOver hears here which city Return would take.
+    private func move(_ step: Int) -> KeyPress.Result {
+        search.move(step)
+        if let place = search.choice { AccessibilityNotification.Announcement(place.label).post() }
+        return .handled
     }
 
     private var results: some View {

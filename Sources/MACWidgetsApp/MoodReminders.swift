@@ -16,6 +16,8 @@ final class MoodReminders {
     @ObservationIgnored private let replace: @MainActor (_ days: [Day], _ shown: Day?) async -> Void
     @ObservationIgnored private var planned: Plan?
     @ObservationIgnored private var isPlanning = false
+    /// macOS keeps nothing that is planned without its permission. False until somebody has looked.
+    @ObservationIgnored private var wasAllowed = false
 
     private struct Plan: Equatable { let days: [Day], shown: Day? }
 
@@ -53,8 +55,8 @@ final class MoodReminders {
     private func look(mayAsk: Bool) async {
         let isAllowed = await permission(mayAsk)
         guard model.data.remindsOfMood else { return }   // Turned off while macOS was asking.
-        // What was planned without the permission is not there.
-        if isAllowed, mayAsk || isBlocked { plan(again: true) }
+        if isAllowed, mayAsk || !wasAllowed { plan(again: true) }
+        wasAllowed = isAllowed
         isBlocked = !isAllowed
     }
 

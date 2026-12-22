@@ -27,6 +27,7 @@ struct LiveLineView: View {
     let other: LiveAction?
     let isOff: Bool
     let perform: (LiveAction) -> Void
+    @State private var news = ProblemNews()
     @Environment(\.designAppearance) private var appearance
 
     /// `other` is a second way beside the first. `isOff` is for an action that has to wait.
@@ -55,9 +56,8 @@ struct LiveLineView: View {
                 .row()
             }
         }
-        // Once, when it turns up: the same words again are no news.
         .onChange(of: line.isProblem ? line.text : nil, initial: true) { _, new in
-            if let new { AccessibilityNotification.Announcement(new).post() }
+            if let new = news.next(new) { AccessibilityNotification.Announcement(new).post() }
         }
     }
 
@@ -78,8 +78,13 @@ struct LiveLineView: View {
     }
 
     @ViewBuilder private func buttons(_ kind: ButtonKind, small: Bool) -> some View {
-        if let action = line.action { Button(action.title) { perform(action) }.crystalButton(kind, small: small).fixedSize().disabled(isOff) }
-        if let other { Button(other.title) { perform(other) }.crystalButton(.secondary, small: small).fixedSize() }
+        if let action = line.action { Button(action.title) { press(action) }.crystalButton(kind, small: small).fixedSize().disabled(isOff) }
+        if let other { Button(other.title) { press(other) }.crystalButton(.secondary, small: small).fixedSize() }
+    }
+
+    private func press(_ action: LiveAction) {
+        news.pressed()
+        perform(action)
     }
 }
 

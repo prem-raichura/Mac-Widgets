@@ -305,7 +305,7 @@ struct DesignGalleryContent: View {
             HeroBlock { LiveLineView(LiveLine("GitHub needs your access again.", action: .reconnectGitHub, isProblem: true), inHero: true) { _ in } }
             LiveLineView(LiveLine("No internet connection. The counts are from 09:35.", action: .syncGitHub, isProblem: true), inHero: false) { _ in }
             ValueRow("Player", value: "Music")
-            SettingRow("Daily target") { CrystalStepper("Daily target", value: $water, range: 1...100, unit: "commits", one: "commit") }
+            SettingRow("Daily target") { CrystalStepper("Daily target", value: $water, range: 1...100, unit: "commits", one: "commit", repeats: true) }
             SettingRow("Units") { CrystalSegmented("Units", selection: $look, options: [(0, "Celsius"), (2, "Fahrenheit")]).frame(width: 200) }
         }
         .frame(width: 430)

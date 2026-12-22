@@ -97,7 +97,10 @@ final class WeatherService {
         guard let place = model.data.weather.place else { return }
         let unit = model.data.weather.unit
         if !force, let weather, weather.isFor(place), weather.unit == unit,
-           now().timeIntervalSince(weather.fetchedAt) < 50 * 60 { return }
+           now().timeIntervalSince(weather.fetchedAt) < 50 * 60 {
+            if problem == .unsaved { keep(weather) }   // There may be room on the disk again.
+            return
+        }
         var address = URLComponents(string: "https://api.open-meteo.com/v1/forecast")!
         address.queryItems = [
             URLQueryItem(name: "latitude", value: String(place.latitude)), URLQueryItem(name: "longitude", value: String(place.longitude)),
@@ -134,6 +137,7 @@ final class WeatherService {
         weather = new
         do {
             try store.saveWeather(new)
+            if problem == .unsaved { problem = nil }
             reloadWidgets()
         } catch { problem = .unsaved }
     }

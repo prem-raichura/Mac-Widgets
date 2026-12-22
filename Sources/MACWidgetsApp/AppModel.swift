@@ -91,6 +91,15 @@ final class AppModel {
         self.page = page
     }
 
+    /// Goes up when a reminder asks about today.
+    private(set) var moodQuestions = 0
+
+    /// Opens Moods at today, also when the page was left at another day.
+    func askAboutToday() {
+        moodQuestions += 1
+        show(.moods)
+    }
+
     /// Opens the page of a link. False for links that press a button instead.
     @discardableResult
     func follow(_ link: DeepLink) -> Bool {

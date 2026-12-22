@@ -27,8 +27,8 @@ struct GitHubPage: View {
     }
 
     var body: some View {
-        // Draws again when GitHub may be asked again. A new day comes with the model.
-        TimelineView(.explicit([.distantPast] + (gitHub.nextSync.map { [$0.addingTimeInterval(0.1)] } ?? []))) { _ in
+        // Draws again when GitHub may be asked again. A new day comes with the model. macOS never draws the last date.
+        TimelineView(.explicit([.distantPast] + (gitHub.nextSync.map { [$0.addingTimeInterval(0.1)] } ?? []) + [.distantFuture])) { _ in
             let lines = lines(on: model.today)
             VStack(alignment: .leading, spacing: 8) {
                 top(lines).padding(.bottom, 8).arrives(0)
@@ -38,6 +38,7 @@ struct GitHubPage: View {
         }
         .onChange(of: phase) { old, new in handOver(from: old, to: new) }
         .onDisappear { targets.save() }
+        .onReceive(NotificationCenter.default.publisher(for: NSApplication.willTerminateNotification)) { _ in targets.save() }
     }
 
     private var firstWeekday: Int { model.data.studio.weekStart.weekday ?? Calendar.current.firstWeekday }
@@ -112,10 +113,11 @@ struct GitHubPage: View {
                 .designType(.callout).foregroundStyle(Color.token(.textSecondary, in: appearance))
             }
             HStack(spacing: 8) {
-                Button("Open GitHub") { openURL(DeviceCode.page) }.crystalButton(.primary).focused($focus, equals: .open)
+                Button("Open GitHub") { openURL(DeviceCode.page) }.crystalButton(.primary)
                 Button("Copy code") { gitHub.copyCode() }.crystalButton(.secondary)
                 Button("Stop") { gitHub.cancel() }.crystalButton(.secondary).keyboardShortcut(.cancelAction)
             }
+            .focused($focus, equals: .open)   // All three go away together.
             Text("Only use a code shown here. Never enter a code that someone sent you.").designType(.callout)
                 .foregroundStyle(Color.token(.textSecondary, in: appearance)).fixedSize(horizontal: false, vertical: true)
         }
@@ -164,8 +166,8 @@ struct GitHubPage: View {
             }
             .arrives(3)
             let unit = isCommits ? "commits" : "contributions", one = isCommits ? "commit" : "contribution"
-            SettingRow("Daily target") { CrystalStepper("Daily target", value: $targets.goal.daily, range: GitHubGoal.dailyRange, unit: unit, one: one) }.arrives(4)
-            SettingRow("Weekly target") { CrystalStepper("Weekly target", value: $targets.goal.weekly, range: GitHubGoal.weeklyRange, unit: unit, one: one) }.arrives(5)
+            SettingRow("Daily target") { CrystalStepper("Daily target", value: $targets.goal.daily, range: GitHubGoal.dailyRange, unit: unit, one: one, repeats: true) }.arrives(4)
+            SettingRow("Weekly target") { CrystalStepper("Weekly target", value: $targets.goal.weekly, range: GitHubGoal.weeklyRange, unit: unit, one: one, repeats: true) }.arrives(5)
         }
         if isConnected { privateTotals.arrives(6) }
         if isConnected || gitHub.state == .needsAccess || gitHub.state == .needsReconnect {
@@ -219,7 +221,9 @@ struct GitHubPage: View {
         if new == .off, old == .connected || old == .syncing || old == .stuck { wasDisconnected = true }
         // These two are answers to a question over the page, which had the keyboard until now.
         let isAnswer = (new == .off && model.focusReturn == .disconnect) || (new == .connecting && model.focusReturn == .privateTotals)
-        if focus != nil || isAnswer { owesFocus = true }
+        // A sync in the background takes nothing away from these.
+        let stays = (new == .syncing || new == .connected) && (focus == .count || focus == .include)
+        if (focus != nil && !stays) || isAnswer { owesFocus = true }
         guard owesFocus else { return }
         let next: Stop? = switch new {
         case .askingMac, .syncing: nil

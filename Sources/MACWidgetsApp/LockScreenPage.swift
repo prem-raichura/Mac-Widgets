@@ -66,7 +66,7 @@ struct LockScreenPage: View {
     }
 
     /// Every change can be taken back with Command-Z, and that again.
-    private static func save(_ next: LockScreenSettings, in model: AppModel, undo: UndoManager?) {
+    static func save(_ next: LockScreenSettings, in model: AppModel, undo: UndoManager?) {
         let before = model.data.lockScreen
         guard model.update({ $0.lockScreen = next }) else { return }
         undo?.registerUndo(withTarget: model) { model in save(before, in: model, undo: undo) }

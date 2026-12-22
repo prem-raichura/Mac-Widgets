@@ -202,6 +202,8 @@ struct CountdownSchedule: TimelineSchedule {
                 let left = end.timeIntervalSince(current)
                 // The next whole second below what is left now.
                 next = end.addingTimeInterval(-max(0, (left - 0.001).rounded(.down)))
+            } else if isSeen, end != nil, current != .distantFuture, current != start {
+                next = .distantFuture   // macOS never draws the last date of a schedule.
             }
             return current
         }

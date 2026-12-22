@@ -96,9 +96,9 @@ public struct WeatherLines: Equatable, Sendable {
         let style = Date.FormatStyle(locale: locale, calendar: calendar, timeZone: calendar.timeZone)
         return weather.days(from: date).dropFirst().prefix(3).compactMap { day in
             guard let high = Weather.wholeDegrees(day.high), let low = Weather.wholeDegrees(day.low) else { return nil }
-            let condition = WeatherCondition(code: day.code)
-            return Slot(title: day.date.formatted(style.weekday(.abbreviated)), value: "\(high)° / \(low)°", symbol: condition.symbol(isDay: true),
-                        spoken: "\(day.date.formatted(style.weekday(.wide))), high \(high), low \(low), \(condition.name.lowercased())")
+            let condition = WeatherCondition(code: day.code), noon = day.noon
+            return Slot(title: noon.formatted(style.weekday(.abbreviated)), value: "\(high)° / \(low)°", symbol: condition.symbol(isDay: true),
+                        spoken: "\(noon.formatted(style.weekday(.wide))), high \(high), low \(low), \(condition.name.lowercased())")
         }
     }
 

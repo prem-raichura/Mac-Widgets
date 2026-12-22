@@ -8,6 +8,8 @@ struct WeatherPage: View {
     @Environment(WeatherService.self) private var service: WeatherService?
     @Environment(\.designAppearance) private var appearance
     @Environment(\.designIsSeen) private var isSeen
+    /// After a press on Try again, until its answer. The button stays, and so does the keyboard on it.
+    @State private var isTrying = false
 
     var body: some View {
         // Hours pass and the moon moves on while the page is open.
@@ -20,7 +22,7 @@ struct WeatherPage: View {
         return VStack(alignment: .leading, spacing: 8) {
             VStack(spacing: 8) {
                 HeroBlock {
-                    if let line = lines.hero {
+                    if let line = lines.hero.map(answering) {
                         LiveLineView(line, inHero: true, perform: perform)
                     } else {
                         WeatherSign(symbol: lines.symbol ?? "", size: 58).frame(width: 84, height: 84)
@@ -34,7 +36,7 @@ struct WeatherPage: View {
                         .accessibilityAddTraits(.isHeader)
                     }
                 }
-                if let note = lines.note { LiveLineView(note, inHero: false, perform: perform) }
+                if let note = lines.note.map(answering) { LiveLineView(note, inHero: false, perform: perform) }
             }
             .padding(.bottom, 8)
             .arrives(0)
@@ -82,9 +84,23 @@ struct WeatherPage: View {
     private func perform(_ action: LiveAction) {
         switch action {
         case .chooseCity: model.ask(.city, from: .city)
-        case .tryWeather: Task { await service?.refresh(force: true) }
+        case .tryWeather:
+            guard !isTrying else { return }
+            isTrying = true
+            Task {
+                // Long enough to be seen: without a network, the answer is there at once.
+                async let pause: ()? = try? await Task.sleep(for: .seconds(0.5))
+                await service?.refresh(force: true)
+                _ = await pause
+                isTrying = false
+            }
         default: break
         }
+    }
+
+    private func answering(_ line: LiveLine) -> LiveLine {
+        guard isTrying, let place = model.data.weather.place else { return line }
+        return LiveLine("Getting the weather for \(place.name).", action: .tryWeather)
     }
 }
 
