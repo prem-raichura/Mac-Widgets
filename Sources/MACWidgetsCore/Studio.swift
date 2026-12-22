@@ -166,6 +166,8 @@ public struct StudioSettings: Codable, Equatable, Sendable {
     public mutating func pin(_ id: UUID?, for kind: StudioKind) { pins[kind.rawValue] = id }
     public func pin(for kind: StudioKind) -> UUID? { pins[kind.rawValue] }
     public mutating func setTarget(_ n: Int, for id: UUID) { targets[id.uuidString] = min(7, max(1, n)) }
+    /// The target only when somebody chose one.
+    func chosenTarget(for id: UUID) -> Int? { targets[id.uuidString] }
     public func target(for id: UUID) -> Int { min(7, max(1, targets[id.uuidString] ?? 5)) }
 }
 

@@ -1,0 +1,56 @@
+import Foundation
+
+/// What the Focus page and the floating timer say (D-022).
+public enum FocusLines {
+    public static func sentence(_ data: AppData, at date: Date) -> PageLine {
+        let settings = data.focusSettings, timer = data.focusTimer.settled(at: date, settings: settings)
+        let title = data.focusGoalTitle.map(PageLine.shortened)
+        let left = PageLine.Part.chip(clock(timer, settings, at: date), timer.phase == .rest ? .peach : .accent)
+        switch timer.phase {
+        case .idle:
+            return PageLine((title.map { [.words("Ready to focus on"), .goal($0), .words("for")] } ?? [.words("Ready to focus for")])
+                + [.chip("\(settings.focusMinutes) min", .accent, after: ".")])
+        case .focus:
+            let verb = timer.isPaused ? "Paused" : "Focusing"
+            return PageLine((title.map { [.words("\(verb) on"), .goal($0, after: ".")] } ?? [.words("\(verb).")])
+                + [.lineBreak, left, .words("left, then a"), .chip("\(settings.restMinutes) min", .peach), .words("break.")])
+        case .rest:
+            return PageLine([.words(timer.isPaused ? "Break paused." : "Break."), .lineBreak, left, .words("of rest left.")])
+        }
+    }
+
+    /// "Session 2 of 4". The break after a session still belongs to it.
+    public static func session(_ data: AppData, at date: Date) -> String {
+        let settings = data.focusSettings, timer = data.focusTimer.settled(at: date, settings: settings)
+        let done = timer.rounds(on: Day(date)), total = settings.sessionsPerRound
+        let number = timer.phase == .rest ? max(done - 1, 0) % total + 1 : done % total + 1
+        return "Session \(number) of \(total)"
+    }
+
+    /// How much of the session or break is over, from 0 to 1.
+    public static func fraction(_ data: AppData, at date: Date) -> Double {
+        let settings = data.focusSettings, timer = data.focusTimer.settled(at: date, settings: settings)
+        guard timer.phase != .idle else { return 0 }
+        let length = Double(timer.phase == .rest ? settings.restMinutes : settings.focusMinutes) * 60
+        return min(max(1 - left(timer, at: date) / length, 0), 1)
+    }
+
+    /// "18:42", or "1:30:00" from an hour on. The full length while nothing runs.
+    public static func clock(_ timer: FocusTimer, _ settings: FocusSettings, at date: Date) -> String {
+        let seconds = Int((timer.phase == .idle ? Double(settings.focusMinutes) * 60 : left(timer, at: date)).rounded(.up))
+        let minutes = String(format: "%d:%02d", seconds / 60 % 60, seconds % 60)
+        return seconds < 3600 ? minutes : String(format: "%d:%02d:%02d", seconds / 3600, seconds / 60 % 60, seconds % 60)
+    }
+
+    private static func left(_ timer: FocusTimer, at date: Date) -> Double {
+        max(0, timer.remaining ?? timer.endsAt?.timeIntervalSince(date) ?? 0)
+    }
+}
+
+extension AppData {
+    /// The date or number that Focus is linked to. Nil when there is none, or it was deleted.
+    public var focusGoalTitle: String? {
+        guard let id = focusSettings.goal else { return nil }
+        return dateGoals.first { $0.id == id }?.title ?? numberGoals.first { $0.id == id }?.title
+    }
+}

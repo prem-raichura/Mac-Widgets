@@ -6,12 +6,17 @@ public enum FocusAction: String, CaseIterable, Sendable { case toggle, skip, sto
 public struct FocusSettings: Codable, Equatable, Sendable {
     public static let focusRange = 5...120
     public static let restRange = 1...60
+    public static let roundRange = 1...12
 
     public var focusMinutes = 25 { didSet { focusMinutes = Self.clamp(focusMinutes, Self.focusRange) } }
     public var restMinutes = 5 { didSet { restMinutes = Self.clamp(restMinutes, Self.restRange) } }
-    /// A number goal that grows by 1 with each finished round.
+    /// How many sessions the page counts to before it starts again at 1.
+    public var sessionsPerRound = 4 { didSet { sessionsPerRound = Self.clamp(sessionsPerRound, Self.roundRange) } }
+    /// What the sessions are for: a date, or a number goal that grows by 1 with each finished session.
     public var goal: UUID?
     public var notifies = true
+    /// The small timer in a corner of the screen while a session or break runs (D-022a).
+    public var showsFloatingTimer = false
 
     public init() {}
 
@@ -20,8 +25,10 @@ public struct FocusSettings: Codable, Equatable, Sendable {
         let standard = FocusSettings()
         focusMinutes = Self.clamp(values.value(.focusMinutes, or: standard.focusMinutes), Self.focusRange)
         restMinutes = Self.clamp(values.value(.restMinutes, or: standard.restMinutes), Self.restRange)
+        sessionsPerRound = Self.clamp(values.value(.sessionsPerRound, or: standard.sessionsPerRound), Self.roundRange)
         goal = values.value(.goal, or: nil as UUID?)
         notifies = values.value(.notifies, or: standard.notifies)
+        showsFloatingTimer = values.value(.showsFloatingTimer, or: standard.showsFloatingTimer)
     }
 
     private static func clamp(_ value: Int, _ range: ClosedRange<Int>) -> Int { min(max(value, range.lowerBound), range.upperBound) }
