@@ -34,6 +34,11 @@ public struct MoodYear: Equatable, Sendable {
         return min(new, today)
     }
 
+    /// "Tue, 3 Mar: Good"
+    public static func words(_ day: Day, _ mood: MoodLevel?, today: Day, locale: Locale = .current) -> String {
+        "\(day.short(today: today, locale: locale)): \(mood?.name ?? "no mood")"
+    }
+
     /// "March 2026: 4 Great, 10 Good, 17 without a mood". Days to come do not count.
     public func spoken(month: Int, moods: [Day: MoodLevel], today: Day, locale: Locale = .current) -> String {
         let days = months[month - 1].filter { $0 <= today }
@@ -46,5 +51,38 @@ public struct MoodYear: Equatable, Sendable {
         let without = days.count - counts.values.reduce(0, +)
         let parts = MoodLevel.allCases.reversed().compactMap { level in counts[level].map { "\($0) \(level.name)" } }
         return "\(name): \((parts + (without > 0 ? ["\(without) without a mood"] : [])).joined(separator: ", "))"
+    }
+}
+
+/// Which day the Moods page asks about, and which year it shows.
+public struct MoodChoice: Equatable, Sendable {
+    /// Nil is today, whatever day that is by now.
+    private var chosen: Day?
+    /// Nil is the year of the day.
+    private var shown: Int?
+
+    public init() {}
+
+    public func day(today: Day) -> Day { chosen.map { min($0, today) } ?? today }
+    public func isAnotherDay(today: Day) -> Bool { day(today: today) != today }
+
+    /// The year goes along with the day.
+    public mutating func choose(_ day: Day?, today: Day) {
+        chosen = day.flatMap { $0 < today ? $0 : nil }
+        shown = nil
+    }
+
+    public mutating func show(year: Int) { shown = year }
+
+    /// From the `first` year with a mood, or the year of the chosen day before that, to this year.
+    public func years(today: Day, first: Int?) -> ClosedRange<Int> { min(first ?? today.year, day(today: today).year, today.year)...today.year }
+
+    public func year(today: Day, first: Int?) -> Int {
+        let years = years(today: today, first: first)
+        return min(max(shown ?? day(today: today).year, years.lowerBound), years.upperBound)
+    }
+
+    public func question(today: Day, locale: Locale = .current) -> String {
+        isAnotherDay(today: today) ? "How was \(day(today: today).short(today: today, locale: locale))?" : "How is today?"
     }
 }

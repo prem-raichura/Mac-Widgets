@@ -37,6 +37,12 @@ public enum MoodLevel: Int, Codable, CaseIterable, Comparable, Identifiable, Sen
         case .great: dark ? 0xFFB347 : 0xC25E08
         }
     }
+
+    /// For a number on its colour: black or white, whichever is easier to read.
+    public func ink(dark: Bool) -> RGBA {
+        let ground = RGBA(hex: hex(dark: dark)), black = RGBA(hex: 0), white = RGBA(hex: 0xFFFFFF)
+        return RGBA.contrast(white, ground) >= RGBA.contrast(black, ground) ? white : black
+    }
 }
 
 extension Day {

@@ -68,7 +68,7 @@ public extension View {
     }
 }
 
-private extension View {
+public extension View {
     /// The design's ring around a control that has the keyboard.
     func focusRing(_ shape: some InsettableShape, isShown: Bool, dark: Bool) -> some View {
         overlay {

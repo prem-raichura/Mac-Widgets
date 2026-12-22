@@ -235,12 +235,7 @@ struct ChoiceRow: View {
             .frame(minHeight: 18)
             .background(Color.token(.brandBlue, in: appearance).opacity(hovering ? 0.08 : 0))
             .row()
-            .overlay {
-                if isMarked {
-                    let ring = ButtonLook.focusRing(dark: appearance.dark)
-                    shape.inset(by: -(ring.offset + ring.width / 2)).stroke(Color(ring.color), lineWidth: ring.width)
-                }
-            }
+            .focusRing(shape, isShown: isMarked, dark: appearance.dark)
             .contentShape(shape)
         }
         .buttonStyle(.plain)
