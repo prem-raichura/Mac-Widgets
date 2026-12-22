@@ -228,3 +228,105 @@ private struct StepButtonStyle: ButtonStyle {
             .contentShape(Circle())
     }
 }
+
+// MARK: - Until the panel gets its tiles (stage 8)
+
+/// A line for the menu bar panel.
+struct FocusLine: View {
+    let model: AppModel
+    @Environment(FocusController.self) private var focus: FocusController?
+
+    var body: some View {
+        let timer = model.data.focusTimer
+        HStack(spacing: 10) {
+            Image(systemName: "timer").foregroundStyle(.planner).accessibilityHidden(true)
+            TimelineView(.periodic(from: .now, by: 1)) { context in
+                let shown = timer.settled(at: context.date, settings: model.data.focusSettings)
+                Group {
+                    if let end = shown.endsAt {
+                        Text("\(shown.phase == .rest ? "Rest" : "Focus") \(Text(timerInterval: context.date...max(context.date, end), countsDown: true))")
+                    } else if timer.isPaused {
+                        Text("Focus paused")
+                    } else {
+                        Text("Focus, \(model.data.focusSettings.focusMinutes) minutes")
+                    }
+                }
+                .monospacedDigit()
+            }
+            Spacer(minLength: 0)
+            Button { focus?.perform(.toggle) } label: {
+                Image(systemName: timer.phase != .idle && !timer.isPaused ? "pause.fill" : "play.fill").frame(width: 28, height: 26)
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel(timer.phase == .idle ? "Start focus" : timer.isPaused ? "Go on" : "Pause")
+            if timer.phase != .idle {
+                Button { focus?.perform(.stop) } label: { Image(systemName: "stop.fill").frame(width: 28, height: 26).contentShape(Rectangle()) }
+                    .buttonStyle(.plain).accessibilityLabel("Stop focus")
+            }
+        }
+    }
+}
+
+/// The menu bar panel's line for Nimbus: hide it for an hour, or bring it back.
+struct PetLine: View {
+    let model: AppModel
+
+    var body: some View {
+        let pet = model.data.pet
+        if pet.roams {
+            if let until = pet.hiddenUntil, until > .now {
+                Button("Show \(pet.name)", systemImage: "cloud") { model.showPet() }.buttonStyle(.borderless)
+            } else {
+                Button("Hide \(pet.name) for 1 hour", systemImage: "cloud") { model.hidePet(for: 3600) }.buttonStyle(.borderless)
+            }
+        }
+    }
+}
+
+/// The goal's name, its days as one large number, and its date.
+struct GoalFigure: View {
+    let goal: DateGoal
+    let today: Day
+    let size: CGFloat
+    var shortDate = false
+
+    private var caption: String {
+        let style = Date.FormatStyle.dateTime.day().month(.wide)
+        let date = shortDate ? goal.target.shortDate(seenFrom: today)
+            : goal.target.startOfDay().formatted(goal.target.year == today.year ? style : style.year())
+        return switch goal.status(on: today) {
+        case .upcoming: "\(goal.status(on: today).unit), until \(date)"
+        case .past: "\(goal.status(on: today).unit), on \(date)"
+        case .today: date
+        }
+    }
+
+    var body: some View {
+        let status = goal.status(on: today)
+        VStack(alignment: .leading, spacing: 0) {
+            Text(goal.title).font(.system(size: 16, weight: .medium)).foregroundStyle(.quiet)
+                .lineLimit(1).frame(maxWidth: 260, alignment: .leading)
+            Text(status.count.map { $0.formatted(.number.grouping(.never)) } ?? status.unit)
+                .font(.system(size: size)).monospacedDigit().tracking(-size * 0.035)
+                .padding(.vertical, -size * 0.06)
+            Text(caption).font(.system(size: 14)).foregroundStyle(.quiet)
+        }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("\(goal.title), \(status.label)")
+    }
+}
+
+/// One square per day of a goal, with the scale when a square stands for more.
+struct GoalSquares: View {
+    let goal: DateGoal
+    let today: Day
+    var anchor = UnitPoint.center
+
+    var body: some View {
+        let grid = GoalDayGrid(goal: goal, today: today)
+        GoalHeatmap(grid: grid, anchor: anchor)
+            .help(grid.daysPerCell == 1 ? "Filled days have passed. Today is outlined."
+                : "Each square is \(grid.daysPerCell) days. Filled squares have passed.")
+    }
+}

@@ -121,6 +121,7 @@ private struct PageFrame: View {
     let rules: MotionRules
     @Environment(\.colorScheme) private var scheme
     @Environment(\.pageMargin) private var margin
+    @Environment(\.designAppearance) private var appearance
     /// The width of the scrolling content. A scroll bar that is always visible takes some, and the title keeps in line.
     @State private var room = Double.infinity
 
@@ -129,7 +130,12 @@ private struct PageFrame: View {
         let themed = page.showsTheme && vibe.shows(.app, on: model.today)
         VStack(spacing: 0) {
             HStack {
-                Text(page.label).designType(.title).accessibilityAddTraits(.isHeader)
+                if page == .today {
+                    // The sentence below is the title; the sidebar already says Today.
+                    Text(TodayView.page(model).date).designType(.callout).foregroundStyle(Color.token(.textSecondary, in: appearance))
+                } else {
+                    Text(page.label).designType(.title).accessibilityAddTraits(.isHeader)
+                }
                 Spacer(minLength: 12)
                 addControl
             }

@@ -206,6 +206,9 @@ final class AppModel {
         if let value = Double(typed: text) { setCurrent(value, for: id) }
     }
 
+    /// The moment the pages speak about.
+    var date: Date { now() }
+
     func refreshToday() {
         let day = Day(now())
         if day != today { today = day }

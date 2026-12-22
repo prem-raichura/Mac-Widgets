@@ -22,7 +22,7 @@ public struct TodayPage: Equatable, Sendable {
         return TodayPage(
             date: date.formatted(style.weekday(.wide).day().month(.wide)),
             greeting: PageLine([.words(first.isEmpty ? "\(hello)." : "\(hello), \(first).")] + (matter.map { [.lineBreak] + $0 } ?? [])),
-            notes: deadlines(data, except: main?.id, on: today) + (hour >= eveningHour ? openHabits(data.habits, on: today) : []),
+            notes: deadlines(data, except: main?.id, on: today) + chosen(data, on: today) + (hour >= eveningHour ? openHabits(data.habits, on: today) : []),
             invites: matter == nil)
     }
 
@@ -60,6 +60,20 @@ public struct TodayPage: Equatable, Sendable {
         }
         let more = close.count - lines.count
         if more > 0 { lines.append(PageLine([.words("\(more) more \(more == 1 ? "is" : "are") due within \(ItemChip.urgentDays) days.")])) }
+        return lines
+    }
+
+    /// The lines that Widget Studio can switch on for Today.
+    private static func chosen(_ data: AppData, on today: Day) -> [PageLine] {
+        var lines: [PageLine] = []
+        if data.studio.showStudy, let goal = data.studyGoal {
+            let days = data.studio.study.remaining(for: goal, on: today)
+            if days > 0 { lines.append(PageLine([.words("\(PageLine.shortened(goal.title)) has"), .chip("\(days) study \(days == 1 ? "day" : "days")", .accent), .words("left.")])) }
+        }
+        if data.studio.showWeekly, let habit = data.selectedHabits(for: .weekly).first {
+            let week = data.week(for: habit, on: today)
+            lines.append(PageLine([.words("\(PageLine.shortened(habit.title)) is at"), .chip("\(week.completed) of \(week.target)", .accent), .words("this week.")]))
+        }
         return lines
     }
 

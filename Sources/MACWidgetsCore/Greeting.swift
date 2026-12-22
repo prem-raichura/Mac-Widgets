@@ -89,6 +89,13 @@ public struct GreetingWeather: Equatable, Sendable {
     }
 }
 
+extension Weather {
+    /// "22°C, clear", for the chip on Today. Nil when it is old.
+    public func words(at date: Date) -> String? {
+        GreetingWeather(self, at: date).map { "\($0.text), \(WeatherCondition(code: now(at: date).code).name.lowercased())" }
+    }
+}
+
 public enum GreetingThird: Equatable, Sendable {
     case goal(id: UUID, title: String, days: Int)
     case focus(minutes: Int)

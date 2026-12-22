@@ -1,170 +1,155 @@
 import AppKit
+import MACWidgetsCards
 import MACWidgetsCore
 import SwiftUI
 
+/// One calm sentence with the thing that matters, today's habits, two things to do, and what runs right now (D-019).
 struct TodayView: View {
     let model: AppModel
     let gitHub: GitHubAccount
     let songs: SongWatcher
     @State private var width = AppPage.today.contentWidth
+    @Environment(WeatherService.self) private var weather: WeatherService?
+    @Environment(FocusController.self) private var focus: FocusController?
+    @Environment(\.designAppearance) private var appearance
+
+    static func page(_ model: AppModel) -> TodayPage {
+        TodayPage.make(name: model.data.studio.greetingName ?? "", data: model.data, at: model.date)
+    }
+
+    /// The day of the clock, which can be a moment ahead of the model's at midnight.
+    static func day(_ model: AppModel) -> Day { Day(model.date) }
+
+    static func focusButton(_ model: AppModel) -> String { model.data.focusTimer.phase == .idle ? "Start focus" : "Open focus" }
+
+    static func openFocus(_ model: AppModel, _ focus: FocusController?) {
+        if model.data.focusTimer.phase == .idle { focus?.perform(.toggle) }
+        model.show(.focus)
+    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            hero
-            progress
-            Divider().padding(.vertical, 36)
-            HStack(alignment: .top, spacing: 44) {
-                column("Habits", section: .habits) { habits }
-                column("Numbers", section: .numbers) { numbers }
-                column("Next", section: .dates) { deadlines }
-            }
-            Divider().padding(.vertical, 36)
-            LiveCards(model: model, gitHub: gitHub, songs: songs, width: width)
-            Spacer(minLength: 36)
-            footer
+            // Greeting, chips and lines change with the clock.
+            TimelineView(.everyMinute) { _ in sentence(Self.page(model), on: Self.day(model)) }
+            LiveCards(model: model, gitHub: gitHub, songs: songs, width: width).padding(.top, 40).arrives(5)
         }
+        .frame(maxWidth: .infinity, alignment: .leading)
         .onGeometryChange(for: Double.self) { $0.size.width } action: { width = $0 }
     }
 
-    /// Uses the same pin as Goal Heatmap.
-    private var hero: some View {
-        let goal = model.data.mainGoal ?? .year(of: model.today)
-        return HStack(alignment: .center, spacing: 48) {
-            VStack(alignment: .leading, spacing: 0) {
-                GoalFigure(goal: goal, today: model.today, size: 92)
-                if model.data.dateGoals.isEmpty {
-                    addButton("Add a date goal", section: .dates).padding(.top, 14)
-                }
-            }
-            .fixedSize()
-            GoalSquares(goal: goal, today: model.today, anchor: .trailing)
-                .environment(\.widgetLook, model.data.studio.look(.heatmap, themed: false))
-                .frame(maxWidth: .infinity, minHeight: 130, maxHeight: 150)
-        }
-    }
-
-    @ViewBuilder private var progress: some View {
-        let data = model.data
-        if data.studio.showStudy || data.studio.showWeekly {
-            HStack(spacing: 28) {
-                if data.studio.showStudy, let goal = data.studyGoal {
-                    let days = data.studio.study.remaining(for: goal, on: model.today)
-                    Label("\(goal.title) · \(days) study \(days == 1 ? "day" : "days") left", systemImage: "book")
-                        .lineLimit(1)
-                }
-                if data.studio.showWeekly, let habit = data.selectedHabits(for: .weekly).first {
-                    let week = data.week(for: habit, on: model.today)
-                    Label("\(habit.title) · \(week.completed)/\(week.target) this week", systemImage: "calendar")
-                        .lineLimit(1)
-                    Meter(week.fraction).frame(maxWidth: 100)
-                }
-            }
-            .font(.callout.weight(.medium))
-            .foregroundStyle(.planner)
-            .padding(.top, 18)
-        }
-    }
-
-    @ViewBuilder private var habits: some View {
-        ForEach(model.data.habits) { HabitToggle(habit: $0, model: model) }
-        if model.data.habits.isEmpty { addButton("Add a habit", section: .habits) }
-    }
-
-    @ViewBuilder private var numbers: some View {
-        ForEach(model.data.numberGoals) { NumberControl(goal: $0, model: model) }
-        if model.data.numberGoals.isEmpty { addButton("Add a number goal", section: .numbers) }
-    }
-
-    @ViewBuilder private var deadlines: some View {
-        let next = model.data.deadlines(from: model.today).prefix(5)
-        ForEach(next) { item in
-            Button { model.show(AppPage(item.section)) } label: {
-                HStack {
-                    Text(item.title).lineLimit(1)
-                    Spacer(minLength: 8)
-                    Text(item.date == model.today ? "Today" : model.today.days(to: item.date).days)
-                        .monospacedDigit().foregroundStyle(.quiet).fixedSize()
-                }
-                .contentShape(Rectangle())
-            }
-            .buttonStyle(.plain)
-            .help(item.date.startOfDay().formatted(date: .complete, time: .omitted))
-        }
-        if next.isEmpty { Text("No deadlines").foregroundStyle(.quiet) }
-    }
-
-    private var footer: some View {
-        HStack {
-            Text(model.today.startOfDay().formatted(.dateTime.weekday(.wide).day().month(.wide)))
-            Spacer()
-            Text("\(String(model.today.year)) is \(YearProgress(on: model.today).yearFraction.wholePercent)% gone")
-        }
-        .font(.callout)
-        .foregroundStyle(.quiet)
-    }
-
-    private func column(
-        _ title: String, section: PlannerSection, @ViewBuilder content: () -> some View
-    ) -> some View {
-        VStack(alignment: .leading, spacing: 14) {
-            Button { model.show(AppPage(section)) } label: { SectionHeading(title: title).contentShape(Rectangle()) }
-                .buttonStyle(.plain)
-                .help("Open \(section.label)")
-            content()
-        }
-        .font(.system(size: 14))
-        .frame(maxWidth: .infinity, alignment: .topLeading)
-    }
-
-    private func addButton(_ title: String, section: PlannerSection) -> some View {
-        Button(title, systemImage: "plus") { model.beginAdding(section) }
-            .buttonStyle(AddLinkStyle())
-    }
-}
-
-/// The goal's name, its days as one large number, and its date.
-struct GoalFigure: View {
-    let goal: DateGoal
-    let today: Day
-    let size: CGFloat
-    var shortDate = false
-
-    private var caption: String {
-        let style = Date.FormatStyle.dateTime.day().month(.wide)
-        let date = shortDate ? goal.target.shortDate(seenFrom: today)
-            : goal.target.startOfDay().formatted(goal.target.year == today.year ? style : style.year())
-        return switch goal.status(on: today) {
-        case .upcoming: "\(goal.status(on: today).unit), until \(date)"
-        case .past: "\(goal.status(on: today).unit), on \(date)"
-        case .today: date
-        }
-    }
-
-    var body: some View {
-        let status = goal.status(on: today)
+    private func sentence(_ page: TodayPage, on day: Day) -> some View {
         VStack(alignment: .leading, spacing: 0) {
-            Text(goal.title).font(.system(size: 16, weight: .medium)).foregroundStyle(.quiet)
-                .lineLimit(1).frame(maxWidth: 260, alignment: .leading)
-            Text(status.count.map { $0.formatted(.number.grouping(.never)) } ?? status.unit)
-                .font(.system(size: size)).monospacedDigit().tracking(-size * 0.035)
-                .padding(.vertical, -size * 0.06)
-            Text(caption).font(.system(size: 14)).foregroundStyle(.quiet)
+            PageLineView(line: page.greeting, isLarge: true).arrives(1)
+            if !page.notes.isEmpty {
+                VStack(alignment: .leading, spacing: 6) {
+                    ForEach(Array(page.notes.enumerated()), id: \.offset) { PageLineView(line: $1) }
+                }
+                .padding(.top, 14).arrives(2)
+            }
+            if page.invites { invitation.padding(.top, 14).arrives(2) }
+            if !model.data.habits.isEmpty { habits(on: day).padding(.top, 24).arrives(3) }
+            actions.padding(.top, 24).arrives(4)
         }
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel("\(goal.title), \(status.label)")
+    }
+
+    private var invitation: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Text("Add a date to count down to, or a habit to keep.").designType(.body).foregroundStyle(Color.token(.textSecondary, in: appearance))
+            HStack(spacing: 8) {
+                Button("Add a date") { model.beginAdding(.dates) }.crystalButton(.primary)
+                Button("Add a habit") { model.beginAdding(.habits) }.crystalButton(.secondary)
+            }
+        }
+    }
+
+    private func habits(on day: Day) -> some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Text("Today’s habits").designType(.caption).foregroundStyle(Color.token(.textSecondary, in: appearance)).accessibilityAddTraits(.isHeader)
+            FlowLayout(spacing: 8) {
+                ForEach(model.data.habits) { habit in
+                    HabitChip(habit: habit, isDone: habit.doneDays.contains(day)) { model.toggle(habit.id, shownAsToday: day) }
+                }
+            }
+        }
+    }
+
+    private var actions: some View {
+        HStack(spacing: 10) {
+            // The invitation has the first button of an empty page.
+            Button(Self.focusButton(model)) { Self.openFocus(model, focus) }.crystalButton(Self.page(model).invites ? .secondary : .primary)
+            if let words = weather?.weather?.words(at: model.date) {
+                ChipButton(help: "Open Weather", action: { model.show(.weather) }) { CrystalChip(words, tone: .peach) }
+                    .accessibilityLabel("Weather, \(words)")
+            }
+        }
     }
 }
 
-/// One square per day of a goal, with the scale when a square stands for more.
-struct GoalSquares: View {
-    let goal: DateGoal
-    let today: Day
-    var anchor = UnitPoint.center
+/// A habit of today: hollow until it is done, then full with a tick that draws itself (D-038).
+private struct HabitChip: View {
+    let habit: Habit
+    let isDone: Bool
+    let toggle: () -> Void
+    @Environment(\.designAppearance) private var appearance
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
-        let grid = GoalDayGrid(goal: goal, today: today)
-        GoalHeatmap(grid: grid, anchor: anchor)
-            .help(grid.daysPerCell == 1 ? "Filled days have passed. Today is outlined."
-                : "Each square is \(grid.daysPerCell) days. Filled squares have passed.")
+        let look = ControlLook.chip(isDone ? .accent : .quiet, in: appearance)
+        ChipButton(help: isDone ? "Undo today’s check-in" : "Mark done today", action: toggle) {
+            HStack(spacing: 5) {
+                if isDone { Tick(isDrawn: true).transition(.identity) }
+                Text(habit.title).designType(.chip).lineLimit(1)
+            }
+            .foregroundStyle(Color(look.text))
+            .padding(.vertical, 6).padding(.horizontal, 12)
+            .background(Capsule().fill(Color.fill(look.fill, dark: appearance.dark)))
+            .overlay { if let rim = look.rim { Capsule().strokeBorder(Color(rim), lineWidth: look.rimWidth) } }
+        }
+        .frame(maxWidth: 260, alignment: .leading)
+        .fixedSize(horizontal: false, vertical: true)
+        .animation(reduceMotion ? .linear(duration: MotionTiming.reducedFade) : .token(.pop, lowPower: appearance.lowPower), value: isDone)
+        .accessibilityLabel(habit.title)
+        .accessibilityValue(isDone ? "Done" : "Not done")
+        .accessibilityAddTraits(.isToggle)
+    }
+}
+
+/// Makes a chip something to press: room to hit it, a ring for the keyboard and a small sink.
+struct ChipButton<Label: View>: View {
+    let help: String
+    let action: () -> Void
+    @ViewBuilder let label: Label
+    @FocusState private var focused: Bool
+    @Environment(\.designAppearance) private var appearance
+
+    var body: some View {
+        Button(action: action) {
+            label
+                .overlay {
+                    if focused {
+                        let ring = ButtonLook.focusRing(dark: appearance.dark)
+                        Capsule().inset(by: -(ring.offset + ring.width / 2)).stroke(Color(ring.color), lineWidth: ring.width)
+                    }
+                }
+                .frame(minWidth: 28, minHeight: 28)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(Sinking())
+        .focused($focused)
+        .focusEffectDisabled()
+        .help(help)
+    }
+
+    private struct Sinking: ButtonStyle {
+        @Environment(\.accessibilityReduceMotion) private var reduceMotion
+        @State private var hovering = false
+
+        func makeBody(configuration: Configuration) -> some View {
+            configuration.label
+                .brightness(hovering ? -0.03 : 0)
+                .scaleEffect(configuration.isPressed && !reduceMotion ? 0.96 : 1)
+                .animation(reduceMotion ? nil : .token(.press), value: configuration.isPressed)
+                .onHover { hovering = $0 }
+        }
     }
 }
