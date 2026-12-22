@@ -171,13 +171,15 @@ public struct CrystalField: View {
     let error: String?
     let prompt: String
     let button: FieldButton?
+    let showsLabel: Bool
     @FocusState private var focused: Bool
     @Environment(\.isEnabled) private var isEnabled
     @Environment(\.designAppearance) private var appearance
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
-    public init(_ label: String, text: Binding<String>, error: String? = nil, prompt: String = "", button: FieldButton? = nil) {
-        self.label = label; self._text = text; self.error = error; self.prompt = prompt; self.button = button
+    /// Without its label in a row that already says it. VoiceOver hears it in any case.
+    public init(_ label: String, text: Binding<String>, error: String? = nil, prompt: String = "", button: FieldButton? = nil, showsLabel: Bool = true) {
+        self.label = label; self._text = text; self.error = error; self.prompt = prompt; self.button = button; self.showsLabel = showsLabel
     }
 
     public var body: some View {
@@ -186,7 +188,7 @@ public struct CrystalField: View {
         let shape = RoundedRectangle(cornerRadius: RadiusToken.control.rawValue, style: .continuous)
         VStack(alignment: .leading, spacing: 5) {
             // The field itself carries the label for VoiceOver, so the caption is not read twice.
-            Text(label).designType(.caption).foregroundStyle(Color.token(.textSecondary, in: appearance)).accessibilityHidden(true)
+            if showsLabel { Text(label).designType(.caption).foregroundStyle(Color.token(.textSecondary, in: appearance)).accessibilityHidden(true) }
             // Always a prompt (possibly empty): with none, macOS shows the label again inside the empty field.
             TextField(label, text: $text, prompt: Text(prompt).foregroundStyle(Color.token(.textSecondary, in: appearance).opacity(0.8)))
                 .textFieldStyle(.plain)

@@ -176,7 +176,7 @@ public struct LockScreenSettings: Codable, Equatable, Sendable {
                 .filter { next.isFree(Area(item.size, column: $0.column, row: $0.row), except: nil) }
             // The nearest to its corner: the music from the bottom left, everything else from the top right, downwards first.
             func cost(_ spot: (column: Int, row: Int)) -> Int {
-                isSong ? spot.column * 100 + (Self.rows - item.size.rows - spot.row) : (last - spot.column) / 4 * 1000 + spot.row * 10 + last - spot.column
+                isSong ? spot.column * 100 + (Self.rows - item.size.rows - spot.row) : (Self.columns - 1 - spot.column) / 4 * 1000 + spot.row * 10 + last - spot.column
             }
             guard let spot = spots.min(by: { cost($0) < cost($1) }) else { return nil }
             item.column = spot.column

@@ -95,12 +95,15 @@ struct PetPage: View {
                         .accessibilityAddTraits(.isHeader)
                     QuietText(status.detail)
                     HStack(spacing: 8) {
-                        // One place for the keyboard: hiding Nimbus swaps the buttons.
-                        if status.isHidden {
-                            Button("Show \(pet.name)") { model.bringPetBack(); focus = .first }.crystalButton(.primary, small: true).focused($focus, equals: .first)
-                        } else {
-                            Button("Call \(pet.name)", action: call).crystalButton(.primary, small: true).focused($focus, equals: .first)
-                            Button("Hide") { model.update { $0.pet.roams = false }; focus = .first }.crystalButton(.secondary, small: true)
+                        // One button for both, so that the keyboard has a place to stay when Nimbus hides.
+                        Button(status.isHidden ? "Show \(pet.name)" : "Call \(pet.name)") { if status.isHidden { model.bringPetBack() } else { call() } }
+                            .crystalButton(.primary, small: true).focused($focus, equals: .first)
+                        if !status.isHidden {
+                            Button("Hide") {
+                                focus = .first
+                                model.update { $0.pet.roams = false }
+                            }
+                            .crystalButton(.secondary, small: true)
                         }
                     }
                     .padding(.top, 6)
@@ -120,7 +123,7 @@ struct PetPage: View {
 
     @ViewBuilder private var look: some View {
         SettingRow("Name") {
-            CrystalField("Name", text: $draft, prompt: PetSettings.standardName).focused($editingName).onSubmit(saveName).frame(width: 200)
+            CrystalField("Name", text: $draft, prompt: PetSettings.standardName, showsLabel: false).focused($editingName).onSubmit(saveName).frame(width: 200)
         }
         .onChange(of: editingName) { _, editing in if !editing { saveName() } }
         SettingRow("Size") { CrystalSegmented("Size", selection: binding(\.size), options: [(.small, "Small"), (.medium, "Medium"), (.large, "Large")]).fixedSize() }

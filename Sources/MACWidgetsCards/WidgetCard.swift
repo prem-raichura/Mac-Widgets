@@ -31,7 +31,7 @@ public extension WidgetLook.Face {
 
     /// Caveat writes smaller than the system faces, so it is drawn a fifth larger to sit beside them.
     func font(size: CGFloat, weight: Font.Weight, for text: CardText = .words) -> Font {
-        guard self == .caveat || (self == .mixed && text == .words && size >= Self.smallestHandwriting) else { return .system(size: size, weight: weight, design: design) }
+        guard isHandwritten(text, size: size) else { return .system(size: size, weight: weight, design: design) }
         CardFonts.ensureRegistered()
         return .custom(CardFonts.caveat, size: size * 1.2).weight(weight)
     }
@@ -40,6 +40,8 @@ public extension WidgetLook.Face {
 public extension WidgetLook.Face {
     /// Below this, handwriting is hard to read.
     static var smallestHandwriting: CGFloat { 12 }
+
+    func isHandwritten(_ text: CardText, size: CGFloat) -> Bool { self == .caveat || (self == .mixed && text == .words && size >= Self.smallestHandwriting) }
 }
 
 /// Numbers, times and dates are written round, everything else by hand (D-030).
@@ -47,6 +49,37 @@ public enum CardText: Sendable {
     case words, number
 
     public static func of(_ text: String) -> CardText { text.contains(where: \.isNumber) ? .number : .words }
+}
+
+/// Caveat leans out of its own width, and a text in a window is cut off there. This gives its ink the room it needs, without
+/// moving anything.
+struct Handwriting: TextRenderer {
+    let size: CGFloat
+    var displayPadding: EdgeInsets { EdgeInsets(top: size * 0.1, leading: size * 0.15, bottom: size * 0.1, trailing: size * 0.4) }
+
+    func draw(layout: Text.Layout, in context: inout GraphicsContext) { for line in layout { context.draw(line) } }
+}
+
+private struct InAppKey: EnvironmentKey { static let defaultValue = false }
+
+extension EnvironmentValues {
+    /// A card that the app draws itself. Nothing says that macOS keeps a text renderer in a widget on the desktop.
+    var cardIsInApp: Bool {
+        get { self[InAppKey.self] }
+        set { self[InAppKey.self] = newValue }
+    }
+}
+
+private struct HandwritingRoom: ViewModifier {
+    let size: CGFloat
+    @Environment(\.cardIsInApp) private var isInApp
+
+    func body(content: Content) -> some View { if isInApp { content.textRenderer(Handwriting(size: size * 1.2)) } else { content } }
+}
+
+extension View {
+    /// Room for the ink of Caveat in this size.
+    func handwriting(size: CGFloat) -> some View { modifier(HandwritingRoom(size: size)) }
 }
 
 private struct CardFont: ViewModifier {
@@ -60,7 +93,8 @@ private struct CardFont: ViewModifier {
         case .medium: emphasis ? .semibold : .medium
         case .bold: .bold
         }
-        content.font(look.font.font(size: size, weight: weight, for: text))
+        let styled = content.font(look.font.font(size: size, weight: weight, for: text))
+        if look.font.isHandwritten(text, size: size) { styled.handwriting(size: size) } else { styled }
     }
 }
 
@@ -150,6 +184,7 @@ public struct WidgetCard: View {
             .contentTransition(reduce || style.motion == .off ? .identity : .opacity)
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .environment(\.widgetLook, style)
+            .environment(\.cardIsInApp, preview)
             .environment(\.colorScheme, style.background == .plain ? scheme : .dark)
             .transaction { transaction in
                 if reduce || style.motion == .off { transaction.animation = nil; transaction.disablesAnimations = true }

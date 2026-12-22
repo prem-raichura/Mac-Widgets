@@ -35,6 +35,7 @@ struct MenuView: View {
         VStack(alignment: .leading, spacing: 10) {
             if let notice = model.notice { NoticeLine(notice: notice, model: model) }
             Text(MenuTiles.status(model.data, on: model.today)).designType(.headline).foregroundStyle(Color.token(.textPrimary, in: appearance)).lineLimit(1)
+                .truncationMode(.middle)   // The days at its end matter most.
                 .accessibilityAddTraits(.isHeader)
             Grid(horizontalSpacing: 8, verticalSpacing: 8) {
                 let small = songs.song == nil ? tiles.count : tiles.count - 1
@@ -134,14 +135,27 @@ private struct NoticeLine: View {
     @Environment(\.designAppearance) private var appearance
 
     var body: some View {
-        HStack(spacing: 8) {
-            Circle().fill(Color.token(.brandPeach, in: appearance)).frame(width: 8, height: 8).accessibilityHidden(true)
-            Text(notice.text).designType(.callout).foregroundStyle(Color.token(.textPrimary, in: appearance)).fixedSize(horizontal: false, vertical: true)
-            Spacer(minLength: 0)
-            NoticeButtons(notice: notice, model: model)
+        // Beside its buttons when it is short, above them when it is not.
+        ViewThatFits(in: .horizontal) {
+            HStack(spacing: 8) {
+                words.fixedSize()
+                Spacer(minLength: 0)
+                NoticeButtons(notice: notice, model: model)
+            }
+            VStack(alignment: .leading, spacing: 8) {
+                words
+                NoticeButtons(notice: notice, model: model).frame(maxWidth: .infinity, alignment: .trailing)
+            }
         }
         .padding(.vertical, 8).padding(.horizontal, 10)
         .glass(.reading, cornerRadius: RadiusToken.row.rawValue)
+    }
+
+    private var words: some View {
+        HStack(spacing: 8) {
+            Circle().fill(Color.token(.brandPeach, in: appearance)).frame(width: 8, height: 8).accessibilityHidden(true)
+            Text(notice.text).designType(.callout).foregroundStyle(Color.token(.textPrimary, in: appearance)).fixedSize(horizontal: false, vertical: true)
+        }
     }
 }
 
@@ -226,8 +240,13 @@ private struct NumberTile: View {
             Text(goal.title).designType(.button).lineLimit(1)
             HStack(spacing: 6) {
                 step(-1, "minus").disabled(goal.current <= 0)
-                Text("\(goal.current.short) of \(goal.target.short)").designType(.callout).monospacedDigit().lineLimit(1).minimumScaleFactor(0.8)
-                    .frame(maxWidth: .infinity)
+                // A long number without its target rather than cut off.
+                ViewThatFits(in: .horizontal) {
+                    Text("\(goal.current.short) of \(goal.target.short)")
+                    Text(goal.current.short).minimumScaleFactor(0.7)
+                }
+                .designType(.callout).monospacedDigit().lineLimit(1)
+                .frame(maxWidth: .infinity)
                 step(1, "plus")
             }
         }
@@ -253,9 +272,13 @@ private struct NumberTile: View {
     }
 
     private func step(_ amount: Double, _ symbol: String) -> some View {
-        Button { _ = add(amount) } label: { Image(systemName: symbol).font(.system(size: 10, weight: .bold)).frame(width: 22, height: 22).contentShape(Circle()) }
+        Button { _ = add(amount) } label: {
+            Image(systemName: symbol).font(.system(size: 10, weight: .bold)).frame(width: 22, height: 22)
+                .background(Color.token(.brandBlue, in: appearance).opacity(0.14), in: Circle())
+                .padding(3).contentShape(Rectangle())   // 28 pt to click, without a taller tile.
+        }
             .buttonStyle(.plain)
-            .background(Color.token(.brandBlue, in: appearance).opacity(0.14), in: Circle())
+            .padding(-3)
             .focusable(false)
     }
 
