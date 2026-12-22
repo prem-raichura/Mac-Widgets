@@ -229,16 +229,16 @@ struct DesignGalleryContent: View {
     private var components: some View {
         VStack(alignment: .leading, spacing: 18) {
             HStack(spacing: 10) {
-                Button("Start focus") {}.buttonStyle(CrystalButtonStyle(.primary))
-                Button("Cancel") {}.buttonStyle(CrystalButtonStyle(.secondary))
-                Button("Delete goal") {}.buttonStyle(CrystalButtonStyle(.destructive))
-                Button {} label: { Image(systemName: "plus") }.buttonStyle(CrystalButtonStyle(.icon)).accessibilityLabel("Add")
-                Button("Save") {}.buttonStyle(CrystalButtonStyle(.primary)).disabled(true)
+                Button("Start focus") {}.crystalButton(.primary)
+                Button("Cancel") {}.crystalButton(.secondary)
+                Button("Delete goal") {}.crystalButton(.destructive)
+                Button {} label: { Image(systemName: "plus") }.crystalButton(.icon).accessibilityLabel("Add")
+                Button("Save") {}.crystalButton(.primary).disabled(true)
             }
             HStack(spacing: 10) {
-                Button("Add") {}.buttonStyle(CrystalButtonStyle(.secondary, small: true))
-                Button("Save") {}.buttonStyle(CrystalButtonStyle(.primary)).buttonFeedback(.loading)
-                Button("Save") {}.buttonStyle(CrystalButtonStyle(.primary)).buttonFeedback(.success("Saved"))
+                Button("Add") {}.crystalButton(.secondary, small: true)
+                Button("Save") {}.crystalButton(.primary).buttonFeedback(.loading)
+                Button("Save") {}.crystalButton(.primary).buttonFeedback(.success("Saved"))
             }
             HStack(alignment: .top, spacing: 16) {
                 CrystalField("Title", text: $fieldText).frame(width: 240)
@@ -263,7 +263,7 @@ struct DesignGalleryContent: View {
             }
             .frame(width: 480)
             Toast("Final report deleted.", actionTitle: "Undo") {}
-            Button("Erase all data") { sheetOpen = true }.buttonStyle(CrystalButtonStyle(.destructive))
+            Button("Erase all data") { sheetOpen = true }.crystalButton(.destructive)
         }
         .frame(maxWidth: .infinity, minHeight: 440, alignment: .leading)
         .glassSheet(isPresented: $sheetOpen, title: "Erase all data?") {

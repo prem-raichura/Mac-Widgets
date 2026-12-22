@@ -24,15 +24,21 @@ private struct GlassSheetModifier<SheetContent: View>: ViewModifier {
     @FocusState private var focused: Bool
 
     func body(content: Content) -> some View {
-        content.overlay {
+        // While the sheet is open, everything behind it is out of reach for Tab, clicks and VoiceOver.
+        content
+            .disabled(isPresented)
+            .accessibilityHidden(isPresented)
+            .overlay {
             ZStack {
                 if isPresented {
                     Color.black.opacity(0.10)
                         .contentShape(Rectangle())
                         .onTapGesture { isPresented = false }
+                        .accessibilityHidden(true)
                         .transition(.opacity)
                     VStack(alignment: .leading, spacing: 16) {
                         Text(title).designType(.headline).foregroundStyle(Color.token(.textPrimary, dark: appearance.dark))
+                            .accessibilityAddTraits(.isHeader)
                         sheetContent()
                     }
                     .padding(24)
@@ -42,8 +48,10 @@ private struct GlassSheetModifier<SheetContent: View>: ViewModifier {
                     .elevation(.e3)
                     .focusable()
                     .focused($focused)
+                    .focusEffectDisabled()
                     .onAppear { focused = true }
                     .onExitCommand { isPresented = false }
+                    .accessibilityElement(children: .contain)
                     .accessibilityAddTraits(.isModal)
                     .transition(reduceMotion ? .opacity : .scale(scale: 0.9).combined(with: .opacity))
                 }
@@ -72,11 +80,11 @@ public struct ConfirmationContent: View {
             HStack(spacing: 8) {
                 Spacer(minLength: 0)
                 Button("Cancel", action: onCancel)
-                    .buttonStyle(CrystalButtonStyle(.secondary))
+                    .crystalButton(.secondary)
                     .keyboardShortcut(.defaultAction)
                 // The destructive action has no keyboard shortcut: it only happens on purpose.
                 Button(actionTitle, action: onConfirm)
-                    .buttonStyle(CrystalButtonStyle(.destructive))
+                    .crystalButton(.destructive)
             }
         }
         .onExitCommand(perform: onCancel)
@@ -98,7 +106,7 @@ public struct Toast: View {
         HStack(spacing: 10) {
             Text(message).designType(.body).foregroundStyle(Color.token(.textPrimary, dark: appearance.dark)).lineLimit(1)
             if let actionTitle, let action {
-                Button(actionTitle, action: action).buttonStyle(CrystalButtonStyle(.primary, small: true))
+                Button(actionTitle, action: action).crystalButton(.primary, small: true)
             }
         }
         .padding(.leading, 16)
@@ -107,5 +115,7 @@ public struct Toast: View {
         .glass(.floating, cornerRadius: RadiusToken.pill.rawValue)
         .elevation(.e4)
         .accessibilityElement(children: .combine)
+        // Notices are announced (D-041), like the prototype's role="status".
+        .onAppear { AccessibilityNotification.Announcement(message).post() }
     }
 }

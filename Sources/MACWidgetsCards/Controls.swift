@@ -16,14 +16,49 @@ public enum FeedbackTiming {
 
 private struct ButtonFeedbackKey: EnvironmentKey { static let defaultValue = ButtonFeedback.none }
 
+private struct ButtonFocusedKey: EnvironmentKey { static let defaultValue = false }
+
 extension EnvironmentValues {
     var crystalButtonFeedback: ButtonFeedback {
         get { self[ButtonFeedbackKey.self] }
         set { self[ButtonFeedbackKey.self] = newValue }
     }
+
+    /// Whether the Crystal button has keyboard focus; set by `crystalButton(_:small:)`, which owns the focus state.
+    var crystalButtonFocused: Bool {
+        get { self[ButtonFocusedKey.self] }
+        set { self[ButtonFocusedKey.self] = newValue }
+    }
+}
+
+/// Motion rules shared by the controls (D-036): Reduce Motion removes scale and slides, Low Power shortens springs.
+enum CrystalMotion {
+    static func pressScale(_ scale: Double, reduceMotion: Bool) -> Double { reduceMotion ? 1 : scale }
+
+    static func slide(reduceMotion: Bool, lowPower: Bool) -> Animation { .token(.pop, lowPower: lowPower, reduceMotion: reduceMotion) }
+}
+
+private struct CrystalButtonModifier: ViewModifier {
+    let kind: ButtonKind
+    let small: Bool
+    @FocusState private var focused: Bool
+
+    func body(content: Content) -> some View {
+        content
+            .buttonStyle(CrystalButtonStyle(kind, small: small))
+            .focused($focused)
+            .focusEffectDisabled()
+            .environment(\.crystalButtonFocused, focused)
+    }
 }
 
 public extension View {
+    /// A Crystal pill button (D-033) with the design's own keyboard focus ring. Use this rather than
+    /// `.buttonStyle(CrystalButtonStyle(...))`, which cannot know when its button has focus.
+    func crystalButton(_ kind: ButtonKind = .primary, small: Bool = false) -> some View {
+        modifier(CrystalButtonModifier(kind: kind, small: small))
+    }
+
     /// Shows a spinner (loading) or a one-word result (success) in a Crystal pill button, keeping its width.
     func buttonFeedback(_ feedback: ButtonFeedback) -> some View { environment(\.crystalButtonFeedback, feedback) }
 
@@ -52,7 +87,7 @@ private struct CrystalButtonBody: View {
     let kind: ButtonKind
     let small: Bool
     @Environment(\.isEnabled) private var isEnabled
-    @Environment(\.isFocused) private var isFocused
+    @Environment(\.crystalButtonFocused) private var isFocused
     @Environment(\.designAppearance) private var appearance
     @Environment(\.crystalButtonFeedback) private var feedback
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -64,11 +99,10 @@ private struct CrystalButtonBody: View {
         Group {
             if kind == .icon { surface(Circle(), look: look) } else { surface(Capsule(), look: look) }
         }
-        .scaleEffect(look.scale)
+        .scaleEffect(CrystalMotion.pressScale(look.scale, reduceMotion: reduceMotion))
         .opacity(look.opacity)
-        .animation(reduceMotion ? nil : .token(.press), value: configuration.isPressed)
+        .animation(reduceMotion ? nil : .token(.press, lowPower: appearance.lowPower), value: configuration.isPressed)
         .onHover { hovering = $0 }
-        .focusEffectDisabled()
     }
 
     private func surface<S: InsettableShape>(_ shape: S, look: ButtonLook) -> some View {
@@ -80,8 +114,8 @@ private struct CrystalButtonBody: View {
             .frame(width: kind == .icon ? 32 : nil, height: kind == .icon ? 32 : nil)
             .frame(minWidth: 28, minHeight: 28)
             .background {
+                // Hover brightening is already in the fills (ButtonLook), so it never fades the text.
                 shape.fill(LinearGradient(colors: [Color(look.top), Color(look.bottom)], startPoint: .top, endPoint: .bottom))
-                    .brightness(look.brightness)
                     .shadow(color: Color(look.glow?.color ?? RGBA(red: 0, green: 0, blue: 0, alpha: 0)), radius: (look.glow?.blur ?? 0) / 2, y: look.glow?.y ?? 0)
             }
             .overlay {
@@ -122,6 +156,7 @@ public struct CrystalField: View {
     @FocusState private var focused: Bool
     @Environment(\.isEnabled) private var isEnabled
     @Environment(\.designAppearance) private var appearance
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     public init(_ label: String, text: Binding<String>, error: String? = nil, prompt: String = "") {
         self.label = label; self._text = text; self.error = error; self.prompt = prompt
@@ -132,8 +167,10 @@ public struct CrystalField: View {
         let look = ControlLook.field(state, in: appearance)
         let shape = RoundedRectangle(cornerRadius: RadiusToken.control.rawValue, style: .continuous)
         VStack(alignment: .leading, spacing: 5) {
-            Text(label).designType(.caption).foregroundStyle(Color.token(.textSecondary, in: appearance))
-            TextField(label, text: $text, prompt: prompt.isEmpty ? nil : Text(prompt))
+            // The field itself carries the label for VoiceOver, so the caption is not read twice.
+            Text(label).designType(.caption).foregroundStyle(Color.token(.textSecondary, in: appearance)).accessibilityHidden(true)
+            // Always a prompt (possibly empty): with none, macOS shows the label again inside the empty field.
+            TextField(label, text: $text, prompt: Text(prompt))
                 .textFieldStyle(.plain)
                 .designType(.body)
                 .foregroundStyle(Color(look.text))
@@ -154,12 +191,16 @@ public struct CrystalField: View {
                         shape.inset(by: -(ring.offset + ring.width / 2)).stroke(Color(ring.color), lineWidth: ring.width)
                     }
                 }
+                .accessibilityHint(error ?? "")
             if let error {
                 Text(error).designType(.caption).foregroundStyle(Color.token(.urgentText, dark: appearance.dark))
             }
         }
         .opacity(look.opacity)
-        .animation(.token(.press), value: focused)
+        .animation(reduceMotion ? nil : .token(.press, lowPower: appearance.lowPower), value: focused)
+        .onChange(of: error) { _, newError in
+            if let newError { AccessibilityNotification.Announcement(newError).post() }
+        }
     }
 }
 
@@ -184,7 +225,7 @@ private struct CrystalSwitch: View {
             Button { configuration.isOn.toggle() } label: {
                 ZStack(alignment: .leading) {
                     Capsule().fill(LinearGradient(colors: [Color(look.top), Color(look.bottom)], startPoint: .top, endPoint: .bottom))
-                        .overlay(Capsule().strokeBorder(Color.white.opacity(appearance.dark ? 0.14 : 0.6), lineWidth: 1))
+                        .overlay(Capsule().strokeBorder(Color(look.rim), lineWidth: look.rimWidth))
                     Circle().fill(Color(look.knob))
                         .frame(width: SwitchMetrics.knob, height: SwitchMetrics.knob)
                         .shadow(color: .black.opacity(0.3), radius: 1.5, y: 1)
@@ -192,12 +233,15 @@ private struct CrystalSwitch: View {
                 }
                 .frame(width: SwitchMetrics.trackWidth, height: SwitchMetrics.trackHeight)
                 .animation(reduceMotion ? .linear(duration: MotionTiming.reducedFade) : .easeInOut(duration: SwitchMetrics.duration), value: configuration.isOn)
+                // A 28 pt target around the 20 pt track (D-041).
+                .frame(minWidth: 40, minHeight: 28)
+                .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
-            .accessibilityAddTraits(.isToggle)
-            .accessibilityValue(configuration.isOn ? "On" : "Off")
         }
         .opacity(isEnabled ? 1 : 0.4)
+        // VoiceOver hears one switch with its name, not a nameless button beside a label.
+        .accessibilityRepresentation { Toggle(isOn: configuration.$isOn) { configuration.label } }
     }
 }
 
@@ -207,6 +251,7 @@ public struct CrystalSegmented<Value: Hashable>: View {
     @Binding var selection: Value
     let options: [(Value, String)]
     @Environment(\.designAppearance) private var appearance
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Namespace private var pill
 
     public init(_ label: String, selection: Binding<Value>, options: [(Value, String)]) {
@@ -231,24 +276,26 @@ public struct CrystalSegmented<Value: Hashable>: View {
                             if chosen {
                                 Capsule().fill(LinearGradient(colors: [Color(look.selectedTop), Color(look.selectedBottom)], startPoint: .top, endPoint: .bottom))
                                     .shadow(color: .black.opacity(0.18), radius: 2, y: 1)
-                                    .matchedGeometryEffect(id: "pill", in: pill)
+                                    // With Reduce Motion the pill fades to its new place instead of sliding.
+                                    .matchedGeometryEffect(id: reduceMotion ? "pill-\(index)" : "pill", in: pill)
                             }
                         }
-                        .contentShape(Capsule())
+                        .frame(minHeight: 28)
+                        .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
                 .accessibilityAddTraits(chosen ? .isSelected : [])
             }
         }
-        .padding(3)
+        .padding(2)
         .background {
             // Recessed like a field: the same inner shadow, so the track reads on light glass.
             let inner = ControlLook.field(.normal, in: appearance).innerShadow
             Capsule().fill(Color(look.track))
                 .overlay { Capsule().stroke(Color(inner.color), lineWidth: 2).blur(radius: inner.blur / 2).offset(y: inner.y).mask(Capsule()) }
-                .overlay(Capsule().strokeBorder(Color.white.opacity(appearance.dark ? 0.10 : 0.7), lineWidth: 1))
+                .overlay(Capsule().strokeBorder(Color(look.trackRim), lineWidth: look.trackRimWidth))
         }
-        .animation(.token(.pop), value: selection)
+        .animation(CrystalMotion.slide(reduceMotion: reduceMotion, lowPower: appearance.lowPower), value: selection)
         .accessibilityElement(children: .contain)
         .accessibilityLabel(label)
         .focusable()
@@ -276,12 +323,12 @@ public struct CrystalStepper: View {
     public var body: some View {
         HStack(spacing: 6) {
             Button { change(-step) } label: { Image(systemName: "minus") }
-                .buttonStyle(CrystalButtonStyle(.icon))
+                .crystalButton(.icon)
                 .disabled(value <= range.lowerBound)
                 .accessibilityLabel("Less \(label)")
             CrystalChip("\(value)", tone: .quiet)
             Button { change(step) } label: { Image(systemName: "plus") }
-                .buttonStyle(CrystalButtonStyle(.icon))
+                .crystalButton(.icon)
                 .disabled(value >= range.upperBound)
                 .accessibilityLabel("More \(label)")
         }
@@ -320,7 +367,7 @@ public struct CrystalChip: View {
             .padding(.horizontal, 10)
             .background(Capsule().fill(Color(look.fill)))
             .overlay {
-                if let rim = look.rim { Capsule().strokeBorder(Color(rim), lineWidth: 1) }
+                if let rim = look.rim { Capsule().strokeBorder(Color(rim), lineWidth: look.rimWidth) }
             }
     }
 }
