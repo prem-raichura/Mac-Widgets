@@ -4,11 +4,12 @@ import MACWidgetsScenes
 import SwiftUI
 
 extension AppPage {
-    /// The pages with the theme's moving picture behind them. Lists, settings and the names of the widgets need calm glass.
-    var showsTheme: Bool { section == nil && self != .settings && self != .widgets }
+    /// The pages with the theme's moving picture behind them. Lists, Focus, settings and the names of the widgets need
+    /// calm glass.
+    var showsTheme: Bool { section == nil && ![.focus, .widgets, .settings].contains(self) }
 
     /// Text keeps a comfortable width; pages with previews may grow wider (D-042).
-    var contentWidth: Double { section != nil || self == .settings ? 720 : 960 }
+    var contentWidth: Double { section != nil || self == .focus || self == .settings ? 720 : 960 }
 }
 
 /// The width inside a page's scroll view.

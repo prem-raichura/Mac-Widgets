@@ -83,11 +83,11 @@ final class FocusController {
         let content = UNMutableNotificationContent()
         switch event {
         case .focusDone:
-            content.title = "Focus round done"
-            content.body = "Rest for \(settings.restMinutes) minutes."
+            content.title = "Session done"
+            content.body = "Time for a \(settings.restMinutes) min break."
         case .restDone:
-            content.title = "Rest is over"
-            content.body = "Start the next round when you are ready."
+            content.title = "Break over"
+            content.body = "Start the next session when you are ready."
         }
         content.sound = .default
         Task { try? await UNUserNotificationCenter.current().add(UNNotificationRequest(identifier: "focus-\(UUID())", content: content, trigger: nil)) }

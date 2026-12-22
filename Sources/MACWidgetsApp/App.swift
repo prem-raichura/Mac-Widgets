@@ -95,6 +95,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
         model.show(.nimbus)
         openEditor()
     }
+    private lazy var floatingTimer = FloatingTimer(model: model, focus: focus) { [unowned self] in
+        model.show(.focus)
+        openEditor()
+    }
     private var editor: EditorWindow?
 
     private var receivedLink = false
@@ -115,6 +119,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
         wallpaper.start()
         weather.start()
         focus.start()
+        floatingTimer.start()
         petScreen.start()
         followDock()
         UNUserNotificationCenter.current().delegate = self

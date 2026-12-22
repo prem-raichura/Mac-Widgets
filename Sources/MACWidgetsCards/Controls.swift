@@ -338,10 +338,13 @@ public struct CrystalStepper: View {
     @Binding var value: Int
     let step: Int
     let range: ClosedRange<Int>
+    let unit: String
 
-    public init(_ label: String, value: Binding<Int>, step: Int = 1, range: ClosedRange<Int>) {
-        self.label = label; self._value = value; self.step = step; self.range = range
+    public init(_ label: String, value: Binding<Int>, step: Int = 1, range: ClosedRange<Int>, unit: String = "") {
+        self.label = label; self._value = value; self.step = step; self.range = range; self.unit = unit
     }
+
+    private func text(_ value: Int) -> String { unit.isEmpty ? "\(value)" : "\(value) \(unit)" }
 
     public var body: some View {
         HStack(spacing: 6) {
@@ -350,9 +353,9 @@ public struct CrystalStepper: View {
                 .disabled(value <= range.lowerBound)
                 .accessibilityLabel("Less \(label)")
             // As wide as its longest number, so that the + stays where it is.
-            CrystalChip("\(value)", tone: .quiet, widest: ["\(range.lowerBound)", "\(range.upperBound)"].max { $0.count < $1.count })
+            CrystalChip(text(value), tone: .quiet, widest: [text(range.lowerBound), text(range.upperBound)].max { $0.count < $1.count })
                 .accessibilityLabel(label)
-                .accessibilityValue("\(value)")
+                .accessibilityValue(text(value))
                 .accessibilityAdjustableAction { direction in
                     switch direction {
                     case .increment: change(step)

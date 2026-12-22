@@ -89,9 +89,23 @@ final class EditorWindow: NSWindow, NSWindowDelegate {
 }
 
 /// The blur of what lies behind the window, always as strong as when it was measured for `RGBA.windowBackdrop`.
-private struct BehindWindowBlur: NSViewRepresentable {
+struct BehindWindowBlur: NSViewRepresentable {
+    /// Round ends. The blur behind a window is cut by a picture, not by the views around it.
+    var isPill = false
+
+    private static let pill: NSImage = {
+        let radius = 24.0, image = NSImage(size: NSSize(width: radius * 2 + 1, height: radius * 2), flipped: false) { rect in
+            NSBezierPath(roundedRect: rect, xRadius: radius, yRadius: radius).fill()
+            return true
+        }
+        image.capInsets = NSEdgeInsets(top: radius - 1, left: radius, bottom: radius - 1, right: radius)
+        image.resizingMode = .stretch
+        return image
+    }()
+
     func makeNSView(context: Context) -> NSVisualEffectView {
         let view = NSVisualEffectView()
+        if isPill { view.maskImage = Self.pill }
         view.material = .underWindowBackground
         view.blendingMode = .behindWindow
         view.state = .active
