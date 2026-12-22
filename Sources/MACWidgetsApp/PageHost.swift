@@ -145,27 +145,22 @@ private struct PageFrame: View {
         .environment(\.colorScheme, themed ? .dark : scheme)
     }
 
-    @ViewBuilder private var content: some View {
-        if let section = page.section {
-            TrackerList(model: model, gitHub: gitHub, songs: songs, section: section)
-                .frame(maxWidth: section == .today ? .infinity : page.contentWidth + 2 * margin)
-        } else {
-            FeaturePage(model: model, gitHub: gitHub, songs: songs, updates: updates, page: page, rest: rules.reason)
-        }
+    private var content: some View {
+        PageContent(page: page, model: model, gitHub: gitHub, songs: songs, updates: updates, rest: rules.reason)
     }
 
     @ViewBuilder private var addControl: some View {
         if page == .today {
             Menu("Add", systemImage: "plus") {
                 ForEach(PlannerSection.allCases.filter { $0 != .today }, id: \.self) { section in
-                    Button(section.itemName.prefix(1).uppercased() + section.itemName.dropFirst()) { model.beginAdding(section) }
+                    Button("Add \(section.itemName)") { model.beginAdding(section) }
                 }
             }
             .menuIndicator(.hidden)
             .menuStyle(.button)
             .crystalButton(.primary)
             .fixedSize()
-            .help("Add a goal, habit or milestone")
+            .help("Add a date, number, habit or milestone")
         } else if let section = page.section {
             Button("Add", systemImage: "plus") { model.beginAdding(section) }
                 .crystalButton(.primary)

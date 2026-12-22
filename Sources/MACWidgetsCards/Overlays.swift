@@ -9,10 +9,14 @@ public enum NoticeTiming {
 }
 
 public extension View {
-    /// A floating glass sheet over this view (D-018): Esc or a click outside closes it. The keyboard then goes back to
-    /// `returnFocus`, the button that opened it.
-    func glassSheet<Content: View>(isPresented: Binding<Bool>, title: String, returnFocus: FocusState<Bool>.Binding? = nil, @ViewBuilder content: @escaping () -> Content) -> some View {
-        modifier(GlassSheetModifier(isPresented: isPresented, title: title, returnFocus: returnFocus, sheetContent: content))
+    /// A floating glass sheet over this view (D-018). Esc or a click outside closes it and runs `onCancel`, as its Cancel
+    /// button would; `closesOutside` is false while a click outside would throw away what was typed. The keyboard then
+    /// goes back to `returnFocus`, the button that opened it. Content with fields of its own takes the focus itself.
+    func glassSheet<Content: View>(isPresented: Binding<Bool>, title: String, returnFocus: FocusState<Bool>.Binding? = nil,
+                                   takesFocus: Bool = true, closesOutside: Bool = true, onCancel: @escaping () -> Void = {},
+                                   @ViewBuilder content: @escaping () -> Content) -> some View {
+        modifier(GlassSheetModifier(isPresented: isPresented, title: title, returnFocus: returnFocus, takesFocus: takesFocus, closesOutside: closesOutside,
+                                    onCancel: onCancel, sheetContent: content))
     }
 }
 
@@ -20,6 +24,9 @@ private struct GlassSheetModifier<SheetContent: View>: ViewModifier {
     @Binding var isPresented: Bool
     let title: String
     let returnFocus: FocusState<Bool>.Binding?
+    let takesFocus: Bool
+    let closesOutside: Bool
+    let onCancel: () -> Void
     let sheetContent: () -> SheetContent
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.designAppearance) private var appearance
@@ -40,7 +47,7 @@ private struct GlassSheetModifier<SheetContent: View>: ViewModifier {
                 if isPresented {
                     Color.black.opacity(0.10)
                         .contentShape(Rectangle())
-                        .onTapGesture { isPresented = false }
+                        .onTapGesture { if closesOutside { cancel() } }
                         .accessibilityHidden(true)
                         .transition(.opacity)
                     VStack(alignment: .leading, spacing: 16) {
@@ -53,11 +60,11 @@ private struct GlassSheetModifier<SheetContent: View>: ViewModifier {
                     .fixedSize(horizontal: false, vertical: true)
                     .glass(.window, cornerRadius: RadiusToken.sheet.rawValue)
                     .elevation(.e3)
-                    .focusable()
+                    .focusable(takesFocus)
                     .focused($focused)
                     .focusEffectDisabled()
-                    .onAppear { focused = true }
-                    .onExitCommand { isPresented = false }
+                    .onAppear { if takesFocus { focused = true } }
+                    .onExitCommand { cancel() }
                     .accessibilityElement(children: .contain)
                     .accessibilityAddTraits(.isModal)
                     .transition(reduceMotion ? .opacity : .scale(scale: 0.9).combined(with: .opacity))
@@ -66,6 +73,12 @@ private struct GlassSheetModifier<SheetContent: View>: ViewModifier {
             .animation(isPresented ? .token(.pop, reduceMotion: reduceMotion)
                                    : (reduceMotion ? .linear(duration: MotionTiming.reducedFade) : .designExit), value: isPresented)
         }
+    }
+
+    private func cancel() {
+        guard isPresented else { return }
+        onCancel()
+        isPresented = false
     }
 }
 

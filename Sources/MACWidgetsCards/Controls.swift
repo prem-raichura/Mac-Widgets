@@ -147,19 +147,30 @@ private struct CrystalButtonBody: View {
     }
 }
 
+/// A small button at the end of a field, such as a calendar.
+public struct FieldButton {
+    let symbol: String, label: String
+    let action: () -> Void
+
+    public init(symbol: String, label: String, action: @escaping () -> Void) {
+        self.symbol = symbol; self.label = label; self.action = action
+    }
+}
+
 /// A recessed glass field with its label above and, when there is one, its error below (D-034).
 public struct CrystalField: View {
     let label: String
     @Binding var text: String
     let error: String?
     let prompt: String
+    let button: FieldButton?
     @FocusState private var focused: Bool
     @Environment(\.isEnabled) private var isEnabled
     @Environment(\.designAppearance) private var appearance
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
-    public init(_ label: String, text: Binding<String>, error: String? = nil, prompt: String = "") {
-        self.label = label; self._text = text; self.error = error; self.prompt = prompt
+    public init(_ label: String, text: Binding<String>, error: String? = nil, prompt: String = "", button: FieldButton? = nil) {
+        self.label = label; self._text = text; self.error = error; self.prompt = prompt; self.button = button
     }
 
     public var body: some View {
@@ -170,13 +181,22 @@ public struct CrystalField: View {
             // The field itself carries the label for VoiceOver, so the caption is not read twice.
             Text(label).designType(.caption).foregroundStyle(Color.token(.textSecondary, in: appearance)).accessibilityHidden(true)
             // Always a prompt (possibly empty): with none, macOS shows the label again inside the empty field.
-            TextField(label, text: $text, prompt: Text(prompt))
+            TextField(label, text: $text, prompt: Text(prompt).foregroundStyle(Color.token(.textSecondary, in: appearance).opacity(0.8)))
                 .textFieldStyle(.plain)
                 .designType(.body)
                 .foregroundStyle(Color(look.text))
                 .focused($focused)
                 .padding(.vertical, 7)
-                .padding(.horizontal, 11)
+                .padding(.leading, 11)
+                .padding(.trailing, button == nil ? 11 : 36)
+                .overlay(alignment: .trailing) {
+                    if let button {
+                        Button(button.label, systemImage: button.symbol, action: button.action)
+                            .labelStyle(.iconOnly).buttonStyle(.plain)
+                            .foregroundStyle(Color.token(.brandBlue, in: appearance))
+                            .frame(width: 32, height: 28).contentShape(Rectangle())
+                    }
+                }
                 .background(shape.fill(Color.fill(look.fill, dark: appearance.dark)))
                 .overlay {
                     // The inner shadow that makes the field sit pressed into the glass.
@@ -329,22 +349,23 @@ public struct CrystalStepper: View {
                 .crystalButton(.icon)
                 .disabled(value <= range.lowerBound)
                 .accessibilityLabel("Less \(label)")
-            CrystalChip("\(value)", tone: .quiet)
+            // As wide as its longest number, so that the + stays where it is.
+            CrystalChip("\(value)", tone: .quiet, widest: ["\(range.lowerBound)", "\(range.upperBound)"].max { $0.count < $1.count })
+                .accessibilityLabel(label)
+                .accessibilityValue("\(value)")
+                .accessibilityAdjustableAction { direction in
+                    switch direction {
+                    case .increment: change(step)
+                    case .decrement: change(-step)
+                    @unknown default: break
+                    }
+                }
             Button { change(step) } label: { Image(systemName: "plus") }
                 .crystalButton(.icon)
                 .disabled(value >= range.upperBound)
                 .accessibilityLabel("More \(label)")
         }
-        .accessibilityElement(children: .combine)
-        .accessibilityLabel(label)
-        .accessibilityValue("\(value)")
-        .accessibilityAdjustableAction { direction in
-            switch direction {
-            case .increment: change(step)
-            case .decrement: change(-step)
-            @unknown default: break
-            }
-        }
+        .accessibilityElement(children: .contain)
     }
 
     private func change(_ delta: Int) { value = min(max(value + delta, range.lowerBound), range.upperBound) }
@@ -354,20 +375,26 @@ public struct CrystalStepper: View {
 public struct CrystalChip: View {
     let text: String
     let tone: ChipTone
+    let widest: String?
+    let isLarge: Bool
     @Environment(\.designAppearance) private var appearance
 
-    public init(_ text: String, tone: ChipTone = .accent) {
-        self.text = text; self.tone = tone
+    /// `widest` keeps room for a longer text. `isLarge` is for a chip in a display sentence.
+    public init(_ text: String, tone: ChipTone = .accent, widest: String? = nil, isLarge: Bool = false) {
+        self.text = text; self.tone = tone; self.widest = widest; self.isLarge = isLarge
     }
 
     public var body: some View {
         let look = ControlLook.chip(tone, in: appearance)
-        Text(text)
-            .designType(.chip)
+        ZStack {
+            if let widest { Text(widest).hidden() }
+            Text(text)
+        }
+            .designType(isLarge ? .title : .chip)
             .foregroundStyle(Color(look.text))
             .lineLimit(1)
-            .padding(.vertical, 5)
-            .padding(.horizontal, 10)
+            .padding(.vertical, isLarge ? 3 : 5)
+            .padding(.horizontal, isLarge ? 14 : 10)
             .background(Capsule().fill(Color.fill(look.fill, dark: appearance.dark)))
             .overlay {
                 if let rim = look.rim { Capsule().strokeBorder(Color(rim), lineWidth: look.rimWidth) }

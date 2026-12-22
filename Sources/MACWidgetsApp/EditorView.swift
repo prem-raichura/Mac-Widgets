@@ -14,12 +14,12 @@ extension PlannerSection {
         }
     }
 
-    /// What the section's list holds. Today has no list of its own.
+    /// What the section's list holds, in the words of the app.
     var itemName: String {
         switch self {
         case .today: "item"
-        case .dates: "date goal"
-        case .numbers: "number goal"
+        case .dates: "date"
+        case .numbers: "number"
         case .habits: "habit"
         case .milestones: "milestone"
         }
@@ -64,6 +64,8 @@ struct EditorView: View {
                 }
             }
         }
+        .modifier(ItemSheetHost(model: model))
+        .modifier(NoticeHost(model: model))
         .modifier(FogModifier(fog: fog))
         .background { WindowGlass() }
         .background { WindowLook(isDark: model.page.showsTheme && vibe.shows(.app, on: model.today)) }
@@ -73,10 +75,10 @@ struct EditorView: View {
         .onChange(of: model.pendingStudio, initial: true) {
             guard let kind = model.pendingStudio else { return }
             model.pendingStudio = nil
-            model.isEditing = true
+            model.isStyling = true
             studio = kind
         }
-        .sheet(item: $studio, onDismiss: { model.isEditing = false }) { kind in
+        .sheet(item: $studio, onDismiss: { model.isStyling = false }) { kind in
             WidgetStudio(model: model, gitHub: gitHub, songs: songs, kind: kind)
         }
         .onAppear { model.refreshToday() }

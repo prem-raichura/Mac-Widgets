@@ -5,13 +5,13 @@ import MACWidgetsScenes
 import SwiftUI
 import WidgetKit
 
-/// The pages that are not planner lists, in one scrolling frame.
-struct FeaturePage: View {
+/// What is on each page, in one scrolling frame.
+struct PageContent: View {
+    let page: AppPage
     let model: AppModel
     let gitHub: GitHubAccount
     let songs: SongWatcher
     let updates: Updates
-    let page: AppPage
     /// Why the theme stands still, or nil while it moves.
     let rest: String?
     @Environment(\.pageMargin) private var margin
@@ -30,7 +30,11 @@ struct FeaturePage: View {
                 case .themes: ThemesPage(model: model, rest: rest)
                 case .widgets: WidgetsPage(model: model, gitHub: gitHub, songs: songs)
                 case .settings: SettingsPage(model: model, updates: updates)
-                case .today, .dates, .numbers, .habits, .milestones: EmptyView()   // Lists of their own.
+                case .today: TodayView(model: model, gitHub: gitHub, songs: songs)
+                case .dates: DatesPage(model: model)
+                case .numbers: NumbersPage(model: model)
+                case .habits: HabitsPage(model: model)
+                case .milestones: MilestonesPage(model: model)
                 }
             }
             .frame(maxWidth: page.contentWidth, alignment: .topLeading)

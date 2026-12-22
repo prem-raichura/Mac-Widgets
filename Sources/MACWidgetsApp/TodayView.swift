@@ -6,36 +6,24 @@ struct TodayView: View {
     let model: AppModel
     let gitHub: GitHubAccount
     let songs: SongWatcher
-    @Environment(\.pageMargin) private var margin
-    private let scrollBar = NSScroller.scrollerWidth(for: .regular, scrollerStyle: .legacy)
+    @State private var width = AppPage.today.contentWidth
 
     var body: some View {
-        GeometryReader { window in
-            ScrollView {
-                VStack(alignment: .leading, spacing: 0) {
-                    hero
-                    progress
-                    Divider().padding(.vertical, 36)
-                    HStack(alignment: .top, spacing: 44) {
-                        column("Habits", section: .habits) { habits }
-                        column("Numbers", section: .numbers) { numbers }
-                        column("Next", section: .dates) { deadlines }
-                    }
-                    Divider().padding(.vertical, 36)
-                    LiveCards(model: model, gitHub: gitHub, songs: songs,
-                              width: min(AppPage.today.contentWidth, window.size.width - 2 * margin - scrollBar))
-                    Spacer(minLength: 36)
-                    footer
-                }
-                .frame(maxWidth: AppPage.today.contentWidth)
-                .frame(maxWidth: .infinity)
-                .padding(.horizontal, margin)
-                .padding(.top, 24)
-                .padding(.bottom, 20)
-                .frame(minHeight: window.size.height, alignment: .top)
-                .reportsRoom()
+        VStack(alignment: .leading, spacing: 0) {
+            hero
+            progress
+            Divider().padding(.vertical, 36)
+            HStack(alignment: .top, spacing: 44) {
+                column("Habits", section: .habits) { habits }
+                column("Numbers", section: .numbers) { numbers }
+                column("Next", section: .dates) { deadlines }
             }
+            Divider().padding(.vertical, 36)
+            LiveCards(model: model, gitHub: gitHub, songs: songs, width: width)
+            Spacer(minLength: 36)
+            footer
         }
+        .onGeometryChange(for: Double.self) { $0.size.width } action: { width = $0 }
     }
 
     /// Uses the same pin as Goal Heatmap.

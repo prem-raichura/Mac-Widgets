@@ -9,11 +9,17 @@ final class AppModel {
     private(set) var data = AppData()
     private(set) var today: Day
     private(set) var page = AppPage.today
-    var pendingAddition: PlannerSection?
+    /// The sheet over the window that adds or changes something.
+    private(set) var editor: ItemEditor?
+    /// One line at the bottom of the window, for a few seconds.
+    private(set) var notice: Notice?
+    @ObservationIgnored private var removal: Removal?
     /// The widget that the window should open in Widget Studio next.
     var pendingStudio: StudioKind?
-    /// True while a form is open. Leaving its section would throw away what was typed.
-    @ObservationIgnored var isEditing = false
+    /// True while Widget Studio is open.
+    @ObservationIgnored var isStyling = false
+    /// While a form is open, nothing may lead away from it: what was typed would be lost.
+    var isEditing: Bool { isStyling || editor != nil }
 
     @ObservationIgnored private let store: Store
     @ObservationIgnored private let now: () -> Date
@@ -88,12 +94,6 @@ final class AppModel {
         show(page)
         if case .studio(let kind) = link { openStudio(kind) }
         return true
-    }
-
-    func beginAdding(_ section: PlannerSection) {
-        guard !isEditing else { return }
-        pendingAddition = section
-        show(AppPage(section))
     }
 
     func openStudio(_ kind: StudioKind) {
@@ -226,6 +226,82 @@ final class AppModel {
         alert.messageText = title
         alert.informativeText = text
         alert.runModal()
+    }
+}
+
+/// Dates, numbers, habits and milestones: adding, changing, moving, deleting and undoing.
+extension AppModel {
+    func beginAdding(_ section: PlannerSection) {
+        guard !isEditing, let new = ItemEditor.new(section, today: today) else { return }
+        editor = new
+    }
+
+    func edit(_ id: UUID) {
+        guard !isEditing, let found = ItemEditor.find(id, in: data) else { return }
+        refreshToday()
+        editor = found
+    }
+
+    func chooseFocusGoal() {
+        guard !isEditing else { return }
+        editor = .focusGoal
+    }
+
+    func closeEditor() { editor = nil }
+
+    /// False while something in the draft is wrong, or when it could not be saved.
+    func save(_ draft: ItemDraft) -> Bool {
+        guard draft.errors(today: today).isEmpty, update({ draft.apply(to: &$0, today: today) }) else { return false }
+        editor = nil
+        // On its own page the new row says it already.
+        if draft.editor.isNew, let section = draft.editor.section, page != AppPage(section) {
+            show(Notice(text: "\(Notice.name(draft.title)) added."), undoing: nil)
+        }
+        return true
+    }
+
+    func setFocusGoal(_ id: UUID?) {
+        if update({ $0.focusSettings.goal = id }) { editor = nil }
+    }
+
+    /// At once, because Undo brings everything back.
+    func delete(_ id: UUID) {
+        var removed: Removal?
+        guard update({ removed = $0.remove(id) }), let removed else { return }
+        editor = nil
+        show(Notice(text: "\(Notice.name(removed.title)) deleted.", canUndo: true), undoing: removed)
+    }
+
+    func undoDelete() {
+        guard let removal, update({ $0.restore(removal) }) else { return }
+        self.removal = nil
+        notice = nil
+    }
+
+    func endNotice(_ id: Notice.ID) {
+        guard notice?.id == id else { return }
+        notice = nil
+        removal = nil
+    }
+
+    private func show(_ notice: Notice, undoing removal: Removal?) {
+        self.notice = notice
+        self.removal = removal
+    }
+
+    /// Moves an item up or down in its list, as far as the list goes.
+    func move(_ id: UUID, by offset: Int) {
+        func move<Element: Identifiable>(_ list: inout [Element]) where Element.ID == UUID {
+            guard let from = list.firstIndex(where: { $0.id == id }) else { return }
+            let element = list.remove(at: from)
+            list.insert(element, at: min(max(from + offset, 0), list.count))
+        }
+        update {
+            move(&$0.dateGoals)
+            move(&$0.numberGoals)
+            move(&$0.habits)
+            move(&$0.milestones)
+        }
     }
 }
 

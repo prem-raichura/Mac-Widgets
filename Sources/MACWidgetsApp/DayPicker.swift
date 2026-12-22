@@ -1,45 +1,6 @@
+import MACWidgetsCards
 import MACWidgetsCore
 import SwiftUI
-
-/// A form row that shows a date in words and opens a calendar to change it.
-struct DayField: View {
-    let title: String
-    @Binding var selection: Day
-    let today: Day
-    var limits = Day.earliest...Day.latest
-    /// Common answers, offered under the calendar.
-    var choices: [(label: String, day: Day)] = []
-    @State private var isOpen = false
-
-    private var distance: String {
-        let days = today.days(to: selection)
-        return (days == 0 ? GoalStatus.today : days > 0 ? .upcoming(days) : .past(-days)).label
-    }
-
-    var body: some View {
-        LabeledContent {
-            Button { isOpen = true } label: {
-                HStack(spacing: 8) {
-                    Text(selection.startOfDay().formatted(.dateTime.weekday(.abbreviated).day().month(.abbreviated).year()))
-                        .monospacedDigit().foregroundStyle(.primary)
-                    Image(systemName: "calendar").foregroundStyle(.planner)
-                }
-                .padding(.horizontal, 10).padding(.vertical, 5)
-                .background(.primary.opacity(isOpen ? 0.12 : 0.06), in: .rect(cornerRadius: 8))
-                .contentShape(Rectangle())
-            }
-            .buttonStyle(.plain)
-            .accessibilityLabel("\(title), \(selection.startOfDay().formatted(date: .complete, time: .omitted))")
-            .accessibilityHint("Opens a calendar")
-            .popover(isPresented: $isOpen, arrowEdge: .trailing) {
-                DayPicker(selection: $selection, today: today, limits: limits, choices: choices) { isOpen = false }
-            }
-        } label: {
-            Text(title)
-            Text(distance)
-        }
-    }
-}
 
 /// Picks one day. A click chooses and closes; arrow keys move, Return closes.
 struct DayPicker: View {
@@ -206,20 +167,21 @@ private struct DayButtonStyle: ButtonStyle {
     let isToday: Bool
     @State private var hovering = false
     @Environment(\.isEnabled) private var isEnabled
+    @Environment(\.designAppearance) private var appearance
 
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
             .font(.system(size: 13, weight: isFilled || isToday ? .semibold : .regular)).monospacedDigit()
-            .foregroundStyle(isFilled ? AnyShapeStyle(.white) : isToday ? AnyShapeStyle(.planner) : AnyShapeStyle(.primary))
+            .foregroundStyle(isFilled ? AnyShapeStyle(Color.token(.onAccent, in: appearance)) : isToday ? AnyShapeStyle(Color.token(.brandBlue, in: appearance)) : AnyShapeStyle(.primary))
             .frame(width: 32, height: 32)
             .background {
                 if isFilled {
-                    Circle().fill(Color.plannerFill)
+                    Circle().fill(Color.token(.brandBlue, in: appearance))
                 } else if isEnabled && (hovering || configuration.isPressed) {
                     Circle().fill(.primary.opacity(configuration.isPressed ? 0.16 : 0.08))
                 }
             }
-            .overlay { if isToday && !isFilled { Circle().strokeBorder(.planner, lineWidth: 1.5) } }
+            .overlay { if isToday && !isFilled { Circle().strokeBorder(Color.token(.brandBlue, in: appearance), lineWidth: 1.5) } }
             .opacity(isEnabled ? 1 : 0.3)
             .frame(maxWidth: .infinity)
             .contentShape(Rectangle())
@@ -247,13 +209,14 @@ private struct HeaderButtonStyle: ButtonStyle {
 
 private struct ChoiceButtonStyle: ButtonStyle {
     let isSelected: Bool
+    @Environment(\.designAppearance) private var appearance
 
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
             .font(.system(size: 12, weight: .medium)).lineLimit(1)
-            .foregroundStyle(isSelected ? AnyShapeStyle(.white) : AnyShapeStyle(.primary))
+            .foregroundStyle(isSelected ? AnyShapeStyle(Color.token(.onAccent, in: appearance)) : AnyShapeStyle(.primary))
             .frame(maxWidth: .infinity, minHeight: 26)
-            .background(isSelected ? AnyShapeStyle(Color.plannerFill)
+            .background(isSelected ? AnyShapeStyle(Color.token(.brandBlue, in: appearance))
                 : AnyShapeStyle(.primary.opacity(configuration.isPressed ? 0.14 : 0.06)), in: Capsule())
             .contentShape(Capsule())
     }
