@@ -9,6 +9,9 @@ public extension Color {
         self.init(.sRGB, red: rgba.red, green: rgba.green, blue: rgba.blue, opacity: rgba.alpha)
     }
 
+    /// For translucent fills: shows `rgba` on screen as designed, see `GlassMaterial.drawn`.
+    static func fill(_ rgba: RGBA, dark: Bool) -> Color { Color(GlassMaterial.drawn(rgba, dark: dark)) }
+
     static func token(_ token: ColorToken, dark: Bool) -> Color { Color(token.value(dark: dark)) }
 
     /// The colour under every appearance setting (high-contrast glass darkens secondary text).
@@ -113,7 +116,7 @@ private struct GlassModifier: ViewModifier {
                     // SwiftUI exposes no blur radius: 14 pt maps to the thinnest material, 22 pt to the thin one.
                     if glass.blur > 0 { shape.fill(glass.blur < 18 ? Material.ultraThinMaterial : Material.thinMaterial) }
                     shape.fill(Color(glass.floor))
-                    shape.fill(LinearGradient(colors: [Color(glass.top), Color(glass.bottom)], startPoint: .top, endPoint: .bottom))
+                    shape.fill(LinearGradient(colors: [.fill(glass.top, dark: appearance.dark), .fill(glass.bottom, dark: appearance.dark)], startPoint: .top, endPoint: .bottom))
                 }
             }
             .overlay {

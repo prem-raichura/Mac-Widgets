@@ -27,7 +27,7 @@ struct WeatherCard: View {
                     Notice(title: place.name, action: "The weather is on its way.", link: .vibe(.weather))
                 }
             } else {
-                Notice(title: "Weather", action: "Choose your city in Vibe.", link: .vibe(.weather))
+                Notice(title: "Weather", action: "Choose your city in the app.", link: .vibe(.weather))
             }
         } else { Notice.broken }
     }

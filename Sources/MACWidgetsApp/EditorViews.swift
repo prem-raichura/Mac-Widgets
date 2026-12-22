@@ -3,11 +3,15 @@ import SwiftUI
 
 struct TrackerList: View {
     let model: AppModel
+    let gitHub: GitHubAccount
+    let songs: SongWatcher
+    /// Its own, because while a page leaves, the model already names the next one.
+    let section: PlannerSection
 
     @ViewBuilder var body: some View {
-        switch model.section {
+        switch section {
         case .today:
-            TodayView(model: model)
+            TodayView(model: model, gitHub: gitHub, songs: songs)
         case .dates:
             ItemList(
                 model: model, section: .dates, items: \.dateGoals, title: \.title,
@@ -80,6 +84,7 @@ private struct ItemList<Item: Identifiable & Equatable, Row: View, Sheet: View>:
     @ViewBuilder let row: (Item) -> Row
     let sheet: (Item, @escaping (Item) -> Bool) -> Sheet
 
+    @Environment(\.pageMargin) private var margin
     @State private var editing: Item?
     @State private var deleting: Item?
 
@@ -118,7 +123,7 @@ private struct ItemList<Item: Identifiable & Equatable, Row: View, Sheet: View>:
             }
             Text(hint).font(.callout).foregroundStyle(.quiet).padding(.horizontal, 10)
         }
-        .padding(.horizontal, 42)
+        .padding(.horizontal, margin - 10)   // The list has 10 of its own.
         .padding(.top, 24)
         .padding(.bottom, 20)
         .onChange(of: model.pendingAddition, initial: true) {
@@ -127,7 +132,8 @@ private struct ItemList<Item: Identifiable & Equatable, Row: View, Sheet: View>:
             editing = makeNew()
         }
         .onChange(of: editing == nil) { model.isEditing = editing != nil }
-        .onDisappear { model.isEditing = false }
+        // Only for a form of this list. The page that arrives may have opened one by now.
+        .onDisappear { if editing != nil { model.isEditing = false } }
         .sheet(item: $editing) { opened in
             sheet(opened) { save($0, openedAs: opened) }
         }
@@ -274,6 +280,7 @@ private struct NumberGoalRow: View {
 
 /// All habits of the last half year in one picture. Stronger squares mean more habits done that day.
 private struct HabitOverview: View {
+    @Environment(\.pageMargin) private var margin
     let habits: [Habit]
     let today: Day
 
@@ -290,7 +297,7 @@ private struct HabitOverview: View {
                 Text("Last 26 weeks").font(.callout).foregroundStyle(.quiet)
             }
         }
-        .padding(.horizontal, 52)
+        .padding(.horizontal, margin)
         .padding(.top, 32)
     }
 }

@@ -22,6 +22,13 @@ struct MACWidgetsApp: App {
             CommandGroup(after: .appInfo) {
                 Button("Check for Updates…") { Task { await delegate.checkForUpdates() } }
             }
+            CommandGroup(replacing: .appSettings) {
+                Button("Settings…") {
+                    delegate.model.show(.settings)
+                    delegate.openEditor()
+                }
+                .keyboardShortcut(",")
+            }
             CommandGroup(before: .windowSize) {
                 Button("Close") { NSApp.keyWindow?.performClose(nil) }.keyboardShortcut("w")
             }
@@ -85,10 +92,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
                               awaySeconds: away, battery: level, charging: charging)
     })
     private lazy var petScreen = PetScreen(model: model, controller: pet) { [unowned self] in
-        model.show(.vibe(.pet))
+        model.show(.nimbus)
         openEditor()
     }
-    private var editor: NSWindow?
+    private var editor: EditorWindow?
 
     private var receivedLink = false
 
@@ -228,17 +235,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
         receivedLink = true
         for url in urls {
             // Any app or web page can open these links. Without this Mac's key, a link can only open a page.
-            switch DeepLink(url: url, trusting: LinkKey.current()) {
-            case .open: openEditor()
-            case .show(let section):
-                model.show(section)
+            guard let link = DeepLink(url: url, trusting: LinkKey.current()) else { continue }
+            if model.follow(link) {
                 openEditor()
-            case .vibe(let page):
-                model.show(.vibe(page))
-                openEditor()
-            case .studio(let kind):
-                model.openStudio(kind)
-                openEditor()
+                continue
+            }
+            switch link {
             case .focus(let action):
                 focus.perform(action)
                 giveFocusBack()
@@ -254,7 +256,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
             case .petFocus(let on):
                 pet.setMacFocus(on)
                 giveFocusBack()
-            case nil: break
+            case .open, .show, .vibe, .studio: break   // Followed above.
             }
         }
     }
@@ -276,7 +278,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
         model.refreshToday()
         if editor == nil {
             editor = EditorView.makeWindow(for: model, gitHub: gitHub, motion: motion, updates: updates, songs: songs, wallpaper: wallpaper,
-                                           weather: weather, focus: focus)
+                                           weather: weather, focus: focus, frameName: "MainWindow")
             NotificationCenter.default.addObserver(self, selector: #selector(editorWillClose),
                                                    name: NSWindow.willCloseNotification, object: editor)
         }
@@ -286,8 +288,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
         updateDock(windowIsOpen: true, runsInBackground: model.data.runsInBackground)
         NSApp.unhide(nil)
         NSApp.activate()
-        editor.makeKeyAndOrderFront(nil)
-        editor.orderFrontRegardless()
+        editor.open()
     }
 }
 

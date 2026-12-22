@@ -33,7 +33,7 @@ struct SongCard: View {
     var body: some View {
         if let data = entry.data {
             if !data.showsSongs {
-                Notice(title: "Now Playing", action: "Switch it on in Vibe.", link: .vibe(.songs))
+                Notice(title: "Now Playing", action: "Switch it on in the app.", link: .vibe(.songs))
             } else if let song = entry.song {
                 content(song, isPlaying: song.isPlaying(at: entry.date))
             } else {

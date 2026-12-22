@@ -115,7 +115,7 @@ private struct CrystalButtonBody: View {
             .frame(minWidth: 28, minHeight: 28)
             .background {
                 // Hover brightening is already in the fills (ButtonLook), so it never fades the text.
-                shape.fill(LinearGradient(colors: [Color(look.top), Color(look.bottom)], startPoint: .top, endPoint: .bottom))
+                shape.fill(LinearGradient(colors: [.fill(look.top, dark: appearance.dark), .fill(look.bottom, dark: appearance.dark)], startPoint: .top, endPoint: .bottom))
                     .shadow(color: Color(look.glow?.color ?? RGBA(red: 0, green: 0, blue: 0, alpha: 0)), radius: (look.glow?.blur ?? 0) / 2, y: look.glow?.y ?? 0)
             }
             .overlay {
@@ -177,7 +177,7 @@ public struct CrystalField: View {
                 .focused($focused)
                 .padding(.vertical, 7)
                 .padding(.horizontal, 11)
-                .background(shape.fill(Color(look.fill)))
+                .background(shape.fill(Color.fill(look.fill, dark: appearance.dark)))
                 .overlay {
                     // The inner shadow that makes the field sit pressed into the glass.
                     shape.stroke(Color(look.innerShadow.color), lineWidth: 2)
@@ -224,7 +224,7 @@ private struct CrystalSwitch: View {
             Spacer(minLength: 0)
             Button { configuration.isOn.toggle() } label: {
                 ZStack(alignment: .leading) {
-                    Capsule().fill(LinearGradient(colors: [Color(look.top), Color(look.bottom)], startPoint: .top, endPoint: .bottom))
+                    Capsule().fill(LinearGradient(colors: [.fill(look.top, dark: appearance.dark), .fill(look.bottom, dark: appearance.dark)], startPoint: .top, endPoint: .bottom))
                         .overlay(Capsule().strokeBorder(Color(look.rim), lineWidth: look.rimWidth))
                     Circle().fill(Color(look.knob))
                         .frame(width: SwitchMetrics.knob, height: SwitchMetrics.knob)
@@ -274,7 +274,7 @@ public struct CrystalSegmented<Value: Hashable>: View {
                         .frame(maxWidth: .infinity)
                         .background {
                             if chosen {
-                                Capsule().fill(LinearGradient(colors: [Color(look.selectedTop), Color(look.selectedBottom)], startPoint: .top, endPoint: .bottom))
+                                Capsule().fill(LinearGradient(colors: [.fill(look.selectedTop, dark: appearance.dark), .fill(look.selectedBottom, dark: appearance.dark)], startPoint: .top, endPoint: .bottom))
                                     .shadow(color: .black.opacity(0.18), radius: 2, y: 1)
                                     // With Reduce Motion the pill fades to its new place instead of sliding.
                                     .matchedGeometryEffect(id: reduceMotion ? "pill-\(index)" : "pill", in: pill)
@@ -291,7 +291,7 @@ public struct CrystalSegmented<Value: Hashable>: View {
         .background {
             // Recessed like a field: the same inner shadow, so the track reads on light glass.
             let inner = ControlLook.field(.normal, in: appearance).innerShadow
-            Capsule().fill(Color(look.track))
+            Capsule().fill(Color.fill(look.track, dark: appearance.dark))
                 .overlay { Capsule().stroke(Color(inner.color), lineWidth: 2).blur(radius: inner.blur / 2).offset(y: inner.y).mask(Capsule()) }
                 .overlay(Capsule().strokeBorder(Color(look.trackRim), lineWidth: look.trackRimWidth))
         }
@@ -365,7 +365,7 @@ public struct CrystalChip: View {
             .lineLimit(1)
             .padding(.vertical, 5)
             .padding(.horizontal, 10)
-            .background(Capsule().fill(Color(look.fill)))
+            .background(Capsule().fill(Color.fill(look.fill, dark: appearance.dark)))
             .overlay {
                 if let rim = look.rim { Capsule().strokeBorder(Color(rim), lineWidth: look.rimWidth) }
             }

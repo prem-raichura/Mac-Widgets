@@ -9,15 +9,17 @@ public enum NoticeTiming {
 }
 
 public extension View {
-    /// A floating glass sheet over this view (D-018): Esc or a click outside closes it.
-    func glassSheet<Content: View>(isPresented: Binding<Bool>, title: String, @ViewBuilder content: @escaping () -> Content) -> some View {
-        modifier(GlassSheetModifier(isPresented: isPresented, title: title, sheetContent: content))
+    /// A floating glass sheet over this view (D-018): Esc or a click outside closes it. The keyboard then goes back to
+    /// `returnFocus`, the button that opened it.
+    func glassSheet<Content: View>(isPresented: Binding<Bool>, title: String, returnFocus: FocusState<Bool>.Binding? = nil, @ViewBuilder content: @escaping () -> Content) -> some View {
+        modifier(GlassSheetModifier(isPresented: isPresented, title: title, returnFocus: returnFocus, sheetContent: content))
     }
 }
 
 private struct GlassSheetModifier<SheetContent: View>: ViewModifier {
     @Binding var isPresented: Bool
     let title: String
+    let returnFocus: FocusState<Bool>.Binding?
     let sheetContent: () -> SheetContent
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.designAppearance) private var appearance
@@ -27,6 +29,11 @@ private struct GlassSheetModifier<SheetContent: View>: ViewModifier {
         // While the sheet is open, everything behind it is out of reach for Tab, clicks and VoiceOver.
         content
             .disabled(isPresented)
+            .onChange(of: isPresented) { _, isOpen in
+                guard !isOpen, let returnFocus else { return }
+                // Once what is behind the sheet can take the keyboard again.
+                Task { returnFocus.wrappedValue = true }
+            }
             .accessibilityHidden(isPresented)
             .overlay {
             ZStack {

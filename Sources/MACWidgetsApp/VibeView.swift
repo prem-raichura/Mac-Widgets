@@ -5,66 +5,63 @@ import MACWidgetsScenes
 import SwiftUI
 import WidgetKit
 
-/// The area for everything that runs by itself or is there for fun.
-struct VibeView: View {
+/// The pages that are not planner lists, in one scrolling frame.
+struct FeaturePage: View {
     let model: AppModel
     let gitHub: GitHubAccount
     let songs: SongWatcher
-    let page: VibePage
+    let updates: Updates
+    let page: AppPage
     /// Why the theme stands still, or nil while it moves.
     let rest: String?
-    @State private var width = 940.0
-    private let scrollBar = NSScroller.scrollerWidth(for: .regular, scrollerStyle: .legacy)
+    @Environment(\.pageMargin) private var margin
 
     var body: some View {
         ScrollView {
             Group {
                 switch page {
-                case .now: VibeNow(model: model, gitHub: gitHub, songs: songs, width: width - 2 * 52 - scrollBar)
                 case .github: GitHubPage(model: model, gitHub: gitHub)
-                case .songs: SongsPage(model: model, gitHub: gitHub, songs: songs)
+                case .music: SongsPage(model: model, gitHub: gitHub, songs: songs)
                 case .weather: WeatherPage(model: model, gitHub: gitHub)
                 case .focus: FocusPage(model: model, gitHub: gitHub)
-                case .pet: PetPage(model: model, gitHub: gitHub)
+                case .nimbus: PetPage(model: model, gitHub: gitHub)
                 case .moods: MoodsPage(model: model, gitHub: gitHub)
-                case .lock: LockScreenPage(model: model, gitHub: gitHub, songs: songs, rest: rest)
+                case .lockScreen: LockScreenPage(model: model, gitHub: gitHub, songs: songs, rest: rest)
                 case .themes: ThemesPage(model: model, rest: rest)
+                case .widgets: WidgetsPage(model: model, gitHub: gitHub, songs: songs)
+                case .settings: SettingsPage(model: model, updates: updates)
+                case .today, .dates, .numbers, .habits, .milestones: EmptyView()   // Lists of their own.
                 }
             }
-            .frame(maxWidth: .infinity, alignment: .topLeading)
-            .padding(.horizontal, 52)
-            .padding(.top, 28)
+            .frame(maxWidth: page.contentWidth, alignment: .topLeading)
+            .frame(maxWidth: .infinity)
+            .padding(.horizontal, margin)
+            .padding(.top, 24)
             .padding(.bottom, 96)   // Keeps the hills of a theme in view.
         }
         .scrollBounceBehavior(.basedOnSize)
-        // Measured outside the scroll view. Inside, its bar would change the width, and the width the bar.
-        .onGeometryChange(for: Double.self) { $0.size.width } action: { width = $0 }
     }
 }
 
-/// The theme's pictures are dark in light mode too, so the title bar follows them while Vibe is open.
+/// The theme's pictures are dark in light mode too, so the window follows them while one is shown.
 struct WindowLook: NSViewRepresentable {
-    /// The colour of the title bar, or nil for the usual look.
-    let color: Color?
+    let isDark: Bool
 
     final class Anchor: NSView {
-        var color: Color? { didSet { follow() } }
+        var isDark = false { didSet { follow() } }
         override func viewDidMoveToWindow() { follow() }
         private func follow() {
             guard let window else { return }
-            let name: NSAppearance.Name? = color == nil ? nil : .darkAqua
+            let name: NSAppearance.Name? = isDark ? .darkAqua : nil
             if window.appearance?.name != name { window.appearance = name.flatMap(NSAppearance.init(named:)) }
-            window.titlebarAppearsTransparent = color != nil
-            window.titlebarSeparatorStyle = color == nil ? .line : .none
-            window.backgroundColor = color.map(NSColor.init) ?? .windowBackgroundColor
         }
     }
 
     func makeNSView(context: Context) -> Anchor { Anchor() }
-    func updateNSView(_ view: Anchor, context: Context) { view.color = color }
+    func updateNSView(_ view: Anchor, context: Context) { if view.isDark != isDark { view.isDark = isDark } }
 }
 
-/// The picture of the theme with the moving part in front, or the plain window colour.
+/// The picture of the theme with the moving part in front, or nothing, which leaves the window's glass.
 struct VibeBackdrop: View {
     let vibe: VibeSettings
     let today: Day
@@ -80,8 +77,6 @@ struct VibeBackdrop: View {
                 if theme.skyPalette != nil { Color.black.opacity(0.75) }   // Skies and festivals.
             }
             .accessibilityHidden(true)
-        } else {
-            PlannerBackdrop()
         }
     }
 }
@@ -159,7 +154,8 @@ struct CardButtonStyle: ButtonStyle {
     }
 }
 
-private struct VibeNow: View {
+/// What runs right now, as cards that open their page. Part of Today.
+struct LiveCards: View {
     let model: AppModel
     let gitHub: GitHubAccount
     let songs: SongWatcher
@@ -172,13 +168,13 @@ private struct VibeNow: View {
     var body: some View {
         FlowLayout(spacing: 18) {
             LiveCard(kind: .greeting, family: .systemMedium, model: model, gitHub: gitHub, scale: scale) { model.openStudio(.greeting) }
-            LiveCard(kind: .commits, family: .systemMedium, model: model, gitHub: gitHub, scale: scale) { model.show(.vibe(.github)) }
-            LiveCard(kind: .contributions, family: .systemMedium, model: model, gitHub: gitHub, scale: scale) { model.show(.vibe(.github)) }
-            LiveCard(kind: .song, family: .systemMedium, model: model, gitHub: gitHub, songs: songs, scale: scale) { model.show(.vibe(.songs)) }
-            LiveCard(kind: .weather, family: .systemMedium, model: model, gitHub: gitHub, scale: scale) { model.show(.vibe(.weather)) }
-            LiveCard(kind: .focus, family: .systemMedium, model: model, gitHub: gitHub, scale: scale) { model.show(.vibe(.focus)) }
-            LiveCard(kind: .moods, family: .systemMedium, model: model, gitHub: gitHub, scale: scale) { model.show(.vibe(.moods)) }
-            Button { model.show(.vibe(.themes)) } label: {
+            LiveCard(kind: .commits, family: .systemMedium, model: model, gitHub: gitHub, scale: scale) { model.show(.github) }
+            LiveCard(kind: .contributions, family: .systemMedium, model: model, gitHub: gitHub, scale: scale) { model.show(.github) }
+            LiveCard(kind: .song, family: .systemMedium, model: model, gitHub: gitHub, songs: songs, scale: scale) { model.show(.music) }
+            LiveCard(kind: .weather, family: .systemMedium, model: model, gitHub: gitHub, scale: scale) { model.show(.weather) }
+            LiveCard(kind: .focus, family: .systemMedium, model: model, gitHub: gitHub, scale: scale) { model.show(.focus) }
+            LiveCard(kind: .moods, family: .systemMedium, model: model, gitHub: gitHub, scale: scale) { model.show(.moods) }
+            Button { model.show(.themes) } label: {
                 themeCard.scaleEffect(scale, anchor: .topLeading)
                     .frame(width: 344 * scale, height: 164 * scale, alignment: .topLeading)
             }

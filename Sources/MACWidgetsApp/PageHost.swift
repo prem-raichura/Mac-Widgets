@@ -1,0 +1,152 @@
+import MACWidgetsCards
+import MACWidgetsCore
+import MACWidgetsScenes
+import SwiftUI
+
+extension AppPage {
+    /// The pages with the theme's moving picture behind them. Lists and settings stay on plain glass.
+    var showsTheme: Bool { section == nil && self != .settings }
+
+    /// Text keeps a comfortable width; pages with previews may grow wider (D-042).
+    var contentWidth: Double { section != nil || self == .settings ? 720 : 960 }
+}
+
+/// The room left and right of a page's content. Narrow windows give it to the content.
+enum PageMargin {
+    static let wide = 52.0
+    static func width(for pageWidth: Double) -> Double { pageWidth < 800 ? 24 : wide }
+}
+
+private struct PageMarginKey: EnvironmentKey { static let defaultValue = PageMargin.wide }
+
+extension EnvironmentValues {
+    var pageMargin: Double {
+        get { self[PageMarginKey.self] }
+        set { self[PageMarginKey.self] = newValue }
+    }
+}
+
+/// The page next to the sidebar. A new one slides in from its place in the sidebar and settles (D-037).
+struct PageHost: View {
+    let model: AppModel
+    let gitHub: GitHubAccount
+    let songs: SongWatcher
+    let updates: Updates
+    let rules: MotionRules
+    /// Read by a page as it leaves, when its own view is no longer updated.
+    @State private var travel = Travel()
+    @State private var width = 800.0
+    @Environment(\.designAppearance) private var appearance
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    var body: some View {
+        let page = model.page
+        let _ = travel.go(to: page)
+        ZStack {
+            PageFrame(page: page, model: model, gitHub: gitHub, songs: songs, updates: updates, rules: rules)
+                .id(page)
+                .transition(transition)
+        }
+        .animation(.token(.arrive, lowPower: appearance.lowPower, reduceMotion: reduceMotion), value: page)
+        // A page that needs more room is cut off at its end and never pushes the sidebar away.
+        .frame(minWidth: 0, maxWidth: .infinity, minHeight: 0, maxHeight: .infinity, alignment: .topLeading)
+        .clipped()
+        .onGeometryChange(for: Double.self) { $0.size.width } action: { width = $0 }
+        .environment(\.pageMargin, PageMargin.width(for: width))
+    }
+
+    private var transition: AnyTransition {
+        if reduceMotion { return .opacity }
+        return .asymmetric(
+            insertion: .modifier(active: SlideModifier(travel: travel, arriving: true, amount: 1), identity: SlideModifier(travel: travel, arriving: true, amount: 0)),
+            removal: .modifier(active: SlideModifier(travel: travel, arriving: false, amount: 1), identity: SlideModifier(travel: travel, arriving: false, amount: 0))
+                .animation(.designExit))
+    }
+}
+
+/// The direction of the newest page change.
+@MainActor final class Travel {
+    private var page: AppPage?
+    private(set) var slide = PageSlide.fromBelow
+
+    func go(to next: AppPage) {
+        if let slide = page?.slide(to: next) { self.slide = slide }
+        page = next
+    }
+}
+
+private struct SlideModifier: ViewModifier {
+    let travel: Travel
+    let arriving: Bool
+    let amount: Double
+
+    func body(content: Content) -> some View {
+        let down = travel.slide == .fromBelow ? 1.0 : -1
+        content
+            .offset(y: amount * down * (arriving ? PageSlide.arriving : -PageSlide.leaving))
+            .opacity(1 - amount)
+            .allowsHitTesting(amount == 0)
+    }
+}
+
+/// A page with its title and the one action that adds something.
+private struct PageFrame: View {
+    let page: AppPage
+    let model: AppModel
+    let gitHub: GitHubAccount
+    let songs: SongWatcher
+    let updates: Updates
+    let rules: MotionRules
+    @Environment(\.colorScheme) private var scheme
+    @Environment(\.pageMargin) private var margin
+
+    var body: some View {
+        let vibe = model.data.studio.vibe
+        let themed = page.showsTheme && vibe.shows(.app, on: model.today)
+        VStack(spacing: 0) {
+            HStack {
+                Text(page.label).designType(.title).accessibilityAddTraits(.isHeader)
+                Spacer(minLength: 12)
+                addControl
+            }
+            .frame(maxWidth: page.contentWidth, minHeight: 32)
+            .padding(.horizontal, margin)
+            .padding(.top, 40)   // Clear of the title bar, which moves the window.
+            content
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+        .background {
+            if themed { VibeBackdrop(vibe: vibe, today: model.today, rules: rules) }
+        }
+        // The pictures of the themes are dark in light mode too.
+        .environment(\.colorScheme, themed ? .dark : scheme)
+    }
+
+    @ViewBuilder private var content: some View {
+        if let section = page.section {
+            TrackerList(model: model, gitHub: gitHub, songs: songs, section: section)
+                .frame(maxWidth: section == .today ? .infinity : page.contentWidth + 2 * margin)
+        } else {
+            FeaturePage(model: model, gitHub: gitHub, songs: songs, updates: updates, page: page, rest: rules.reason)
+        }
+    }
+
+    @ViewBuilder private var addControl: some View {
+        if page == .today {
+            Menu("Add", systemImage: "plus") {
+                ForEach(PlannerSection.allCases.filter { $0 != .today }, id: \.self) { section in
+                    Button(section.itemName.prefix(1).uppercased() + section.itemName.dropFirst()) { model.beginAdding(section) }
+                }
+            }
+            .menuIndicator(.hidden)
+            .fixedSize()
+            .help("Add a goal, habit or milestone")
+        } else if let section = page.section {
+            Button("Add", systemImage: "plus") { model.beginAdding(section) }
+                .crystalButton(.primary)
+                .keyboardShortcut("n", modifiers: .command)
+                .help("Add a \(section.itemName)")
+                .accessibilityLabel("Add a \(section.itemName)")
+        }
+    }
+}

@@ -172,7 +172,7 @@ struct ThemesPage: View {
     private var places: some View {
         VStack(alignment: .leading, spacing: 13) {
             SectionHeading(title: "Show it")
-            row(.app, "macwindow", "In the Vibe area")
+            row(.app, "macwindow", "In the app’s window")
             Divider()
             row(.widgets, "square.grid.2x2", "On widgets", "A still picture. Widgets with their own style keep it.")
             Divider()

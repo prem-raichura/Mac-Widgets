@@ -170,16 +170,31 @@ struct MoodsPage: View {
     private var firstYear: Int { min(model.data.firstMoodYear ?? today.year, today.year) }
 
     var body: some View {
-        HStack(alignment: .top, spacing: 36) {
-            VStack(alignment: .leading, spacing: 18) {
-                LiveCard(kind: .moods, family: .systemLarge, model: model, gitHub: gitHub)
-                LiveCard(kind: .moods, family: .systemMedium, model: model, gitHub: gitHub)
-                Button("Style these widgets", systemImage: "slider.horizontal.3") { model.openStudio(.moods) }
-                    .buttonStyle(AddLinkStyle())
+        // Next to each other where there is room, otherwise the picker first.
+        ViewThatFits(in: .horizontal) {
+            HStack(alignment: .top, spacing: 36) {
+                cards
+                picker
             }
-            .frame(width: 344)
-            panel.frame(maxWidth: 560, alignment: .leading).vibePanel(model.data.studio.vibe)
+            VStack(alignment: .leading, spacing: 28) {
+                picker
+                cards
+            }
         }
+    }
+
+    private var picker: some View {
+        panel.frame(maxWidth: 560, alignment: .leading).vibePanel(model.data.studio.vibe)
+    }
+
+    private var cards: some View {
+        VStack(alignment: .leading, spacing: 18) {
+            LiveCard(kind: .moods, family: .systemLarge, model: model, gitHub: gitHub)
+            LiveCard(kind: .moods, family: .systemMedium, model: model, gitHub: gitHub)
+            Button("Style these widgets", systemImage: "slider.horizontal.3") { model.openStudio(.moods) }
+                .buttonStyle(AddLinkStyle())
+        }
+        .frame(width: 344)
     }
 
     private func label(_ day: Day) -> String {

@@ -4,33 +4,9 @@ public enum PlannerSection: String, CaseIterable, Sendable {
     case today, dates, numbers, habits, milestones
 }
 
-/// The two halves of the window: what a person plans, and what runs by itself or is there for fun.
-public enum AppArea: String, CaseIterable, Sendable {
-    case work, vibe
-}
-
+/// The pages of the old Vibe area. Links and Shortcuts made for them keep working; `AppPage` says where each lives now.
 public enum VibePage: String, CaseIterable, Sendable {
     case now, github, songs, weather, focus, pet, moods, lock, themes
-}
-
-public enum AppPage: Hashable, Sendable {
-    case work(PlannerSection)
-    case vibe(VibePage)
-
-    public var area: AppArea {
-        switch self {
-        case .work: .work
-        case .vibe: .vibe
-        }
-    }
-
-    /// The pages of an area in the order of their tabs. An area opens on its first page.
-    public static func pages(in area: AppArea) -> [AppPage] {
-        switch area {
-        case .work: PlannerSection.allCases.map(AppPage.work)
-        case .vibe: VibePage.allCases.map(AppPage.vibe)
-        }
-    }
 }
 
 public struct Milestone: Codable, Equatable, Identifiable, Sendable {

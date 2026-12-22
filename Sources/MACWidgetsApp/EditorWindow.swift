@@ -1,0 +1,149 @@
+import AppKit
+import MACWidgetsCards
+import MACWidgetsCore
+import Observation
+import SwiftUI
+
+/// Whether the window's content is under fog. The views follow it.
+@MainActor @Observable
+final class WindowFog {
+    var phase = FogPhase.veiled
+}
+
+/// The glass window. It opens as fog clears and frosts over before it closes (D-039).
+final class EditorWindow: NSWindow, NSWindowDelegate {
+    private(set) var fog = WindowFog()
+    /// Reduce Motion or Reduce Transparency: only a fade.
+    var isReduced: () -> Bool = {
+        NSWorkspace.shared.accessibilityDisplayShouldReduceMotion || NSWorkspace.shared.accessibilityDisplayShouldReduceTransparency
+    }
+    /// Counts openings and closings, so that a window opened again while it closes stays open.
+    private var turn = 0
+
+    convenience init(content: NSViewController, fog: WindowFog, frameName: String?) {
+        self.init(contentRect: .zero, styleMask: [.titled, .closable, .miniaturizable, .resizable, .fullSizeContentView],
+                  backing: .buffered, defer: false)
+        self.fog = fog
+        contentViewController = content
+        delegate = self
+        title = "MAC Widgets"
+        titleVisibility = .hidden
+        titlebarAppearsTransparent = true
+        titlebarSeparatorStyle = .none
+        isOpaque = false
+        backgroundColor = .clear
+        isReleasedWhenClosed = false
+        // Opens on the desktop in use, instead of the one where it was left.
+        collectionBehavior = [.managed, .moveToActiveSpace, .fullScreenPrimary]
+        contentMinSize = NSSize(width: WindowSize.smallest.width, height: WindowSize.smallest.height)
+        let room = NSScreen.main?.visibleFrame.size ?? NSSize(width: WindowSize.standard.width, height: WindowSize.standard.height)
+        let size = WindowSize.standard.fitting(WindowSize(width: room.width, height: room.height))
+        setContentSize(NSSize(width: size.width, height: size.height))
+        center()
+        if let frameName { setFrameAutosaveName(frameName) }   // Also restores the frame kept under this name.
+    }
+
+    func open() {
+        turn += 1
+        let wasOpen = isVisible, thisTurn = turn
+        if !wasOpen {
+            fog.phase = .veiled
+            alphaValue = 0
+        }
+        makeKeyAndOrderFront(nil)
+        orderFrontRegardless()
+        NSAnimationContext.runAnimationGroup { context in
+            context.duration = MotionTiming.reducedFade
+            animator().alphaValue = 1
+        }
+        guard !wasOpen else {
+            fog.phase = .clear
+            return
+        }
+        // The veil has to be on screen once before it can clear.
+        Task { [weak self] in
+            guard let self, turn == thisTurn else { return }
+            fog.phase = .clear
+        }
+    }
+
+    /// The close button and Command-W. The window frosts over first and closes right after.
+    func windowShouldClose(_ sender: NSWindow) -> Bool {
+        guard fog.phase != .leaving else { return false }
+        turn += 1
+        let thisTurn = turn, time = FogLook.closingTime(reduced: isReduced())
+        fog.phase = .leaving
+        NSAnimationContext.runAnimationGroup { context in
+            context.duration = time
+            context.timingFunction = CAMediaTimingFunction(name: .easeIn)
+            animator().alphaValue = 0
+        }
+        Task { [weak self] in
+            try? await Task.sleep(for: .seconds(time))
+            guard let self, turn == thisTurn else { return }
+            close()
+            alphaValue = 1
+        }
+        return false
+    }
+}
+
+/// The blur of what lies behind the window, always as strong as when it was measured for `RGBA.windowBackdrop`.
+private struct BehindWindowBlur: NSViewRepresentable {
+    func makeNSView(context: Context) -> NSVisualEffectView {
+        let view = NSVisualEffectView()
+        view.material = .underWindowBackground
+        view.blendingMode = .behindWindow
+        view.state = .active
+        return view
+    }
+
+    func updateNSView(_ view: NSVisualEffectView, context: Context) {}
+}
+
+/// The main pane's glass (D-008). Thickened just enough to read over any wallpaper or window behind it.
+struct WindowGlass: View {
+    @Environment(\.designAppearance) private var appearance
+
+    var body: some View {
+        let glass = GlassMaterial.resolve(.window, in: appearance, over: .windowBackdrop(dark: appearance.dark))
+        ZStack {
+            if !glass.isSolid { BehindWindowBlur() }
+            Color(glass.floor)
+            LinearGradient(colors: [Color(glass.top), Color(glass.bottom)], startPoint: .top, endPoint: .bottom)
+        }
+        .accessibilityHidden(true)
+    }
+}
+
+/// The frosted veil over the content while the window opens and closes.
+struct FogModifier: ViewModifier {
+    let fog: WindowFog
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
+    @Environment(\.designAppearance) private var appearance
+
+    func body(content: Content) -> some View {
+        let reduced = reduceMotion || reduceTransparency
+        let look = FogLook.look(fog.phase, reduced: reduced)
+        let leaving = fog.phase == .leaving
+        content
+            .scaleEffect(look.scale)
+            .animation(reduced ? nil : leaving ? .designExit : .token(.pop, lowPower: appearance.lowPower), value: fog.phase)
+            .overlay {
+                ZStack {
+                    // Taken away when clear, so that no blur is left to draw while the window is in use.
+                    if look.veil > 0 {
+                        ZStack {
+                            Rectangle().fill(.ultraThinMaterial)
+                            appearance.dark ? Color(red: 30/255, green: 38/255, blue: 54/255).opacity(0.5) : Color.white.opacity(0.4)
+                        }
+                        .transition(.opacity)
+                    }
+                }
+                .animation(reduced ? nil : leaving ? .easeIn(duration: FogLook.frosting) : .easeOut(duration: MotionTiming.fogClear), value: fog.phase)
+                .allowsHitTesting(false)
+                .accessibilityHidden(true)
+            }
+    }
+}

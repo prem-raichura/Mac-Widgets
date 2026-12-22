@@ -72,6 +72,15 @@ public struct GlassMaterial: Equatable, Sendable {
         return material
     }
 
+    /// Displays blend in their own colour space. Measured on screen, translucent white over a dark surface comes out
+    /// 25 to 40% stronger than in sRGB, most over the darkest; dark tints, and white over light surfaces, come out as calculated.
+    static let whiteOnDarkGain = 1.4
+
+    /// The colour to draw so that the screen shows `color` as designed: translucent white gets that much thinner in dark mode.
+    public static func drawn(_ color: RGBA, dark: Bool) -> RGBA {
+        dark && color.alpha < 1 && color.luminance > 0.9 ? color.opacity(color.alpha / whiteOnDarkGain) : color
+    }
+
     /// What the top edge looks like over `backdrop` (made opaque): the gradient's top over the floor over the backdrop.
     public func surfaceTop(over backdrop: RGBA) -> RGBA { top.over(floor.over(backdrop.opacity(1))) }
 

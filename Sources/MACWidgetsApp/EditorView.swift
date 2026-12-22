@@ -26,154 +26,59 @@ extension PlannerSection {
     }
 }
 
+/// The window's content: the sidebar and a page, on glass.
 struct EditorView: View {
     let model: AppModel
     let gitHub: GitHubAccount
     let motion: MotionWatcher
     let updates: Updates
     let songs: SongWatcher
+    let fog: WindowFog
     @State private var studio: StudioKind?
-    @Environment(\.colorScheme) private var scheme
+    @State private var width = WindowSize.standard.width
+    @Environment(\.designTextSize) private var textSize
 
-    /// A native window with a standard toolbar, so that the close button, the tabs and Add share one bar.
+    /// `frameName` is where macOS keeps the size and position; nil keeps none.
     static func makeWindow(for model: AppModel, gitHub: GitHubAccount, motion: MotionWatcher, updates: Updates,
                            songs: SongWatcher, wallpaper: WallpaperKeeper? = nil,
-                           weather: WeatherService? = nil, focus: FocusController? = nil) -> NSWindow {
-        let content = NSHostingController(rootView: EditorView(model: model, gitHub: gitHub, motion: motion, updates: updates, songs: songs)
+                           weather: WeatherService? = nil, focus: FocusController? = nil, frameName: String? = nil) -> EditorWindow {
+        let fog = WindowFog()
+        let content = NSHostingController(rootView: EditorView(model: model, gitHub: gitHub, motion: motion, updates: updates, songs: songs, fog: fog)
             .environment(wallpaper).environment(weather).environment(focus))
-        content.sceneBridgingOptions = [.toolbars]
-        let window = NSWindow(contentViewController: content)
-        window.title = "MAC Widgets"
-        window.styleMask = [.titled, .closable, .miniaturizable, .resizable]
-        window.titleVisibility = .hidden
-        window.toolbarStyle = .unified
-        window.titlebarSeparatorStyle = .line
-        window.setContentSize(NSSize(width: 940, height: 560))
-        window.isReleasedWhenClosed = false
-        // Opens on the desktop in use, instead of the one where it was left.
-        window.collectionBehavior = [.managed, .moveToActiveSpace, .fullScreenPrimary]
-        window.center()
-        return window
+        content.sizingOptions = []   // The window has its own limits.
+        return EditorWindow(content: content, fog: fog, frameName: frameName)
     }
 
     var body: some View {
-        content
-            .safeAreaInset(edge: .bottom, spacing: 0) {
+        let vibe = model.data.studio.vibe
+        let rules = motion.rules.allowing(battery: vibe.movesOnBattery)
+        HStack(spacing: 0) {
+            Sidebar(page: model.page, folded: SidebarLayout.isFolded(windowWidth: width, textSize: textSize)) { model.show($0) }
+                .zIndex(1)   // The names next to the folded sidebar float over the page.
+            VStack(spacing: 0) {
+                PageHost(model: model, gitHub: gitHub, songs: songs, updates: updates, rules: rules)
                 if updates.isBannerShown {
-                    VStack(spacing: 0) {
-                        Divider()
-                        UpdateBanner(updates: updates)
-                    }
-                    .background {
-                        let vibe = model.data.studio.vibe
-                        if model.page.area == .vibe, vibe.shows(.app, on: model.today) { vibe.colors(on: model.today)[0] } else { Rectangle().fill(.bar) }
-                    }
+                    Divider()
+                    UpdateBanner(updates: updates)
                 }
             }
-            .frame(minWidth: 760, maxWidth: .infinity, minHeight: 460, maxHeight: .infinity)
-            .background { areaShortcuts }
-            .toolbar {
-                ToolbarItem(placement: .principal) {
-                    Picker("Area", selection: Binding(get: { model.page.area }, set: { model.show(area: $0) })) {
-                        ForEach(AppArea.allCases, id: \.self) { Text($0.label).frame(minWidth: 72).tag($0) }
-                    }
-                    .pickerStyle(.segmented)
-                    .labelsHidden()
-                    .help("Command-1 and Command-2")
-                }
-                ToolbarItem(placement: .primaryAction) {
-                    Button("Widget Studio", systemImage: "slider.horizontal.3") {
-                        model.openStudio(model.page.area == .work ? .heatmap : .commits)
-                    }
-                    .help("Widget Studio · Customize your widgets")
-                    .keyboardShortcut(",", modifiers: .command)
-                }
-                if model.page.area == .work { ToolbarItem(placement: .primaryAction) { addControl } }
-            }
-            .onChange(of: model.pendingStudio, initial: true) {
-                guard let kind = model.pendingStudio else { return }
-                model.pendingStudio = nil
-                model.isEditing = true
-                studio = kind
-            }
-            .sheet(item: $studio, onDismiss: { model.isEditing = false }) { kind in
-                WidgetStudio(model: model, gitHub: gitHub, songs: songs, kind: kind)
-            }
-            .onAppear { model.refreshToday() }
-    }
-
-    @ViewBuilder private var content: some View {
-        switch model.page {
-        case .work:
-            VStack(spacing: 0) {
-                PageTabs(model: model)
-                TrackerList(model: model)
-            }
-            .background { PlannerBackdrop() }
-            .background { WindowLook(color: nil) }
-        case .vibe(let page):
-            let vibe = model.data.studio.vibe
-            let rules = motion.rules.allowing(battery: vibe.movesOnBattery)
-            VStack(spacing: 0) {
-                PageTabs(model: model)
-                    .background { if vibe.shows(.app, on: model.today) { vibe.colors(on: model.today)[0].ignoresSafeArea(edges: .top) } }
-                VibeView(model: model, gitHub: gitHub, songs: songs, page: page, rest: rules.reason)
-            }
-            .background { VibeBackdrop(vibe: vibe, today: model.today, rules: rules) }
-            .background { WindowLook(color: vibe.shows(.app, on: model.today) ? vibe.colors(on: model.today)[0] : nil) }
-            // The pictures of the themes are dark in light mode too.
-            .environment(\.colorScheme, vibe.shows(.app, on: model.today) ? .dark : scheme)
         }
-    }
-
-    /// A picker has no shortcuts of its own.
-    private var areaShortcuts: some View {
-        Group {
-            Button("Work") { model.show(area: .work) }.keyboardShortcut("1", modifiers: .command)
-            Button("Vibe") { model.show(area: .vibe) }.keyboardShortcut("2", modifiers: .command)
-        }
-        .opacity(0)
-        .accessibilityHidden(true)
-    }
-
-    @ViewBuilder private var addControl: some View {
-        if model.section == .today {
-            Menu("Add", systemImage: "plus") {
-                ForEach(PlannerSection.allCases.filter { $0 != .today }, id: \.self) { section in
-                    Button(section.itemName.capitalizedFirst) { model.beginAdding(section) }
-                }
-            }
-            .menuIndicator(.hidden)
-            .help("Add a goal, habit or milestone")
-        } else {
-            Button("Add \(model.section.itemName)", systemImage: "plus") { model.beginAdding(model.section) }
-                .keyboardShortcut("n", modifiers: .command)
-                .help("Add a \(model.section.itemName)")
-        }
-    }
-}
-
-extension String {
-    fileprivate var capitalizedFirst: String { prefix(1).uppercased() + dropFirst() }
-}
-
-/// The window colour with a trace of blue and green, or the plain colour when transparency is reduced.
-struct PlannerBackdrop: View {
-    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
-    @Environment(\.colorScheme) private var scheme
-
-    var body: some View {
-        ZStack {
-            Color(nsColor: .windowBackgroundColor)
-            if !reduceTransparency {
-                let strength = scheme == .dark ? 0.10 : 0.09
-                RadialGradient(colors: [.blue.opacity(strength), .clear], center: .topTrailing,
-                               startRadius: 0, endRadius: 520)
-                RadialGradient(colors: [.mint.opacity(strength), .clear], center: .bottomLeading,
-                               startRadius: 0, endRadius: 460)
-            }
-        }
+        .modifier(FogModifier(fog: fog))
+        .background { WindowGlass() }
+        .background { WindowLook(isDark: model.page.showsTheme && vibe.shows(.app, on: model.today)) }
         .ignoresSafeArea()
+        .environment(\.designLowPower, motion.rules.lowPower)
+        .onGeometryChange(for: Double.self) { $0.size.width } action: { width = $0 }
+        .onChange(of: model.pendingStudio, initial: true) {
+            guard let kind = model.pendingStudio else { return }
+            model.pendingStudio = nil
+            model.isEditing = true
+            studio = kind
+        }
+        .sheet(item: $studio, onDismiss: { model.isEditing = false }) { kind in
+            WidgetStudio(model: model, gitHub: gitHub, songs: songs, kind: kind)
+        }
+        .onAppear { model.refreshToday() }
     }
 }
 

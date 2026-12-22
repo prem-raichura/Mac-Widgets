@@ -1,8 +1,13 @@
+import AppKit
 import MACWidgetsCore
 import SwiftUI
 
 struct TodayView: View {
     let model: AppModel
+    let gitHub: GitHubAccount
+    let songs: SongWatcher
+    @Environment(\.pageMargin) private var margin
+    private let scrollBar = NSScroller.scrollerWidth(for: .regular, scrollerStyle: .legacy)
 
     var body: some View {
         GeometryReader { window in
@@ -16,11 +21,16 @@ struct TodayView: View {
                         column("Numbers", section: .numbers) { numbers }
                         column("Next", section: .dates) { deadlines }
                     }
+                    Divider().padding(.vertical, 36)
+                    LiveCards(model: model, gitHub: gitHub, songs: songs,
+                              width: min(AppPage.today.contentWidth, window.size.width - 2 * margin - scrollBar))
                     Spacer(minLength: 36)
                     footer
                 }
-                .padding(.horizontal, 52)
-                .padding(.top, 40)
+                .frame(maxWidth: AppPage.today.contentWidth)
+                .frame(maxWidth: .infinity)
+                .padding(.horizontal, margin)
+                .padding(.top, 24)
                 .padding(.bottom, 20)
                 .frame(minHeight: window.size.height, alignment: .top)
             }
@@ -79,7 +89,7 @@ struct TodayView: View {
     @ViewBuilder private var deadlines: some View {
         let next = model.data.deadlines(from: model.today).prefix(5)
         ForEach(next) { item in
-            Button { model.show(item.section) } label: {
+            Button { model.show(AppPage(item.section)) } label: {
                 HStack {
                     Text(item.title).lineLimit(1)
                     Spacer(minLength: 8)
@@ -108,7 +118,7 @@ struct TodayView: View {
         _ title: String, section: PlannerSection, @ViewBuilder content: () -> some View
     ) -> some View {
         VStack(alignment: .leading, spacing: 14) {
-            Button { model.show(section) } label: { SectionHeading(title: title).contentShape(Rectangle()) }
+            Button { model.show(AppPage(section)) } label: { SectionHeading(title: title).contentShape(Rectangle()) }
                 .buttonStyle(.plain)
                 .help("Open \(section.label)")
             content()
