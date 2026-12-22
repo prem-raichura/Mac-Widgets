@@ -52,6 +52,7 @@ struct EditorView: View {
     var body: some View {
         let vibe = model.data.studio.vibe
         let rules = motion.rules.allowing(battery: vibe.movesOnBattery)
+        let isThemed = model.page.showsTheme && vibe.shows(.app, on: model.today)
         HStack(spacing: 0) {
             Sidebar(page: model.page, folded: SidebarLayout.isFolded(windowWidth: width, textSize: textSize),
                     isSettled: fog.phase == .clear) { model.show($0) }
@@ -64,11 +65,13 @@ struct EditorView: View {
                 }
             }
         }
-        .modifier(ItemSheetHost(model: model))
+        .modifier(ItemSheetHost(model: model, gitHub: gitHub))
         .modifier(NoticeHost(model: model))
+        // The theme's picture is behind the page: glass gets just thick enough there to stay readable.
+        .environment(\.designBackdrop, isThemed ? vibe.brightestBackdrop(on: model.today) : nil)
         .modifier(FogModifier(fog: fog))
         .background { WindowGlass() }
-        .background { WindowLook(isDark: model.page.showsTheme && vibe.shows(.app, on: model.today)) }
+        .background { WindowLook(isDark: isThemed) }
         .ignoresSafeArea()
         .environment(\.designLowPower, motion.rules.lowPower)
         .onGeometryChange(for: Double.self) { $0.size.width } action: { width = $0 }

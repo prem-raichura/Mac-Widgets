@@ -68,6 +68,18 @@ public extension View {
     }
 }
 
+private extension View {
+    /// The design's ring around a control that has the keyboard.
+    func focusRing(_ shape: some InsettableShape, isShown: Bool, dark: Bool) -> some View {
+        overlay {
+            if isShown {
+                let ring = ButtonLook.focusRing(dark: dark)
+                shape.inset(by: -(ring.offset + ring.width / 2)).stroke(Color(ring.color), lineWidth: ring.width)
+            }
+        }
+    }
+}
+
 /// A Crystal pill button (D-033).
 public struct CrystalButtonStyle: ButtonStyle {
     let kind: ButtonKind
@@ -123,12 +135,7 @@ private struct CrystalButtonBody: View {
                     LinearGradient(colors: [Color(look.highlight), Color(look.highlight.opacity(0))], startPoint: .top, endPoint: UnitPoint(x: 0.5, y: 0.35)), lineWidth: 1)
                 shape.strokeBorder(Color(look.rim), lineWidth: look.rimWidth)
             }
-            .overlay {
-                if isFocused {
-                    let ring = ButtonLook.focusRing(dark: appearance.dark)
-                    shape.inset(by: -(ring.offset + ring.width / 2)).stroke(Color(ring.color), lineWidth: ring.width)
-                }
-            }
+            .focusRing(shape, isShown: isFocused, dark: appearance.dark)
             .contentShape(shape)
     }
 
@@ -274,7 +281,8 @@ private struct CrystalSwitch: View {
     }
 }
 
-/// A segmented choice: a recessed track with the chosen option raised (D-034). Left and right arrows move the choice.
+/// A segmented choice: a recessed track with the chosen option raised (D-034). Left and right arrows move the choice, and
+/// Space goes to the next one.
 public struct CrystalSegmented<Value: Hashable>: View {
     let label: String
     @Binding var selection: Value
@@ -282,6 +290,7 @@ public struct CrystalSegmented<Value: Hashable>: View {
     @Environment(\.designAppearance) private var appearance
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Namespace private var pill
+    @FocusState private var focused: Bool
 
     public init(_ label: String, selection: Binding<Value>, options: [(Value, String)]) {
         self.label = label; self._selection = selection; self.options = options
@@ -313,7 +322,7 @@ public struct CrystalSegmented<Value: Hashable>: View {
                         .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
-                .accessibilityAddTraits(chosen ? .isSelected : [])
+                .focusable(false)   // One stop for the Tab key; the arrows choose.
             }
         }
         .padding(2)
@@ -325,11 +334,36 @@ public struct CrystalSegmented<Value: Hashable>: View {
                 .overlay(Capsule().strokeBorder(Color(look.trackRim), lineWidth: look.trackRimWidth))
         }
         .animation(CrystalMotion.slide(reduceMotion: reduceMotion, lowPower: appearance.lowPower), value: selection)
-        .accessibilityElement(children: .contain)
-        .accessibilityLabel(label)
+        .focusRing(Capsule(), isShown: focused, dark: appearance.dark)
         .focusable()
+        .focused($focused)
+        .focusEffectDisabled()
+        // One element with its name and what is chosen, as the Tab key finds it. Each choice is an action, for VoiceOver and
+        // Voice Control. A button, because macOS gives the value of an element without a role to nobody.
+        .accessibilityElement(children: .ignore)
+        .accessibilityAddTraits(.isButton)
+        .accessibilityLabel(label)
+        .accessibilityValue(options.first { $0.0 == selection }?.1 ?? "")
+        .accessibilityAdjustableAction { direction in
+            switch direction {
+            case .increment: move(1)
+            case .decrement: move(-1)
+            @unknown default: break
+            }
+        }
+        .accessibilityAction { next() }
+        .accessibilityActions {
+            ForEach(options.indices, id: \.self) { index in Button(options[index].1) { selection = options[index].0 } }
+        }
         .onKeyPress(.leftArrow) { move(-1); return .handled }
         .onKeyPress(.rightArrow) { move(1); return .handled }
+        .onKeyPress(.space) { next(); return .handled }
+    }
+
+    /// After the last one comes the first.
+    private func next() {
+        guard let index = options.firstIndex(where: { $0.0 == selection }) else { return }
+        selection = options[(index + 1) % options.count].0
     }
 
     private func move(_ step: Int) {
@@ -345,12 +379,19 @@ public struct CrystalStepper: View {
     let step: Int
     let range: ClosedRange<Int>
     let unit: String
+    let one: String?
 
-    public init(_ label: String, value: Binding<Int>, step: Int = 1, range: ClosedRange<Int>, unit: String = "") {
-        self.label = label; self._value = value; self.step = step; self.range = range; self.unit = unit
+    /// `one` is the unit of a single one: "1 commit", "2 commits". Held down, − and + go on.
+    public init(_ label: String, value: Binding<Int>, step: Int = 1, range: ClosedRange<Int>, unit: String = "", one: String? = nil) {
+        self.label = label; self._value = value; self.step = step; self.range = range; self.unit = unit; self.one = one
     }
 
-    private func text(_ value: Int) -> String { unit.isEmpty ? "\(value)" : "\(value) \(unit)" }
+    static func text(_ value: Int, unit: String, one: String?) -> String {
+        let unit = value == 1 ? one ?? unit : unit
+        return unit.isEmpty ? "\(value)" : "\(value) \(unit)"
+    }
+
+    private func text(_ value: Int) -> String { Self.text(value, unit: unit, one: one) }
 
     public var body: some View {
         HStack(spacing: 6) {
@@ -374,6 +415,7 @@ public struct CrystalStepper: View {
                 .disabled(value >= range.upperBound)
                 .accessibilityLabel("More \(label)")
         }
+        .buttonRepeatBehavior(.enabled)
         .accessibilityElement(children: .contain)
     }
 

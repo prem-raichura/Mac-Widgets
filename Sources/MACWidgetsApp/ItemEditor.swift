@@ -11,6 +11,8 @@ enum EditorOpener {
     case empty
     case row
     case goalName, linkedGoal
+    /// The buttons on the GitHub page that ask something first.
+    case disconnect, privateTotals
 }
 
 extension AppData {
@@ -51,6 +53,8 @@ enum ItemEditor: Equatable, Identifiable {
     case milestone(Milestone, isNew: Bool)
     /// What Focus is linked to.
     case focusGoal
+    /// Questions about GitHub. They hold nothing to type.
+    case disconnectGitHub, privateTotals
 
     static func new(_ section: PlannerSection, today: Day) -> ItemEditor? {
         switch section {
@@ -76,16 +80,16 @@ enum ItemEditor: Equatable, Identifiable {
         case .number(let goal, _): goal.id
         case .habit(let habit, _): habit.id
         case .milestone(let milestone, _): milestone.id
-        case .focusGoal: nil
+        case .focusGoal, .disconnectGitHub, .privateTotals: nil
         }
     }
 
-    var id: String { item?.uuidString ?? "focus-goal" }
+    var id: String { item?.uuidString ?? title }
 
     var isNew: Bool {
         switch self {
         case .date(_, let isNew), .number(_, let isNew), .habit(_, let isNew), .milestone(_, let isNew): isNew
-        case .focusGoal: false
+        case .focusGoal, .disconnectGitHub, .privateTotals: false
         }
     }
 
@@ -95,11 +99,18 @@ enum ItemEditor: Equatable, Identifiable {
         case .number: .numbers
         case .habit: .habits
         case .milestone: .milestones
-        case .focusGoal: nil
+        case .focusGoal, .disconnectGitHub, .privateTotals: nil
         }
     }
 
-    var title: String { section.map { "\(isNew ? "Add" : "Edit") \($0.itemName)" } ?? "Focus on" }
+    var title: String {
+        switch self {
+        case .date, .number, .habit, .milestone: "\(isNew ? "Add" : "Edit") \(section?.itemName ?? "")"
+        case .focusGoal: "Focus on"
+        case .disconnectGitHub: "Disconnect GitHub?"
+        case .privateTotals: "Include private totals?"
+        }
+    }
 }
 
 /// The fields of the sheet as they are typed. Nothing is saved before all of them can be read.
@@ -143,7 +154,7 @@ struct ItemDraft {
         case .milestone(let milestone, let isNew):
             title = milestone.title
             day = isNew ? "" : milestone.date.typedText(today: today, past: true)
-        case .focusGoal: break
+        case .focusGoal, .disconnectGitHub, .privateTotals: break
         }
         openedStart = start
         opened = snapshot
@@ -165,7 +176,7 @@ struct ItemDraft {
 
     /// What is wrong and how to fix it, for each field that cannot be saved as it is.
     func errors(today: Day) -> [Field: String] {
-        if editor == .focusGoal { return [:] }
+        if editor.section == nil { return [:] }
         var errors: [Field: String] = [:]
         if title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { errors[.title] = "Add a title." }
         let noDate = "Pick a real date, like 7 Feb.", noNumber = "Type a number, like 8."
@@ -193,7 +204,7 @@ struct ItemDraft {
             } else {
                 errors[.day] = noDate
             }
-        case .habit, .focusGoal: break
+        case .habit, .focusGoal, .disconnectGitHub, .privateTotals: break
         }
         return errors
     }
@@ -232,7 +243,7 @@ struct ItemDraft {
             milestone.title = title
             milestone.date = date
             Self.put(milestone, isNew: isNew, into: &data.milestones) { _ in milestone }
-        case .focusGoal: break
+        case .focusGoal, .disconnectGitHub, .privateTotals: break
         }
     }
 

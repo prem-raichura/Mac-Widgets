@@ -1,0 +1,78 @@
+import MACWidgetsCards
+import MACWidgetsCore
+import SwiftUI
+
+/// The live thing on top of a Live page: a song, today's weather, today's mood, today's commits (D-021).
+struct HeroBlock<Content: View>: View {
+    @ViewBuilder let content: Content
+    @Environment(\.designAppearance) private var appearance
+
+    var body: some View {
+        let blue = ColorToken.brandBlue.value(dark: appearance.dark)
+        HStack(spacing: 18) { content }
+            .padding(16)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background {
+                LinearGradient(colors: [Color(blue.opacity(HeroWash.strength)), Color(blue.opacity(0))], startPoint: .top, endPoint: .bottom)
+            }
+            .glass(.reading, cornerRadius: RadiusToken.tile.rawValue)
+            .accessibilityElement(children: .contain)
+    }
+}
+
+/// One sentence and at most one action: inside the hero when there is nothing else to show, otherwise a row under it.
+struct LiveLineView: View {
+    let line: LiveLine
+    let inHero: Bool
+    let perform: (LiveAction) -> Void
+    @Environment(\.designAppearance) private var appearance
+
+    init(_ line: LiveLine, inHero: Bool, perform: @escaping (LiveAction) -> Void) {
+        self.line = line
+        self.inHero = inHero
+        self.perform = perform
+    }
+
+    var body: some View {
+        Group {
+            if inHero {
+                VStack(alignment: .leading, spacing: 14) {
+                    words(.headline)
+                    button(.primary, small: false)
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+            } else {
+                HStack(spacing: 12) {
+                    words(.body)
+                    Spacer(minLength: 0)
+                    button(.secondary, small: true)
+                }
+                .row()
+            }
+        }
+        // Once, when it turns up: the same words again are no news.
+        .onChange(of: line.isProblem ? line.text : nil, initial: true) { _, new in
+            if let new { AccessibilityNotification.Announcement(new).post() }
+        }
+    }
+
+    private func words(_ type: TypeToken) -> some View {
+        HStack(alignment: .firstTextBaseline, spacing: 8) {
+            // A sign as well as a colour. On the hero's blue the red would be too faint, so there it is the sign alone.
+            if line.isProblem { Image(systemName: "exclamationmark.circle").designType(type).accessibilityHidden(true) }
+            VStack(alignment: .leading, spacing: 4) {
+                Text(line.text).designType(type)
+                if let detail = line.detail {
+                    Text(detail).designType(inHero ? .body : .callout).foregroundStyle(Color.token(.textSecondary, in: appearance))
+                }
+            }
+            .fixedSize(horizontal: false, vertical: true)
+        }
+        .foregroundStyle(Color.token(line.isProblem && !inHero ? .urgentText : .textPrimary, in: appearance))
+        .accessibilityElement(children: .combine)
+    }
+
+    @ViewBuilder private func button(_ kind: ButtonKind, small: Bool) -> some View {
+        if let action = line.action { Button(action.title) { perform(action) }.crystalButton(kind, small: small).fixedSize() }
+    }
+}

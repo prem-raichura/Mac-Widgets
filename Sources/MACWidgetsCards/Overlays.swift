@@ -91,32 +91,48 @@ private struct TakesFocus: ViewModifier {
     }
 }
 
-/// The only kind of "Are you sure?" the app asks, for things that cannot be undone. Return and Esc both cancel.
+/// The only kind of "Are you sure?" the app asks, for things that cannot be undone. Return and Esc both cancel, and the
+/// keyboard starts on Cancel, so its sheet takes no focus itself.
 public struct ConfirmationContent: View {
     let question: String
+    let detail: String?
     let actionTitle: String
+    let isDestructive: Bool
     let onConfirm: () -> Void
     let onCancel: () -> Void
     @Environment(\.designAppearance) private var appearance
+    @FocusState private var onCancelButton: Bool
 
-    public init(question: String, actionTitle: String, onConfirm: @escaping () -> Void, onCancel: @escaping () -> Void) {
-        self.question = question; self.actionTitle = actionTitle; self.onConfirm = onConfirm; self.onCancel = onCancel
+    /// `isDestructive` is false for something that only needs a yes, such as asking a website for more.
+    public init(question: String, detail: String? = nil, actionTitle: String, isDestructive: Bool = true,
+                onConfirm: @escaping () -> Void, onCancel: @escaping () -> Void) {
+        self.question = question; self.detail = detail; self.actionTitle = actionTitle; self.isDestructive = isDestructive
+        self.onConfirm = onConfirm; self.onCancel = onCancel
     }
 
     public var body: some View {
         VStack(alignment: .leading, spacing: 16) {
-            Text(question).designType(.body).foregroundStyle(Color.token(.textPrimary, dark: appearance.dark))
+            VStack(alignment: .leading, spacing: 6) {
+                Text(question).foregroundStyle(Color.token(.textPrimary, dark: appearance.dark))
+                if let detail { Text(detail).foregroundStyle(Color.token(.textSecondary, dark: appearance.dark)) }
+            }
+            .designType(.body)
+            .fixedSize(horizontal: false, vertical: true)
             HStack(spacing: 8) {
                 Spacer(minLength: 0)
                 Button("Cancel", action: onCancel)
                     .crystalButton(.secondary)
                     .keyboardShortcut(.defaultAction)
-                // The destructive action has no keyboard shortcut: it only happens on purpose.
+                    .focused($onCancelButton)
+                // The action has no keyboard shortcut: it only happens on purpose.
                 Button(actionTitle, action: onConfirm)
-                    .crystalButton(.destructive)
+                    .crystalButton(isDestructive ? .destructive : .primary)
             }
         }
+        .onAppear { onCancelButton = true }
         .onExitCommand(perform: onCancel)
+        // Esc also without keyboard navigation, when no button can have the keyboard.
+        .background { Button("Cancel", action: onCancel).keyboardShortcut(.cancelAction).focusable(false).opacity(0).accessibilityHidden(true) }
     }
 }
 

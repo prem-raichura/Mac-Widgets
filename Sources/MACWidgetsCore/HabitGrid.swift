@@ -55,14 +55,19 @@ public struct ActivityGrid: View {
     private let weeks: [[HabitGrid.Cell]]
     private let today: Day
     private let alignment: Alignment
+    private let tint: Color?
 
-    public init(weeks: [[HabitGrid.Cell]], today: Day, alignment: Alignment = .center) {
+    /// With a `tint` it is part of a page: squares in that colour, whatever the widget's own look is.
+    public init(weeks: [[HabitGrid.Cell]], today: Day, alignment: Alignment = .center, tint: Color? = nil) {
         self.weeks = weeks
         self.today = today
         self.alignment = alignment
+        self.tint = tint
     }
 
     public var body: some View {
+        let look = tint == nil ? look : WidgetLook()
+        let colour = tint.map { AnyShapeStyle($0) } ?? AnyShapeStyle(.planner)
         GeometryReader { geometry in
             let pitch = min(geometry.size.width / CGFloat(max(1, weeks.count)), geometry.size.height / 7)
             let gap = pitch * min(0.35, max(0.06, look.spacing))
@@ -72,11 +77,11 @@ public struct ActivityGrid: View {
                     VStack(spacing: gap) {
                         ForEach(weeks[index], id: \.day) { cell in
                             let square = RoundedRectangle(cornerRadius: side * (look.shape == .dots ? 0.5 : 0.26))
-                            square.fill(cell.fraction == 0 ? AnyShapeStyle(.primary) : AnyShapeStyle(.planner))
+                            square.fill(cell.fraction == 0 ? AnyShapeStyle(.primary) : colour)
                                 .opacity(opacity(cell.fraction))
                                 .overlay {
                                     if cell.day == today {
-                                        square.strokeBorder(.planner, lineWidth: 1)
+                                        square.strokeBorder(colour, lineWidth: 1)
                                     }
                                 }
                                 .frame(width: side, height: side)

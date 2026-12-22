@@ -58,6 +58,12 @@ public enum RadiusToken: Double, CaseIterable, Sendable {
     case pill = 999, control = 11, row = 10, tile = 14, sheet = 18
 }
 
+/// The blue at the top of a Live page's hero, which runs out towards its bottom (D-021). Only primary and secondary text
+/// stay readable on it.
+public enum HeroWash {
+    public static let strength = 0.14
+}
+
 /// SF Symbol sizes (D-016).
 public enum IconSize: Double, CaseIterable, Sendable {
     case row = 13, sidebar = 15, tile = 17

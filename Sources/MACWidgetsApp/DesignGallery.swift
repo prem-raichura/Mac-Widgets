@@ -99,6 +99,7 @@ struct DesignGalleryContent: View {
             section("Elevation") { elevation }
             section("Motion") { motion }
             section("Components") { components }
+            section("Live pages") { live }
         }
         .padding(32)
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -266,7 +267,7 @@ struct DesignGalleryContent: View {
             Button("Erase all data") { sheetOpen = true }.crystalButton(.destructive)
         }
         .frame(maxWidth: .infinity, minHeight: 440, alignment: .leading)
-        .glassSheet(isPresented: $sheetOpen, title: "Erase all data?") {
+        .glassSheet(isPresented: $sheetOpen, title: "Erase all data?", takesFocus: false) {
             ConfirmationContent(question: "Your goals, habits and moods on this Mac will be gone.", actionTitle: "Erase all data",
                                 onConfirm: { sheetOpen = false }, onCancel: { sheetOpen = false })
         }
@@ -282,6 +283,32 @@ struct DesignGalleryContent: View {
             chip
         }
         .row()
+    }
+
+    /// On calm glass, and over a flake that is as white as it gets.
+    private var live: some View {
+        HStack(alignment: .top, spacing: 16) {
+            liveColumn
+            if dark { liveColumn.padding(16).background(Color.white).environment(\.designBackdrop, RGBA(hex: 0xFFFFFF)) }
+        }
+    }
+
+    private var liveColumn: some View {
+        VStack(spacing: 8) {
+            HeroBlock {
+                VStack(alignment: .leading, spacing: 4) {
+                    Text("3 commits today").designType(.display).foregroundStyle(primary)
+                    Text("5 days in a row. Target 2 a day.").designType(.body).foregroundStyle(secondary)
+                }
+            }
+            HeroBlock { LiveLineView(LiveLine("Connect GitHub to count your commits.", detail: "Your sign-in stays in the Keychain of this Mac.", action: .connectGitHub), inHero: true) { _ in } }
+            HeroBlock { LiveLineView(LiveLine("GitHub needs your access again.", action: .reconnectGitHub, isProblem: true), inHero: true) { _ in } }
+            LiveLineView(LiveLine("No internet connection. The counts are from 09:35.", action: .syncGitHub, isProblem: true), inHero: false) { _ in }
+            ValueRow("Player", value: "Music")
+            SettingRow("Daily target") { CrystalStepper("Daily target", value: $water, range: 1...100, unit: "commits", one: "commit") }
+            SettingRow("Units") { CrystalSegmented("Units", selection: $look, options: [(0, "Celsius"), (2, "Fahrenheit")]).frame(width: 200) }
+        }
+        .frame(width: 430)
     }
 
     private var motion: some View {

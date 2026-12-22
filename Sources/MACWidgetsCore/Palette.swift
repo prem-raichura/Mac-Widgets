@@ -42,6 +42,13 @@ public extension VibeSettings {
         let shown = theme(on: day)
         return shown == .none ? [] : (shown.skyPalette ?? scene).colors
     }
+
+    /// The brightest thing that can pass behind glass over the theme's picture on `day`, or nil without a theme.
+    /// Flakes, petals, leaves and drops can be white; the skies and festivals lie under a black veil of 75%.
+    func brightestBackdrop(on day: Day) -> RGBA? {
+        let shown = theme(on: day)
+        return shown == .none ? nil : RGBA(hex: shown.skyPalette == nil ? 0xFFFFFF : 0x404040)
+    }
 }
 
 public struct PlannerStyle: ShapeStyle {

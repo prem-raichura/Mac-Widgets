@@ -9,7 +9,7 @@ extension AppPage {
     var showsTheme: Bool { section == nil && ![.focus, .widgets, .settings].contains(self) }
 
     /// Text keeps a comfortable width; pages with previews may grow wider (D-042).
-    var contentWidth: Double { section != nil || self == .focus || self == .settings ? 720 : 960 }
+    var contentWidth: Double { [.themes, .widgets, .lockScreen, .nimbus].contains(self) ? 960 : 720 }
 }
 
 /// The width inside a page's scroll view.

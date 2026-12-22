@@ -5,6 +5,7 @@ import SwiftUI
 /// The floating glass sheet over the whole window, for whatever `AppModel.editor` asks (D-018).
 struct ItemSheetHost: ViewModifier {
     let model: AppModel
+    let gitHub: GitHubAccount
     /// Stays while the sheet leaves, so that it does not turn empty on its way out.
     @State private var shown: ItemEditor?
     @State private var isChanged = false
@@ -14,12 +15,19 @@ struct ItemSheetHost: ViewModifier {
         content
             .glassSheet(isPresented: Binding(get: { model.editor != nil }, set: { if !$0 { model.closeEditor() } }), title: editor?.title ?? "",
                         takesFocus: false, closesOutside: !isChanged) {
-                if let editor {
-                    if editor == .focusGoal {
-                        FocusGoalList(model: model)
-                    } else {
-                        ItemForm(model: model, editor: editor, isChanged: $isChanged).id(model.openings)
-                    }
+                switch editor {
+                case nil: EmptyView()
+                case .focusGoal: FocusGoalList(model: model)
+                case .disconnectGitHub:
+                    ConfirmationContent(question: "The sign-in and the saved counts are removed from this Mac. Your targets stay.", actionTitle: "Disconnect GitHub",
+                                        onConfirm: { model.closeEditor(); gitHub.disconnect() }, onCancel: { model.closeEditor() })
+                case .privateTotals:
+                    ConfirmationContent(question: "GitHub asks for permission to read your profile.",
+                                        detail: "The app then learns how many private contributions you made each day, but no names and no code.",
+                                        actionTitle: "Continue to GitHub", isDestructive: false,
+                                        onConfirm: { model.closeEditor(); gitHub.connect(includePrivate: true) }, onCancel: { model.closeEditor() })
+                case .date, .number, .habit, .milestone:
+                    if let editor { ItemForm(model: model, editor: editor, isChanged: $isChanged).id(model.openings) }
                 }
             }
             .onChange(of: model.editor) { _, new in
@@ -58,7 +66,7 @@ private struct ItemForm: View {
                 DayEntry(label: "Since", text: $draft.day, error: errors[.day], prompt: "3 Nov", today: draft.openedOn, past: true,
                          limits: Day.earliest...model.today, choices: [("Today", model.today), ("1 week ago", model.today.adding(-7)), ("1 month ago", model.today.addingMonths(-1))])
                     .focused($field, equals: .day)
-            case .focusGoal: EmptyView()
+            case .focusGoal, .disconnectGitHub, .privateTotals: EmptyView()
             }
             buttons
         }
@@ -72,7 +80,7 @@ private struct ItemForm: View {
         case .number: "Pages read"
         case .habit: "Read"
         case .milestone: "Started guitar"
-        case .focusGoal: ""
+        case .focusGoal, .disconnectGitHub, .privateTotals: ""
         }
     }
 

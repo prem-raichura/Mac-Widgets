@@ -250,9 +250,12 @@ extension AppModel {
         open(found, from: .row)
     }
 
-    func chooseFocusGoal(from opener: EditorOpener = .linkedGoal) {
+    func chooseFocusGoal(from opener: EditorOpener = .linkedGoal) { ask(.focusGoal, from: opener) }
+
+    /// Opens a sheet that is about no date, number, habit or milestone. One that is open stays.
+    func ask(_ editor: ItemEditor, from opener: EditorOpener) {
         guard !isEditing else { return }
-        open(.focusGoal, from: opener)
+        open(editor, from: opener)
     }
 
     private func open(_ editor: ItemEditor, from opener: EditorOpener) {
