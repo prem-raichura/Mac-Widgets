@@ -119,6 +119,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
         // Started by the Mac at login, the app stays quietly in the menu bar.
         let atLogin = NSAppleEventManager.shared().currentAppleEvent?.isLoginLaunch ?? false
         if !receivedLink && !atLogin { openEditor() }
+        // Only when started with `--args -designGallery YES`, for checking the redesign's tokens.
+        if DesignGallery.isRequested() { DesignGallery.openWindow() }
     }
 
     /// Runs again after each change of the theme, the power source or the lock.
