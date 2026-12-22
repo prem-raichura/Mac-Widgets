@@ -28,6 +28,9 @@ struct ItemSheetHost: ViewModifier {
                                         detail: "The app then learns how many private contributions you made each day, but no names and no code.",
                                         actionTitle: "Continue to GitHub", isDestructive: false,
                                         onConfirm: { model.closeEditor(); gitHub.connect(includePrivate: true) }, onCancel: { model.closeEditor() })
+                case .themeOptions: ThemeOptions(model: model).id(model.openings)
+                case .lockWidgets: EmptyView()
+                case .unsavedStyle: UnsavedStyle(model: model)
                 case .date, .number, .habit, .milestone:
                     if let editor { ItemForm(model: model, editor: editor, isChanged: $isChanged).id(model.openings) }
                 }
@@ -68,7 +71,7 @@ private struct ItemForm: View {
                 DayEntry(label: "Since", text: $draft.day, error: errors[.day], prompt: "3 Nov", today: draft.openedOn, past: true,
                          limits: Day.earliest...model.today, choices: [("Today", model.today), ("1 week ago", model.today.adding(-7)), ("1 month ago", model.today.addingMonths(-1))])
                     .focused($field, equals: .day)
-            case .focusGoal, .city, .disconnectGitHub, .privateTotals: EmptyView()
+            case .focusGoal, .city, .disconnectGitHub, .privateTotals, .themeOptions, .lockWidgets, .unsavedStyle: EmptyView()
             }
             buttons
         }
@@ -82,7 +85,7 @@ private struct ItemForm: View {
         case .number: "Pages read"
         case .habit: "Read"
         case .milestone: "Started guitar"
-        case .focusGoal, .city, .disconnectGitHub, .privateTotals: ""
+        case .focusGoal, .city, .disconnectGitHub, .privateTotals, .themeOptions, .lockWidgets, .unsavedStyle: ""
         }
     }
 

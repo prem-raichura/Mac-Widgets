@@ -41,7 +41,7 @@ struct PageContent: View {
                 .frame(maxWidth: page.contentWidth, alignment: .topLeading)
                 .frame(maxWidth: .infinity)
                 .padding(.horizontal, margin)
-                .padding(.top, 24)
+                .padding(.top, page.bringsItsTitle ? 8 : 24)
                 .padding(.bottom, 96)   // Keeps the hills of a theme in view.
                 .reportsRoom()
             }

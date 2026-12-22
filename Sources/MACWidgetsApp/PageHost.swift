@@ -6,7 +6,11 @@ import SwiftUI
 extension AppPage {
     /// The pages with the theme's moving picture behind them. Lists, Focus, settings and the names of the widgets need
     /// calm glass.
-    var showsTheme: Bool { section == nil && ![.focus, .widgets, .settings].contains(self) }
+    /// Themes, Widgets and Lock screen have a big picture of their own.
+    var showsTheme: Bool { section == nil && ![.focus, .themes, .widgets, .lockScreen, .settings].contains(self) }
+
+    /// What the big picture shows is the title: a theme or a widget.
+    var bringsItsTitle: Bool { [.themes, .widgets].contains(self) }
 
     /// Text keeps a comfortable width; pages with previews may grow wider (D-042).
     var contentWidth: Double { [.themes, .widgets, .lockScreen, .nimbus].contains(self) ? 960 : 720 }
@@ -137,7 +141,9 @@ private struct PageFrame: View {
         let vibe = model.data.studio.vibe
         let themed = page.showsTheme && vibe.shows(.app, on: model.today)
         VStack(spacing: 0) {
-            HStack {
+            if page.bringsItsTitle {
+                Color.clear.frame(height: 32)   // Clear of the title bar, which moves the window.
+            } else { HStack {
                 if page == .today {
                     // The sentence below is the title; the sidebar already says Today.
                     TodayDate(model: model)
@@ -152,6 +158,7 @@ private struct PageFrame: View {
             .frame(maxWidth: room)
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(.top, 40)   // Clear of the title bar, which moves the window.
+            }
             content.onPreferenceChange(ContentRoom.self) { room = $0 }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)

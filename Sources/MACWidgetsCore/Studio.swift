@@ -180,6 +180,30 @@ public struct StudioSettings: Codable, Equatable, Sendable {
         setLook(look, for: .song)
     }
 
+    /// This with everything that `draft` changed since it was `opened`. What changed here in the meantime stays, and the
+    /// theme is never the draft's.
+    public func applying(_ draft: Self, openedAs opened: Self) -> Self {
+        var next = self
+        func merge<Value: Equatable>(_ path: WritableKeyPath<Self, [String: Value]>) {
+            for key in Set(draft[keyPath: path].keys).union(opened[keyPath: path].keys) where draft[keyPath: path][key] != opened[keyPath: path][key] {
+                next[keyPath: path][key] = draft[keyPath: path][key]
+            }
+        }
+        func take<Value: Equatable>(_ path: WritableKeyPath<Self, Value>) {
+            if draft[keyPath: path] != opened[keyPath: path] { next[keyPath: path] = draft[keyPath: path] }
+        }
+        merge(\.styles)
+        merge(\.pins)
+        merge(\.targets)
+        take(\.study)
+        take(\.weekStart)
+        take(\.showStudy)
+        take(\.showWeekly)
+        take(\.github)
+        take(\.greetingName)
+        return next
+    }
+
     public mutating func resetLook(_ kind: StudioKind) { styles[kind.rawValue] = nil }
     public var photos: Set<UUID> { Set(styles.values.compactMap(\.photo)) }
     public mutating func pin(_ id: UUID?, for kind: StudioKind) { pins[kind.rawValue] = id }

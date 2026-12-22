@@ -1,8 +1,212 @@
-import AppKit
 import MACWidgetsCards
 import MACWidgetsCore
+import MACWidgetsScenes
 import SwiftUI
-import UniformTypeIdentifiers
+import WidgetKit
+
+/// Themes: one big moving picture with a widget on it, and all of them in a strip below (D-023).
+struct ThemesPage: View {
+    let model: AppModel
+    /// Why motion stands still, or nil.
+    let rest: String?
+    /// What the big picture shows. Nil follows the theme of today.
+    @State private var picked: VibeTheme?
+    @FocusState private var focus: Stop?
+    @Environment(\.designAppearance) private var appearance
+
+    private enum Stop: Hashable { case action, automatic, strip }
+
+    private var vibe: VibeSettings { model.data.studio.vibe }
+    private var shown: VibeTheme { picked ?? vibe.theme(on: model.today) }
+
+    var body: some View {
+        let header = ThemeHeader.make(shown, vibe: vibe, today: model.today, rest: rest)
+        VStack(alignment: .leading, spacing: 14) {
+            top(header).arrives(0)
+            ThemePreview(theme: shown, model: model, isResting: rest != nil)
+                .aspectRatio(2.2, contentMode: .fit)
+                .clipShape(.rect(cornerRadius: RadiusToken.tile.rawValue))
+                .overlay { RoundedRectangle(cornerRadius: RadiusToken.tile.rawValue, style: .continuous).strokeBorder(Color(GlassMaterial.resolve(.reading, in: appearance).rim)) }
+                .accessibilityElement(children: .ignore)
+                .accessibilityAddTraits(.isImage)
+                .accessibilityLabel(shown == .none ? "Your desktop without a theme" : "\(shown.name) on your desktop")
+                .arrives(1)
+            ThemeStrip(shown: shown, used: vibe.theme(on: model.today), vibe: vibe, today: model.today) { picked = $0 }
+                .focused($focus, equals: .strip)
+                .arrives(2)
+            if !header.notes.isEmpty {
+                Text(header.notes.joined(separator: " ")).designType(.callout).foregroundStyle(Color.token(.textSecondary, in: appearance))
+                    .fixedSize(horizontal: false, vertical: true).arrives(3)
+            }
+        }
+    }
+
+    private func top(_ header: ThemeHeader) -> some View {
+        HStack(spacing: 8) {
+            Text(header.title).designType(.title).foregroundStyle(Color.token(.textPrimary, in: appearance)).lineLimit(1).accessibilityAddTraits(.isHeader)
+            Spacer(minLength: 12)
+            Button(header.action.title) { act(header.action) }
+                .crystalButton(header.action == .use ? .primary : .secondary, small: true)
+                .disabled(header.action == .inUse)
+                .focused($focus, equals: .action)
+            Button("Automatic") { toggleAutomatic() }
+                .crystalButton(vibe.theme == .automatic ? .primary : .secondary, small: true)
+                .focused($focus, equals: .automatic)
+                .help("Follow the seasons")
+                .accessibilityAddTraits(vibe.theme == .automatic ? .isSelected : [])
+            Button("Options") { model.ask(.themeOptions, from: .themeOptions) }
+                .crystalButton(.secondary, small: true)
+                .takesFocusBack(model, as: .themeOptions)
+                .help("Where the theme shows, and how much of it")
+        }
+        .fixedSize(horizontal: false, vertical: true)
+        .frame(minHeight: 32)
+    }
+
+    private func act(_ action: ThemeHeader.Action) {
+        switch action {
+        case .use:
+            let theme = shown
+            guard model.update({ $0.studio.vibe.theme = theme }) else { return }
+            // "In use" cannot be pressed, and so cannot keep the keyboard.
+            if focus == .action { focus = .strip }
+        case .inUse: break
+        case .showFestival(let festival): model.update { $0.studio.vibe.set(festival, shown: true) }
+        case .hideFestival(let festival): model.update { $0.studio.vibe.set(festival, shown: false) }
+        }
+    }
+
+    /// Turned off, the picture that somebody is looking at stays.
+    private func toggleAutomatic() {
+        let turnsOn = vibe.theme != .automatic, today = model.today
+        if model.update({ $0.studio.vibe.setAutomatic(turnsOn, on: today) }) { picked = nil }
+    }
+}
+
+/// A piece of the desktop with `theme` on it, whatever theme is in use.
+private struct ThemePreview: View {
+    let theme: VibeTheme
+    let model: AppModel
+    let isResting: Bool
+    @Environment(\.designIsSeen) private var isSeen
+
+    /// On a festival's own day, because some of its pictures differ from night to night.
+    private var day: Day { theme.festival.map { Festival.previewDay($0, from: model.today) } ?? model.today }
+
+    var body: some View {
+        let vibe = model.data.studio.vibe
+        ZStack(alignment: .topLeading) {
+            if theme == .none {
+                Wallpaper(file: Wallpaper.current)
+            } else {
+                ThemeArt(theme, scene: vibe.scene, day: day, showsFlakes: isResting)
+                SceneView(theme: theme, intensity: vibe.intensity, isPaused: isResting || !isSeen, tracksVisibility: true).id(theme)
+            }
+            widget.scaleEffect(0.9, anchor: .topLeading).padding(20)
+        }
+        .clipped()
+    }
+
+    private var widget: some View {
+        var data = model.data.dateGoals.isEmpty ? AppData.sample : model.data
+        data.studio.vibe = model.data.studio.vibe
+        data.studio.vibe.festivals = false
+        data.studio.vibe.theme = theme
+        return WidgetCard(kind: .goal1, entry: GoalEntry(date: model.today.startOfDay(), data: data, photo: model.photo(data.studio.look(.goal1).photo)),
+                          family: .systemSmall, preview: true)
+            .shadow(color: .black.opacity(0.2), radius: 12, y: 6)
+    }
+}
+
+/// All themes side by side. One stop for the Tab key; the arrows choose what the big picture shows.
+private struct ThemeStrip: View {
+    let shown: VibeTheme
+    let used: VibeTheme
+    let vibe: VibeSettings
+    let today: Day
+    let pick: (VibeTheme) -> Void
+    @FocusState private var focused: Bool
+    @Environment(\.designAppearance) private var appearance
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    var body: some View {
+        ScrollViewReader { scroll in
+            ScrollView(.horizontal) {
+                HStack(alignment: .top, spacing: 22) {
+                    ForEach(ThemeShelf.groups) { group in
+                        VStack(alignment: .leading, spacing: 6) {
+                            Text(group.title).designType(.caption).foregroundStyle(Color.token(.textSecondary, in: appearance))
+                            HStack(spacing: 10) { ForEach(group.themes) { tile($0).id($0) } }
+                        }
+                    }
+                }
+                .padding(6)
+            }
+            .onChange(of: shown, initial: true) { old, new in
+                withAnimation(reduceMotion || old == new ? nil : .token(.arrive)) { scroll.scrollTo(new, anchor: .center) }
+            }
+        }
+        .padding(-6)
+        .focusRing(RoundedRectangle(cornerRadius: RadiusToken.tile.rawValue), isShown: focused, dark: appearance.dark)
+        .focusable()
+        .focused($focused)
+        .focusEffectDisabled()
+        .onKeyPress(.leftArrow) { move(-1) }
+        .onKeyPress(.rightArrow) { move(1) }
+        .accessibilityElement(children: .ignore)
+        .accessibilityAddTraits(.isButton)   // macOS gives the value of an element without a role to nobody.
+        .accessibilityLabel("Themes")
+        .accessibilityValue(name(shown) + (shown == used ? ", in use" : ""))
+        .accessibilityAdjustableAction { direction in
+            switch direction {
+            case .increment: _ = move(1)
+            case .decrement: _ = move(-1)
+            @unknown default: break
+            }
+        }
+        .accessibilityActions { ForEach(ThemeShelf.themes) { theme in Button(name(theme)) { pick(theme) } } }
+    }
+
+    private func name(_ theme: VibeTheme) -> String { theme == .none ? "No theme" : theme.name }
+
+    private func move(_ step: Int) -> KeyPress.Result {
+        pick(ThemeShelf.step(from: shown, by: step))
+        return .handled
+    }
+
+    private func tile(_ theme: VibeTheme) -> some View {
+        let isShown = theme == shown, shape = RoundedRectangle(cornerRadius: RadiusToken.control.rawValue, style: .continuous)
+        return Button { pick(theme) } label: {
+            VStack(alignment: .leading, spacing: 4) {
+                Group {
+                    if theme == .none {
+                        Image(systemName: "circle.slash").font(.system(size: IconSize.tile.rawValue)).foregroundStyle(Color.token(.textSecondary, in: appearance))
+                            .frame(maxWidth: .infinity, maxHeight: .infinity).background(Color.token(.brandBlue, in: appearance).opacity(0.10))
+                    } else {
+                        // Drawn as for a whole screen and made small, so that the hills in the distance are in it.
+                        ThemeArt(theme, scene: vibe.scene, day: today).frame(width: 960, height: 600).scaleEffect(0.1, anchor: .topLeading)
+                            .frame(width: 96, height: 60, alignment: .topLeading)
+                    }
+                }
+                .frame(width: 96, height: 60)
+                .clipShape(shape)
+                .overlay { shape.strokeBorder(Color.token(.textPrimary, in: appearance).opacity(0.14)) }
+                .overlay { if isShown { shape.inset(by: -3).stroke(Color.token(.brandBlue, in: appearance), lineWidth: 2.5) } }
+                HStack(spacing: 3) {
+                    if theme == used { Image(systemName: "checkmark").fontWeight(.bold) }
+                    Text(name(theme)).lineLimit(1)
+                }
+                .designType(.caption)
+                .foregroundStyle(Color.token(.textPrimary, in: appearance))
+                .frame(width: 96, alignment: .leading)
+            }
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .focusable(false)
+        .help(name(theme))
+    }
+}
 
 extension VibeTheme {
     var symbol: String {
@@ -27,338 +231,5 @@ extension VibeTheme {
         case .navratri: "circle.hexagongrid"
         case .rakshaBandhan: "heart.circle"
         }
-    }
-}
-
-struct ThemesPage: View {
-    let model: AppModel
-    let rest: String?
-    /// Saved after a short rest, so that the widgets are not redrawn at every step. Mouse, keyboard and
-    /// VoiceOver all end up here.
-    @State private var intensity: Double?
-    @State private var saveProblem: String?
-    /// The festival whose picture is open in a Preview.
-    @State private var preview: Festival?
-
-    private var vibe: VibeSettings { model.data.studio.vibe }
-
-    private var current: VibeTheme { vibe.theme(on: model.today) }
-    /// Sky wording (brightness, sky effects) for the skies only; festivals fall like the seasons.
-    private var sky: Bool { current.skyPalette != nil && current.festival == nil && !current.isRetro }
-    private var automatic: Bool { vibe.theme == .automatic }
-
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 24) {
-            seasons
-            choices("Seasons", themes: [.blossoms, .rain, .leaves, .snow])
-            // Side by side, so the page stays short enough to take in at once.
-            HStack(alignment: .top, spacing: 18) {
-                choices("Sky", themes: [.stars, .aurora, .sunset])
-                choices("Retro", themes: [.vinyl, .cassette, .pixel])
-            }
-            festivals
-            if vibe.theme != .none || vibe.festivals {
-                // Side by side when there is room, one below the other in a narrow window.
-                ViewThatFits(in: .horizontal) {
-                    HStack(alignment: .top, spacing: 18) {
-                        places.frame(width: 520)
-                        movement.frame(width: 280)
-                    }
-                    VStack(alignment: .leading, spacing: 18) {
-                        places.frame(maxWidth: 560)
-                        movement.frame(maxWidth: 560)
-                    }
-                }
-                .toggleStyle(.switch)
-                .transition(.opacity)
-            }
-        }
-        .animation(reduceMotion ? nil : .smooth(duration: 0.25), value: vibe)
-    }
-
-    private func choices(_ title: String, themes: [VibeTheme]) -> some View {
-        VStack(alignment: .leading, spacing: 10) {
-            Text(title).font(.headline).accessibilityAddTraits(.isHeader)
-            HStack(alignment: .top, spacing: 14) {
-                ForEach(themes) { theme in tile(theme) }
-            }
-        }
-    }
-
-    private var seasons: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            HStack(spacing: 12) {
-                Toggle("Automatic seasons", isOn: Binding(get: { automatic }, set: { enabled in
-                    let today = model.today
-                    model.update { $0.studio.vibe.setAutomatic(enabled, on: today) }
-                }))
-                .toggleStyle(.switch)
-                .font(.headline)
-                if automatic {
-                    Picker("Hemisphere", selection: Binding(get: { vibe.hemisphere }, set: { choice in
-                        model.update { $0.studio.vibe.hemisphere = choice }
-                    })) {
-                        Text("Northern").tag(VibeSettings.Hemisphere.north)
-                        Text("Southern").tag(VibeSettings.Hemisphere.south)
-                    }
-                    .pickerStyle(.segmented)
-                    .fixedSize()
-                }
-                Spacer(minLength: 0)
-                Button(vibe.theme == .none ? "No theme" : "Turn off theme", systemImage: "circle.slash") {
-                    model.update { $0.studio.vibe.theme = .none }
-                }
-                .disabled(vibe.theme == .none)
-            }
-            Text(automatic
-                 ? "Showing \(current.name) this month. Choose a picture to keep that theme all year."
-                 : "Pick a picture or let the seasons change with the calendar.")
-                .font(.callout).foregroundStyle(.quiet)
-        }
-    }
-
-    // MARK: Festivals
-
-    private var festivals: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            Toggle(isOn: Binding(get: { vibe.festivals }, set: { on in model.update { $0.studio.vibe.festivals = on } })) {
-                VStack(alignment: .leading, spacing: 2) {
-                    Text("Festivals").font(.headline)
-                    Text("On a festival's days its picture replaces your theme. Yours comes back the day after.")
-                        .font(.callout).foregroundStyle(.quiet)
-                }
-                .frame(maxWidth: .infinity, alignment: .leading)
-            }
-            .toggleStyle(.switch)
-            if vibe.festivals {
-                ForEach(Festival.allCases) { festival in
-                    Toggle(isOn: Binding(get: { vibe.festivalChoices.contains(festival) }, set: { on in
-                        model.update { if on { $0.studio.vibe.festivalChoices.insert(festival) } else { $0.studio.vibe.festivalChoices.remove(festival) } }
-                    })) {
-                        HStack(spacing: 12) {
-                            Image(systemName: festival.theme.symbol).font(.system(size: 15)).foregroundStyle(.planner).frame(width: 22)
-                                .accessibilityHidden(true)
-                            VStack(alignment: .leading, spacing: 2) {
-                                Text(festival.name)
-                                Text(dates(festival)).font(.callout).foregroundStyle(.quiet)
-                            }
-                            Spacer(minLength: 8)
-                            Button("Preview") { preview = festival }
-                                .accessibilityLabel("Preview \(festival.name)")
-                        }
-                    }
-                }
-                Text("Diwali, Holi, Ganesh Chaturthi, Navratri and Raksha Bandhan move every year. Their dates are built in to \(String(Festival.lastKnownYear)), for New Delhi.")
-                    .font(.callout).foregroundStyle(.quiet).fixedSize(horizontal: false, vertical: true)
-            }
-        }
-        .frame(maxWidth: 560, alignment: .leading)
-        .sheet(item: $preview) { festival in FestivalPreview(festival: festival, scene: vibe.scene, today: model.today, dates: dates(festival)) }
-    }
-
-    /// "Next: 27–31 October 2027" (or "Today" while it lasts), with its days in words.
-    private func dates(_ festival: Festival) -> String {
-        guard let days = Festival.next(festival, from: model.today) else { return "\(festival.days). Dates known to \(String(Festival.lastKnownYear))." }
-        func text(_ day: Day) -> String { day.startOfDay().formatted(.dateTime.day().month(.wide)) }
-        let span = days.lowerBound == days.upperBound ? text(days.lowerBound) : "\(text(days.lowerBound)) – \(text(days.upperBound))"
-        let when = days.contains(model.today) ? "Now" : "Next"
-        return "\(when): \(span) \(String(days.lowerBound.year)) · \(festival.days)"
-    }
-
-    // MARK: Show it
-
-    private var places: some View {
-        VStack(alignment: .leading, spacing: 13) {
-            SectionHeading(title: "Show it")
-            row(.app, "macwindow", "In the app’s window")
-            Divider()
-            row(.widgets, "square.grid.2x2", "On widgets", "A still picture. Widgets with their own style keep it.")
-            Divider()
-            row(.desktop, current.symbol, sky ? "Sky effects on the desktop" : "Falling on the desktop", "Behind your windows. Clicks go through it.")
-            Divider()
-            row(.saver, "display", "In the screen saver", "Use this theme in place of the saved scene.")
-            Divider()
-            row(.wallpaper, "photo", "As wallpaper", "Covers yours while the app runs.")
-            if vibe.shows(.wallpaper) { pictures }
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .vibePanel(vibe)
-    }
-
-    private func row(_ place: VibeSettings.Place, _ symbol: String, _ title: String, _ note: String? = nil) -> some View {
-        Toggle(isOn: Binding(get: { vibe.shows(place) }, set: { on in model.update { $0.studio.vibe.set(place, shown: on) } })) {
-            HStack(spacing: 12) {
-                Image(systemName: symbol).font(.system(size: 15)).foregroundStyle(.planner).frame(width: 22)
-                    .accessibilityHidden(true)
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(title)
-                    if let note { Text(note).font(.callout).foregroundStyle(.quiet) }
-                }
-            }
-            .frame(maxWidth: .infinity, alignment: .leading)
-        }
-    }
-
-    /// The choices for the wallpaper, right below its switch.
-    private var pictures: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            if current.skyPalette == nil {
-                HStack(alignment: .top, spacing: 10) {
-                    ForEach(SnowScene.allCases) { scene in tile(scene).frame(maxWidth: .infinity) }
-                }
-            }
-            HStack(spacing: 10) {
-                Button("Save picture…", action: savePicture)
-                Text("For the lock screen or another Mac").font(.callout).foregroundStyle(.quiet)
-            }
-            if let saveProblem { Text(saveProblem).font(.callout) }
-        }
-        .transition(.opacity)
-    }
-
-    // MARK: Movement
-
-    private var movement: some View {
-        VStack(alignment: .leading, spacing: 13) {
-            SectionHeading(title: "Movement")
-            VStack(alignment: .leading, spacing: 5) {
-                Text(sky ? "Brightness" : "Amount")
-                Slider(value: Binding(get: { intensity ?? vibe.intensity }, set: { intensity = $0 }),
-                       in: VibeSettings.intensityRange) { Text(sky ? "Brightness" : "Amount") } minimumValueLabel: {
-                    Text(sky ? "Soft" : "Few").font(.callout).foregroundStyle(.quiet)
-                } maximumValueLabel: {
-                    Text(sky ? "Bright" : "Many").font(.callout).foregroundStyle(.quiet)
-                }
-                .labelsHidden()
-                .task(id: intensity) {
-                    try? await Task.sleep(for: .milliseconds(400))
-                    if !Task.isCancelled { saveIntensity() }
-                }
-                .onDisappear(perform: saveIntensity)
-            }
-            Divider()
-            Toggle(isOn: Binding(get: { vibe.movesOnBattery },
-                                 set: { on in model.update { $0.studio.vibe.movesOnBattery = on } })) {
-                Text("Move on battery too").frame(maxWidth: .infinity, alignment: .leading)
-            }
-            if let rest {
-                Label("Motion is paused \(rest).", systemImage: "pause.circle").font(.callout)
-                    .accessibilityElement(children: .combine)
-            }
-            Text("Motion pauses \(vibe.movesOnBattery ? "" : "on battery, ")in Low Power Mode and with Reduce Motion. Locking your Mac pauses the app and desktop.")
-                .font(.callout).foregroundStyle(.quiet)
-                .fixedSize(horizontal: false, vertical: true)
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .vibePanel(vibe)
-    }
-
-    private func saveIntensity() {
-        guard let value = intensity else { return }
-        model.update { $0.studio.vibe.intensity = value }
-        intensity = nil
-    }
-
-    private func tile(_ scene: SnowScene) -> some View {
-        let isChosen = scene == vibe.scene
-        return Button { model.update { $0.studio.vibe.scene = scene } } label: {
-            VStack(spacing: 5) {
-                // Drawn as for a whole screen, then made small, so that it shows what the wallpaper will look like.
-                thumbnail(current, scene: scene)
-                    .clipShape(.rect(cornerRadius: 9))
-                    .overlay {
-                        RoundedRectangle(cornerRadius: 9)
-                            .strokeBorder(isChosen ? AnyShapeStyle(.planner) : AnyShapeStyle(.primary.opacity(0.16)), lineWidth: isChosen ? 2.5 : 1)
-                    }
-                Text(scene.name).font(.system(size: 11.5, weight: isChosen ? .semibold : .regular)).lineLimit(1).minimumScaleFactor(0.85)
-            }
-            .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
-        .accessibilityLabel(scene.name)
-        .accessibilityAddTraits(isChosen ? .isSelected : [])
-    }
-
-    /// In the size of the display. People can use it in System Settings, which the app leaves alone.
-    private func savePicture() {
-        saveProblem = nil
-        let screen = NSScreen.main
-        let size = screen?.frame.size ?? CGSize(width: 1920, height: 1200)
-        let renderer = ImageRenderer(content: ThemeArt(current, scene: vibe.scene, day: model.today).frame(width: size.width, height: size.height))
-        renderer.scale = screen?.backingScaleFactor ?? 2
-        let panel = NSSavePanel()
-        panel.allowedContentTypes = [.png]
-        panel.nameFieldStringValue = sky ? "\(current.name).png" : "\(current.name) \(vibe.scene.name).png"
-        guard panel.runModal() == .OK, let url = panel.url else { return }
-        do {
-            guard let image = renderer.cgImage, let data = NSBitmapImageRep(cgImage: image).representation(using: .png, properties: [:]) else {
-                throw CocoaError(.fileWriteUnknown)
-            }
-            try data.write(to: url, options: .atomic)
-        } catch {
-            saveProblem = "The picture could not be saved. \(error.localizedDescription)"
-        }
-    }
-
-    /// Render the landscape at wallpaper scale so each sample includes the distant scenery.
-    private func thumbnail(_ theme: VibeTheme, scene: SnowScene) -> some View {
-        Color.clear.aspectRatio(1.6, contentMode: .fit).overlay {
-            GeometryReader { box in
-                ThemeArt(theme, scene: scene, day: model.today)
-                    .frame(width: 960, height: 600)
-                    .scaleEffect(box.size.width / 960, anchor: .topLeading)
-            }
-        }
-        .clipped()
-    }
-
-    private func tile(_ theme: VibeTheme) -> some View {
-        let isChosen = theme == current
-        return Button { model.update { $0.studio.vibe.theme = theme } } label: {
-            VStack(alignment: .leading, spacing: 8) {
-                thumbnail(theme, scene: vibe.scene)
-                    .clipShape(.rect(cornerRadius: 16))
-                    .overlay {
-                        RoundedRectangle(cornerRadius: 16)
-                            .strokeBorder(isChosen ? AnyShapeStyle(.planner) : AnyShapeStyle(.primary.opacity(0.14)), lineWidth: isChosen ? 2.5 : 1)
-                    }
-                HStack(spacing: 6) {
-                    Text(theme.name).font(.body.weight(.medium))
-                    if isChosen { Image(systemName: "checkmark").font(.system(size: 11, weight: .bold)).foregroundStyle(.planner) }
-                }
-            }
-            .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
-        .accessibilityLabel(theme.name)
-        .accessibilityHint(automatic ? "Turns off automatic seasons and keeps this choice." : "")
-        .accessibilityAddTraits(isChosen ? .isSelected : [])
-    }
-}
-
-/// A festival's picture as the desktop shows it, before its days come.
-struct FestivalPreview: View {
-    let festival: Festival
-    let scene: SnowScene
-    let today: Day
-    let dates: String
-    @Environment(\.dismiss) private var dismiss
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 14) {
-            Text(festival.name).font(.title2.bold())
-            ThemeArt(festival.theme, scene: scene, day: Festival.previewDay(festival, from: today))
-                .frame(width: 640, height: 420)
-                .clipShape(.rect(cornerRadius: 14))
-                .accessibilityLabel("\(festival.name) picture")
-            Text(dates).font(.callout).foregroundStyle(.secondary)
-            HStack {
-                Spacer()
-                Button("Done") { dismiss() }.keyboardShortcut(.defaultAction)
-            }
-        }
-        .padding(22)
     }
 }

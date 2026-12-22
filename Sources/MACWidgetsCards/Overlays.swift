@@ -53,13 +53,17 @@ private struct GlassSheetModifier<SheetContent: View>: ViewModifier {
                     VStack(alignment: .leading, spacing: 16) {
                         Text(title).designType(.headline).foregroundStyle(Color.token(.textPrimary, dark: appearance.dark))
                             .accessibilityAddTraits(.isHeader)
-                        sheetContent()
+                        HugHeight {
+                            // The room around it is for the rings of what has the keyboard, which scrolling would cut off.
+                            ScrollView { sheetContent().frame(maxWidth: .infinity, alignment: .leading).padding(6) }.scrollBounceBehavior(.basedOnSize)
+                        }
+                        .padding(-6)
                     }
                     .padding(24)
                     .frame(minWidth: 420, maxWidth: 560)
-                    .fixedSize(horizontal: false, vertical: true)
                     .glass(.window, cornerRadius: RadiusToken.sheet.rawValue)
                     .elevation(.e3)
+                    .padding(.vertical, 24)
                     .modifier(TakesFocus(isOn: takesFocus))
                     .focused($focused)
                     .focusEffectDisabled()
@@ -79,6 +83,21 @@ private struct GlassSheetModifier<SheetContent: View>: ViewModifier {
         guard isPresented else { return }
         onCancel()
         isPresented = false
+    }
+}
+
+/// As high as its content, and never higher than the room there is. A `ScrollView` alone takes all of it.
+public struct HugHeight: Layout {
+    public init() {}
+
+    public func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        guard let view = subviews.first else { return .zero }
+        let own = view.sizeThatFits(ProposedViewSize(width: proposal.width, height: nil))
+        return CGSize(width: proposal.width ?? own.width, height: min(own.height, proposal.height ?? .infinity))
+    }
+
+    public func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        subviews.first?.place(at: bounds.origin, proposal: ProposedViewSize(bounds.size))
     }
 }
 

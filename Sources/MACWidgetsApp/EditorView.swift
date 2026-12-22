@@ -34,7 +34,6 @@ struct EditorView: View {
     let updates: Updates
     let songs: SongWatcher
     let fog: WindowFog
-    @State private var studio: StudioKind?
     @State private var width = WindowSize.standard.width
     @Environment(\.designTextSize) private var textSize
 
@@ -76,15 +75,6 @@ struct EditorView: View {
         .environment(\.designLowPower, motion.rules.lowPower)
         .environment(\.designIsSeen, fog.isSeen)
         .onGeometryChange(for: Double.self) { $0.size.width } action: { width = $0 }
-        .onChange(of: model.pendingStudio, initial: true) {
-            guard let kind = model.pendingStudio else { return }
-            model.pendingStudio = nil
-            model.isStyling = true
-            studio = kind
-        }
-        .sheet(item: $studio, onDismiss: { model.isStyling = false }) { kind in
-            WidgetStudio(model: model, gitHub: gitHub, songs: songs, kind: kind)
-        }
         .onAppear { model.refreshToday() }
     }
 }

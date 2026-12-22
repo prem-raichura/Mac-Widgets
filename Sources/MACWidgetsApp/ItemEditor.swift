@@ -14,6 +14,7 @@ enum EditorOpener {
     case city
     /// The buttons on the GitHub page that ask something first.
     case disconnect, privateTotals
+    case themeOptions, lockWidgets, style
 }
 
 extension AppData {
@@ -58,6 +59,12 @@ enum ItemEditor: Equatable, Identifiable {
     case city
     /// Questions about GitHub. They hold nothing to type.
     case disconnectGitHub, privateTotals
+    /// Where a theme shows, and how much of it.
+    case themeOptions
+    /// What the lock screen shows.
+    case lockWidgets
+    /// Leaving the Widgets page before the style was saved.
+    case unsavedStyle
 
     static func new(_ section: PlannerSection, today: Day) -> ItemEditor? {
         switch section {
@@ -83,7 +90,7 @@ enum ItemEditor: Equatable, Identifiable {
         case .number(let goal, _): goal.id
         case .habit(let habit, _): habit.id
         case .milestone(let milestone, _): milestone.id
-        case .focusGoal, .city, .disconnectGitHub, .privateTotals: nil
+        case .focusGoal, .city, .disconnectGitHub, .privateTotals, .themeOptions, .lockWidgets, .unsavedStyle: nil
         }
     }
 
@@ -92,7 +99,7 @@ enum ItemEditor: Equatable, Identifiable {
     var isNew: Bool {
         switch self {
         case .date(_, let isNew), .number(_, let isNew), .habit(_, let isNew), .milestone(_, let isNew): isNew
-        case .focusGoal, .city, .disconnectGitHub, .privateTotals: false
+        case .focusGoal, .city, .disconnectGitHub, .privateTotals, .themeOptions, .lockWidgets, .unsavedStyle: false
         }
     }
 
@@ -102,7 +109,7 @@ enum ItemEditor: Equatable, Identifiable {
         case .number: .numbers
         case .habit: .habits
         case .milestone: .milestones
-        case .focusGoal, .city, .disconnectGitHub, .privateTotals: nil
+        case .focusGoal, .city, .disconnectGitHub, .privateTotals, .themeOptions, .lockWidgets, .unsavedStyle: nil
         }
     }
 
@@ -113,6 +120,9 @@ enum ItemEditor: Equatable, Identifiable {
         case .city: "Choose city"
         case .disconnectGitHub: "Disconnect GitHub?"
         case .privateTotals: "Include private totals?"
+        case .themeOptions: "Theme options"
+        case .lockWidgets: "On your lock screen"
+        case .unsavedStyle: "Save your changes?"
         }
     }
 }
@@ -158,7 +168,7 @@ struct ItemDraft {
         case .milestone(let milestone, let isNew):
             title = milestone.title
             day = isNew ? "" : milestone.date.typedText(today: today, past: true)
-        case .focusGoal, .city, .disconnectGitHub, .privateTotals: break
+        case .focusGoal, .city, .disconnectGitHub, .privateTotals, .themeOptions, .lockWidgets, .unsavedStyle: break
         }
         openedStart = start
         opened = snapshot
@@ -208,7 +218,7 @@ struct ItemDraft {
             } else {
                 errors[.day] = noDate
             }
-        case .habit, .focusGoal, .city, .disconnectGitHub, .privateTotals: break
+        case .habit, .focusGoal, .city, .disconnectGitHub, .privateTotals, .themeOptions, .lockWidgets, .unsavedStyle: break
         }
         return errors
     }
@@ -247,7 +257,7 @@ struct ItemDraft {
             milestone.title = title
             milestone.date = date
             Self.put(milestone, isNew: isNew, into: &data.milestones) { _ in milestone }
-        case .focusGoal, .city, .disconnectGitHub, .privateTotals: break
+        case .focusGoal, .city, .disconnectGitHub, .privateTotals, .themeOptions, .lockWidgets, .unsavedStyle: break
         }
     }
 

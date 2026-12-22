@@ -19,12 +19,12 @@ final class AppModel {
     /// One line at the bottom of the window, for a few seconds.
     private(set) var notice: Notice?
     @ObservationIgnored private var removal: Removal?
-    /// The widget that the window should open in Widget Studio next.
-    var pendingStudio: StudioKind?
-    /// True while Widget Studio is open.
-    @ObservationIgnored var isStyling = false
+    /// The styles on the Widgets page.
+    let style = StudioDraft()
+    /// Where somebody wanted to go when the Widgets page still had changes.
+    @ObservationIgnored private var leaving: AppPage?
     /// While a form is open, nothing may lead away from it: what was typed would be lost.
-    var isEditing: Bool { isStyling || editor != nil }
+    var isEditing: Bool { editor != nil }
 
     @ObservationIgnored private let store: Store
     @ObservationIgnored private let now: () -> Date
@@ -58,6 +58,7 @@ final class AppModel {
         }
         do {
             data = try store.load()
+            style.follow(data.studio)
         } catch is DecodingError {
             do {
                 let backup = try store.backUpBrokenFile()
@@ -88,7 +89,27 @@ final class AppModel {
 
     func show(_ page: AppPage) {
         guard !isEditing else { return }
+        if self.page == .widgets, page != .widgets, style.isChanged {
+            leaving = page
+            return ask(.unsavedStyle, from: .style)
+        }
         self.page = page
+    }
+
+    /// The answer to "Save your changes?". Nothing happens when they could not be saved.
+    func leaveStyle(saving: Bool) {
+        guard editor == .unsavedStyle, let next = leaving else { return }
+        if saving { guard saveStyle() else { return } } else { style.revert() }
+        leaving = nil
+        editor = nil
+        page = next
+    }
+
+    @discardableResult
+    func saveStyle() -> Bool {
+        guard saveStudio(style.settings, imports: style.imports) else { return false }
+        style.revert()
+        return true
     }
 
     /// Goes up when a reminder asks about today.
@@ -112,7 +133,8 @@ final class AppModel {
 
     func openStudio(_ kind: StudioKind) {
         guard !isEditing else { return }
-        pendingStudio = kind
+        style.kind = kind
+        show(.widgets)
     }
 
     /// `quietly` is for changes that nobody made by hand. They must not interrupt anyone when they fail.
@@ -167,6 +189,7 @@ final class AppModel {
         do {
             try store.save(next)
             data = next
+            style.follow(next.studio)
             reloadWidgets()
             return true
         } catch {

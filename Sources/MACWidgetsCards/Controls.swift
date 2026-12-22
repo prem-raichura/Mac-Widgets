@@ -424,6 +424,65 @@ public struct CrystalStepper: View {
     private func change(_ delta: Int) { value = min(max(value + delta, range.lowerBound), range.upperBound) }
 }
 
+/// A value between two ends: a recessed track, filled up to a white knob (D-034). The arrow keys move it.
+public struct CrystalSlider: View {
+    let label: String
+    @Binding var value: Double
+    let range: ClosedRange<Double>
+    let step: Double
+    @FocusState private var focused: Bool
+    @Environment(\.designAppearance) private var appearance
+    private static let track = 5.0, knob = 16.0
+
+    /// `step` is one press of an arrow key; without it, a twentieth of the way.
+    public init(_ label: String, value: Binding<Double>, in range: ClosedRange<Double>, step: Double? = nil) {
+        self.label = label; self._value = value; self.range = range
+        self.step = step ?? (range.upperBound - range.lowerBound) / 20
+    }
+
+    private var fraction: Double { min(max((value - range.lowerBound) / (range.upperBound - range.lowerBound), 0), 1) }
+
+    public var body: some View {
+        let field = ControlLook.field(.normal, in: appearance)
+        GeometryReader { space in
+            let way = max(space.size.width - Self.knob, 1)
+            ZStack(alignment: .leading) {
+                Capsule().fill(Color.fill(field.fill, dark: appearance.dark))
+                    .overlay(Capsule().strokeBorder(Color(field.rim), lineWidth: field.rimWidth))
+                    .frame(height: Self.track)
+                Capsule().fill(Color.token(.brandBlue, in: appearance)).frame(width: Self.knob / 2 + way * fraction, height: Self.track)
+                Circle().fill(.white)
+                    .overlay(Circle().strokeBorder(Color(ControlLook.strongEdge(dark: false)).opacity(appearance.increaseContrast || appearance.highContrastGlass ? 1 : 0.12)))
+                    .shadow(color: .black.opacity(0.28), radius: 2, y: 1)
+                    .frame(width: Self.knob, height: Self.knob)
+                    .focusRing(Circle(), isShown: focused, dark: appearance.dark)
+                    .offset(x: way * fraction)
+            }
+            .frame(maxHeight: .infinity)
+            .contentShape(Rectangle())
+            .gesture(DragGesture(minimumDistance: 0).onChanged { set(to: ($0.location.x - Self.knob / 2) / way) })
+        }
+        .frame(height: 28)
+        .focusable()
+        .focused($focused)
+        .focusEffectDisabled()
+        .onKeyPress(.leftArrow) { move(-1) }
+        .onKeyPress(.rightArrow) { move(1) }
+        .onKeyPress(.downArrow) { move(-1) }
+        .onKeyPress(.upArrow) { move(1) }
+        .accessibilityRepresentation { Slider(value: $value, in: range, step: step) { Text(label) } }
+    }
+
+    private func set(to fraction: Double) {
+        value = range.lowerBound + min(max(fraction, 0), 1) * (range.upperBound - range.lowerBound)
+    }
+
+    private func move(_ direction: Double) -> KeyPress.Result {
+        value = min(max(value + direction * step, range.lowerBound), range.upperBound)
+        return .handled
+    }
+}
+
 /// A small pill carrying a number or a word (D-020).
 public struct CrystalChip: View {
     let text: Text
