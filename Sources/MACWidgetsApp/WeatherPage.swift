@@ -2,116 +2,146 @@ import MACWidgetsCards
 import MACWidgetsCore
 import SwiftUI
 
+/// Weather: now, the next hours and days in the chosen city, and the moon (D-021).
 struct WeatherPage: View {
     let model: AppModel
-    let gitHub: GitHubAccount
     @Environment(WeatherService.self) private var service: WeatherService?
-    @State private var text = ""
-    @State private var results: [WeatherPlace] = []
-    @State private var searched = ""
-    @State private var searchProblem: String?
-
-    private var settings: WeatherSettings { model.data.weather }
+    @Environment(\.designAppearance) private var appearance
+    @Environment(\.designIsSeen) private var isSeen
 
     var body: some View {
-        HStack(alignment: .top, spacing: 36) {
-            VStack(alignment: .leading, spacing: 18) {
-                LiveCard(kind: .weather, family: .systemMedium, model: model, gitHub: gitHub)
-                HStack(spacing: 16) {
-                    LiveCard(kind: .weather, family: .systemSmall, model: model, gitHub: gitHub)
-                    LiveCard(kind: .moon, family: .systemSmall, model: model, gitHub: gitHub)
-                }
-                Button("Style these widgets", systemImage: "slider.horizontal.3") { model.openStudio(.weather) }
-                    .buttonStyle(AddLinkStyle())
-            }
-            .frame(width: 344)
-            panel.frame(maxWidth: 380, alignment: .leading).vibePanel(model.data.studio.vibe)
-        }
+        // Hours pass and the moon moves on while the page is open.
+        TimelineView(.periodic(from: .now, by: isSeen ? 60 : 86_400)) { _ in content }
     }
 
-    private var panel: some View {
-        VStack(alignment: .leading, spacing: 14) {
-            SectionHeading(title: "Your city")
-            if let place = settings.place {
-                HStack(spacing: 10) {
-                    Label(place.label, systemImage: "mappin.and.ellipse").lineLimit(2)
-                    Spacer(minLength: 8)
-                    Button("Remove") { service?.forget() }
-                }
-            }
-            TextField(settings.place == nil ? "Search for your city" : "Search for another city", text: $text)
-                .textFieldStyle(.roundedBorder)
-                .task(id: text) { await search() }
-            if !results.isEmpty {
-                VStack(alignment: .leading, spacing: 2) {
-                    ForEach(results) { place in
-                        Button { choose(place) } label: {
-                            Text(place.label).frame(maxWidth: .infinity, alignment: .leading).padding(.vertical, 5).contentShape(Rectangle())
+    private var content: some View {
+        let settings = model.data.weather, date = model.date
+        let lines = WeatherLines.make(settings: settings, weather: service?.weather, problem: service?.problem, isLoading: service?.isLoading ?? false, at: date)
+        return VStack(alignment: .leading, spacing: 8) {
+            VStack(spacing: 8) {
+                HeroBlock {
+                    if let line = lines.hero {
+                        LiveLineView(line, inHero: true, perform: perform)
+                    } else {
+                        WeatherSign(symbol: lines.symbol ?? "", size: 58).frame(width: 84, height: 84)
+                        VStack(alignment: .leading, spacing: 0) {
+                            Text(lines.degrees ?? "").designType(.display).foregroundStyle(Color.token(.textPrimary, in: appearance))
+                            Text(lines.sentence ?? "").designType(.body).foregroundStyle(Color.token(.textSecondary, in: appearance))
+                                .fixedSize(horizontal: false, vertical: true)
                         }
-                        .buttonStyle(.plain)
+                        .accessibilityElement(children: .ignore)
+                        .accessibilityLabel(lines.spoken ?? "")
+                        .accessibilityAddTraits(.isHeader)
                     }
                 }
-            } else if let searchProblem {
-                Label(searchProblem, systemImage: "exclamationmark.circle").font(.callout)
-            } else if searched.count >= 2, searched == text.trimmingCharacters(in: .whitespaces) {
-                Text("No city found. Try another spelling.").font(.callout).foregroundStyle(.quiet)
+                if let note = lines.note { LiveLineView(note, inHero: false, perform: perform) }
             }
-            Divider()
-            Picker("Temperature", selection: Binding(get: { settings.unit }, set: { unit in Task { await service?.setUnit(unit) } })) {
-                ForEach(TemperatureUnit.allCases, id: \.self) { Text($0.symbol).tag($0) }
+            .padding(.bottom, 8)
+            .arrives(0)
+            SettingRow("City") {
+                Button { model.ask(.city, from: .city) } label: { Text(settings.place?.label ?? "Choose city").lineLimit(1) }
+                    .crystalButton(.secondary, small: true)
+                    .takesFocusBack(model, as: .city)
+                    .help(settings.place == nil ? "" : "Choose another city")
+                    .accessibilityLabel(settings.place.map { "City, \($0.label), choose another" } ?? "Choose city")
             }
-            .pickerStyle(.segmented).fixedSize()
-            if let problem = service?.problem {
-                Label(words(problem), systemImage: "exclamationmark.circle").font(.callout).fixedSize(horizontal: false, vertical: true)
-            } else if let weather = service?.weather, settings.place != nil {
-                Text("Updated \(weather.fetchedAt.formatted(date: .omitted, time: .shortened))").font(.callout).foregroundStyle(.quiet)
+            .arrives(1)
+            SettingRow("Unit") {
+                CrystalSegmented("Unit", selection: Binding(get: { settings.unit }, set: choose), options: TemperatureUnit.allCases.map { ($0, $0.name) }).fixedSize()
             }
-            Divider()
-            Text("Only the position of your city goes to Open-Meteo, about once an hour. Nothing is sent before you choose a city.")
-                .font(.callout).foregroundStyle(.quiet).fixedSize(horizontal: false, vertical: true)
-            // The licences of the data ask for both.
-            Link("Weather data by Open-Meteo.com", destination: URL(string: "https://open-meteo.com/")!).font(.callout)
-            Link("Location data based on GeoNames", destination: URL(string: "https://www.geonames.org/")!).font(.callout)
+            .arrives(2)
+            if !lines.hours.isEmpty { SlotRow(title: "Next hours", slots: lines.hours).arrives(3) }
+            if !lines.days.isEmpty { SlotRow(title: "Next days", slots: lines.days).arrives(4) }
+            MoonRow(moon: Moon(at: date), date: date).arrives(5)
+            sources(lines.updated).arrives(6)
         }
     }
 
-    private func words(_ problem: WeatherProblem) -> String {
-        switch problem {
-        case .offline: "No internet connection."
-        case .service: "Open-Meteo is not answering."
-        case .unreadable: "The weather could not be read."
-        case .unsaved: "The weather could not be saved for the widgets."
+    /// The licences of the data ask for both names.
+    private func sources(_ updated: String?) -> some View {
+        HStack(spacing: 16) {
+            if let updated { Text(updated).foregroundStyle(Color.token(.textSecondary, in: appearance)) }
+            source("Weather data by Open-Meteo.com", "https://open-meteo.com/")
+            source("Location data based on GeoNames", "https://www.geonames.org/")
+            Spacer(minLength: 0)
+        }
+        .designType(.callout)
+        .lineLimit(1)
+        .padding(.vertical, -5)   // The links are 28 pt high, and the row stays a quiet one.
+        .row()
+    }
+
+    private func source(_ title: String, _ address: String) -> some View {
+        Link(destination: URL(string: address)!) {
+            Text(title).foregroundStyle(Color.token(.brandBlue, in: appearance)).frame(minHeight: 28).contentShape(Rectangle())
         }
     }
 
-    /// After a short pause in typing, so that not every letter goes out.
-    private func search() async {
-        let name = text.trimmingCharacters(in: .whitespaces)
-        guard name.count >= 2 else {
-            results = []
-            searched = ""
-            searchProblem = nil
-            return
-        }
-        try? await Task.sleep(for: .milliseconds(450))
-        guard !Task.isCancelled, let service else { return }
-        do {
-            let found = try await service.search(name)
-            guard !Task.isCancelled else { return }
-            results = found
-            searchProblem = nil
-        } catch {
-            guard !Task.isCancelled else { return }
-            results = []
-            searchProblem = "The search did not work. Check your internet connection."
-        }
-        searched = name
-    }
+    private func choose(_ unit: TemperatureUnit) { Task { await service?.setUnit(unit) } }
 
-    private func choose(_ place: WeatherPlace) {
-        results = []
-        text = ""
-        searched = ""
-        Task { await service?.choose(place) }
+    private func perform(_ action: LiveAction) {
+        switch action {
+        case .chooseCity: model.ask(.city, from: .city)
+        case .tryWeather: Task { await service?.refresh(force: true) }
+        default: break
+        }
+    }
+}
+
+/// The sky in the two colours of the design's symbols: the sun and the moon in peach, clouds and what falls in blue.
+struct WeatherSign: View {
+    let symbol: String
+    let size: Double
+    @Environment(\.designAppearance) private var appearance
+
+    var body: some View {
+        let blue = Color.token(.brandBlue, in: appearance), peach = Color.token(.brandPeach, in: appearance)
+        let isSkyAlone = symbol.hasPrefix("sun.") || symbol.hasPrefix("moon"), isMixed = symbol.contains("cloud.sun") || symbol.contains("cloud.moon")
+        Image(systemName: symbol)
+            .symbolRenderingMode(isMixed ? .palette : .hierarchical)
+            .foregroundStyle(isSkyAlone ? peach : blue, peach, blue)
+            .font(.system(size: size))
+            .accessibilityHidden(true)   // The words say it.
+    }
+}
+
+/// Three of the next hours or days.
+private struct SlotRow: View {
+    let title: String
+    let slots: [WeatherLines.Slot]
+
+    var body: some View {
+        SettingRow(title) {
+            HStack(spacing: 6) {
+                ForEach(slots, id: \.title) { slot in
+                    CrystalChip(Text("\(slot.title)  \(Image(systemName: slot.symbol))  \(slot.value)"), tone: .quiet)
+                        .accessibilityElement(children: .ignore)
+                        .accessibilityAddTraits(.isStaticText)
+                        .accessibilityLabel(slot.spoken)
+                }
+            }
+            .fixedSize()
+        }
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel(title)
+    }
+}
+
+private struct MoonRow: View {
+    let moon: Moon
+    let date: Date
+    @Environment(\.designAppearance) private var appearance
+
+    var body: some View {
+        SettingRow("Moon") {
+            HStack(spacing: 10) {
+                MoonDisc(moon: moon).frame(width: 24, height: 24)
+                Text(moon.line(at: date)).designType(.body).foregroundStyle(Color.token(.textSecondary, in: appearance))
+            }
+        }
+        .accessibilityElement(children: .ignore)
+        .accessibilityAddTraits(.isStaticText)
+        .accessibilityLabel("Moon")
+        .accessibilityValue(moon.line(at: date))
     }
 }

@@ -15,7 +15,7 @@ struct SettingRow<Control: View>: View {
 
     var body: some View {
         HStack(spacing: 12) {
-            Text(title).designType(.body).foregroundStyle(Color.token(.textPrimary, in: appearance)).accessibilityHidden(true)
+            Text(title).designType(.body).foregroundStyle(Color.token(.textPrimary, in: appearance)).lineLimit(1).layoutPriority(1).accessibilityHidden(true)
             Spacer(minLength: 0)
             control
         }

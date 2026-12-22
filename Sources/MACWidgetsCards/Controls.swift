@@ -424,7 +424,7 @@ public struct CrystalStepper: View {
 
 /// A small pill carrying a number or a word (D-020).
 public struct CrystalChip: View {
-    let text: String
+    let text: Text
     let tone: ChipTone
     let widest: String?
     let isLarge: Bool
@@ -432,6 +432,11 @@ public struct CrystalChip: View {
 
     /// `widest` keeps room for a longer text. `isLarge` is for a chip in a display sentence.
     public init(_ text: String, tone: ChipTone = .accent, widest: String? = nil, isLarge: Bool = false) {
+        self.init(Text(text), tone: tone, widest: widest, isLarge: isLarge)
+    }
+
+    /// For a text with a symbol in it.
+    public init(_ text: Text, tone: ChipTone = .accent, widest: String? = nil, isLarge: Bool = false) {
         self.text = text; self.tone = tone; self.widest = widest; self.isLarge = isLarge
     }
 
@@ -439,7 +444,7 @@ public struct CrystalChip: View {
         let look = ControlLook.chip(tone, in: appearance)
         ZStack {
             if let widest { Text(widest).hidden() }
-            Text(text)
+            text
         }
             .designType(isLarge ? .title : .chip)
             .foregroundStyle(Color(look.text))

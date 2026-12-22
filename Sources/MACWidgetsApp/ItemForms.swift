@@ -6,6 +6,7 @@ import SwiftUI
 struct ItemSheetHost: ViewModifier {
     let model: AppModel
     let gitHub: GitHubAccount
+    @Environment(WeatherService.self) private var weather: WeatherService?
     /// Stays while the sheet leaves, so that it does not turn empty on its way out.
     @State private var shown: ItemEditor?
     @State private var isChanged = false
@@ -18,6 +19,7 @@ struct ItemSheetHost: ViewModifier {
                 switch editor {
                 case nil: EmptyView()
                 case .focusGoal: FocusGoalList(model: model)
+                case .city: CitySheet(model: model, service: weather).id(model.openings)
                 case .disconnectGitHub:
                     ConfirmationContent(question: "The sign-in and the saved counts are removed from this Mac. Your targets stay.", actionTitle: "Disconnect GitHub",
                                         onConfirm: { model.closeEditor(); gitHub.disconnect() }, onCancel: { model.closeEditor() })
@@ -66,7 +68,7 @@ private struct ItemForm: View {
                 DayEntry(label: "Since", text: $draft.day, error: errors[.day], prompt: "3 Nov", today: draft.openedOn, past: true,
                          limits: Day.earliest...model.today, choices: [("Today", model.today), ("1 week ago", model.today.adding(-7)), ("1 month ago", model.today.addingMonths(-1))])
                     .focused($field, equals: .day)
-            case .focusGoal, .disconnectGitHub, .privateTotals: EmptyView()
+            case .focusGoal, .city, .disconnectGitHub, .privateTotals: EmptyView()
             }
             buttons
         }
@@ -80,7 +82,7 @@ private struct ItemForm: View {
         case .number: "Pages read"
         case .habit: "Read"
         case .milestone: "Started guitar"
-        case .focusGoal, .disconnectGitHub, .privateTotals: ""
+        case .focusGoal, .city, .disconnectGitHub, .privateTotals: ""
         }
     }
 
@@ -191,7 +193,8 @@ private struct FocusGoalList: View {
                 ScrollView {
                     VStack(spacing: 6) {
                         ForEach(Array(goals.enumerated()), id: \.offset) { index, goal in
-                            GoalChoice(title: goal.title, isChosen: goal.id == linked, index: index, focused: $focused) { model.setFocusGoal(goal.id) }
+                            ChoiceRow(title: goal.title, isChosen: goal.id == linked, isMarked: focused == index) { model.setFocusGoal(goal.id) }
+                                .focused($focused, equals: index)
                         }
                     }
                     .padding(5)   // Room for the focus ring.
@@ -210,11 +213,12 @@ private struct FocusGoalList: View {
     }
 }
 
-private struct GoalChoice: View {
+/// One of several things to choose from in a sheet.
+struct ChoiceRow: View {
     let title: String
     let isChosen: Bool
-    let index: Int
-    var focused: FocusState<Int?>.Binding
+    /// Has the keyboard, or is what the Return key takes.
+    let isMarked: Bool
     let choose: () -> Void
     @State private var hovering = false
     @Environment(\.designAppearance) private var appearance
@@ -232,7 +236,7 @@ private struct GoalChoice: View {
             .background(Color.token(.brandBlue, in: appearance).opacity(hovering ? 0.08 : 0))
             .row()
             .overlay {
-                if focused.wrappedValue == index {
+                if isMarked {
                     let ring = ButtonLook.focusRing(dark: appearance.dark)
                     shape.inset(by: -(ring.offset + ring.width / 2)).stroke(Color(ring.color), lineWidth: ring.width)
                 }
@@ -240,7 +244,6 @@ private struct GoalChoice: View {
             .contentShape(shape)
         }
         .buttonStyle(.plain)
-        .focused(focused, equals: index)
         .focusEffectDisabled()
         .onHover { hovering = $0 }
         .accessibilityAddTraits(isChosen ? .isSelected : [])

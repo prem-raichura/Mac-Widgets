@@ -23,7 +23,7 @@ struct PageContent: View {
                     switch page {
                     case .github: GitHubPage(model: model, gitHub: gitHub)
                     case .music: SongsPage(model: model, songs: songs)
-                    case .weather: WeatherPage(model: model, gitHub: gitHub)
+                    case .weather: WeatherPage(model: model)
                     case .focus: FocusPage(model: model)
                     case .nimbus: PetPage(model: model, gitHub: gitHub)
                     case .moods: MoodsPage(model: model, gitHub: gitHub)

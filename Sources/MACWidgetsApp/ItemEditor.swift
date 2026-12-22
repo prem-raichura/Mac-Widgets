@@ -11,6 +11,7 @@ enum EditorOpener {
     case empty
     case row
     case goalName, linkedGoal
+    case city
     /// The buttons on the GitHub page that ask something first.
     case disconnect, privateTotals
 }
@@ -53,6 +54,8 @@ enum ItemEditor: Equatable, Identifiable {
     case milestone(Milestone, isNew: Bool)
     /// What Focus is linked to.
     case focusGoal
+    /// The search for the city of the weather.
+    case city
     /// Questions about GitHub. They hold nothing to type.
     case disconnectGitHub, privateTotals
 
@@ -80,7 +83,7 @@ enum ItemEditor: Equatable, Identifiable {
         case .number(let goal, _): goal.id
         case .habit(let habit, _): habit.id
         case .milestone(let milestone, _): milestone.id
-        case .focusGoal, .disconnectGitHub, .privateTotals: nil
+        case .focusGoal, .city, .disconnectGitHub, .privateTotals: nil
         }
     }
 
@@ -89,7 +92,7 @@ enum ItemEditor: Equatable, Identifiable {
     var isNew: Bool {
         switch self {
         case .date(_, let isNew), .number(_, let isNew), .habit(_, let isNew), .milestone(_, let isNew): isNew
-        case .focusGoal, .disconnectGitHub, .privateTotals: false
+        case .focusGoal, .city, .disconnectGitHub, .privateTotals: false
         }
     }
 
@@ -99,7 +102,7 @@ enum ItemEditor: Equatable, Identifiable {
         case .number: .numbers
         case .habit: .habits
         case .milestone: .milestones
-        case .focusGoal, .disconnectGitHub, .privateTotals: nil
+        case .focusGoal, .city, .disconnectGitHub, .privateTotals: nil
         }
     }
 
@@ -107,6 +110,7 @@ enum ItemEditor: Equatable, Identifiable {
         switch self {
         case .date, .number, .habit, .milestone: "\(isNew ? "Add" : "Edit") \(section?.itemName ?? "")"
         case .focusGoal: "Focus on"
+        case .city: "Choose city"
         case .disconnectGitHub: "Disconnect GitHub?"
         case .privateTotals: "Include private totals?"
         }
@@ -154,7 +158,7 @@ struct ItemDraft {
         case .milestone(let milestone, let isNew):
             title = milestone.title
             day = isNew ? "" : milestone.date.typedText(today: today, past: true)
-        case .focusGoal, .disconnectGitHub, .privateTotals: break
+        case .focusGoal, .city, .disconnectGitHub, .privateTotals: break
         }
         openedStart = start
         opened = snapshot
@@ -204,7 +208,7 @@ struct ItemDraft {
             } else {
                 errors[.day] = noDate
             }
-        case .habit, .focusGoal, .disconnectGitHub, .privateTotals: break
+        case .habit, .focusGoal, .city, .disconnectGitHub, .privateTotals: break
         }
         return errors
     }
@@ -243,7 +247,7 @@ struct ItemDraft {
             milestone.title = title
             milestone.date = date
             Self.put(milestone, isNew: isNew, into: &data.milestones) { _ in milestone }
-        case .focusGoal, .disconnectGitHub, .privateTotals: break
+        case .focusGoal, .city, .disconnectGitHub, .privateTotals: break
         }
     }
 
