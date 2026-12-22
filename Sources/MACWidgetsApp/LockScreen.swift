@@ -45,6 +45,24 @@ struct LockScreenGrid {
     }
 }
 
+/// The sentence on the lock screen and in its preview. It says the time of day and how many days are left, so it is made
+/// again every minute.
+struct LiveSentence: View {
+    let kinds: [StudioKind]
+    let model: AppModel
+    let gitHub: GitHubAccount
+    let scale: Double
+    @State private var weather: Weather?
+
+    var body: some View {
+        TimelineView(.everyMinute) { time in
+            LockSentenceView(LockSentence.make(kinds, data: model.data, at: time.date, today: Day(time.date), github: gitHub.activity, weather: weather), scale: scale)
+        }
+        // The lock screen has no weather service. The kept weather is as new.
+        .task { if kinds.contains(where: \.usesWeather) { weather = Store().loadWeather() } }
+    }
+}
+
 /// The layer in which macOS shows its own notifications while the Mac is locked. Apple has no documented way for
 /// other apps, so the functions are looked up, and without them there is simply nothing on the lock screen.
 @MainActor
@@ -85,6 +103,8 @@ final class LockScreen: NSObject {
     struct Plan: Equatable {
         var items: [LockScreenSettings.Item]
         var hasMusicButtons: Bool
+        /// What the sentence speaks about, if the layout has one.
+        var said: [StudioKind] = []
         /// How much falls, or nil.
         var snow: Double?
         /// Part of the plan, so that everything is built again when the display wakes up.
@@ -102,14 +122,18 @@ final class LockScreen: NSObject {
               !settings.items.isEmpty || settings.hasSnow || sleepingPet else { return nil }
         let rests = rules.forLockScreen.allowing(battery: vibe.movesOnBattery).isPaused
         // Widgets only with their own switch on: Nimbus alone shows nothing about the person.
-        return Plan(items: settings.isOn ? settings.items : [], hasMusicButtons: settings.isOn && settings.hasMusicButtons,
+        return Plan(items: settings.isOn ? settings.shown : [], hasMusicButtons: settings.isOn && settings.hasMusicButtons,
+                    said: settings.isOn ? settings.said : [],
                     snow: settings.isOn && settings.hasSnow && !rests ? vibe.intensity : nil, isAsleep: rules.isAsleep, hasSleepingPet: sleepingPet)
     }
 
     /// AppKit counts from the bottom of the main display.
     static func frame(of item: LockScreenSettings.Item, on screen: CGRect) -> CGRect {
-        let frame = LockScreenGrid(size: screen.size).frame(of: item)
-        return CGRect(x: screen.minX + frame.minX, y: screen.maxY - frame.maxY, width: frame.width, height: frame.height)
+        flip(LockScreenGrid(size: screen.size).frame(of: item), on: screen)
+    }
+
+    private static func flip(_ frame: CGRect, on screen: CGRect) -> CGRect {
+        CGRect(x: screen.minX + frame.minX, y: screen.maxY - frame.maxY, width: frame.width, height: frame.height)
     }
 
     private final class Panel: NSPanel {
@@ -255,6 +279,7 @@ final class LockScreen: NSObject {
             // In front of the clock. macOS draws the wallpaper and the clock in one window, so there is no place between them.
             if let snow = plan.snow, !saverRuns { windows.append(makeSnow(snow, on: screen.frame)) }
             windows += plan.items.map { makeCard($0, plan, on: screen.frame) }
+            if !plan.said.isEmpty { windows.append(makeSentence(plan.said, on: screen.frame)) }
             if plan.hasSleepingPet && !saverRuns && screen == NSScreen.screens.first { windows.append(makeSleepingPet(on: screen.frame)) }
         }
         for window in windows {
@@ -291,6 +316,15 @@ final class LockScreen: NSObject {
         panel.contentView = CardView(rootView: AnyView(card.contentShape(Rectangle()).onTapGesture { [songs] in
             if isOneButton { songs.perform(.playPause) }
         }))
+        return panel
+    }
+
+    private func makeSentence(_ kinds: [StudioKind], on screen: CGRect) -> NSWindow {
+        let grid = LockScreenGrid(size: screen.size)
+        let panel = prepare(Panel(contentRect: Self.flip(grid.frame(of: LockScreenSettings.sentenceArea), on: screen), styleMask: [.borderless, .nonactivatingPanel],
+                                  backing: .buffered, defer: false))
+        panel.ignoresMouseEvents = true
+        panel.contentView = NSHostingView(rootView: LiveSentence(kinds: kinds, model: model, gitHub: gitHub, scale: grid.scale))
         return panel
     }
 

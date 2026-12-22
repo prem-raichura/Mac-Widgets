@@ -29,7 +29,7 @@ struct ItemSheetHost: ViewModifier {
                                         actionTitle: "Continue to GitHub", isDestructive: false,
                                         onConfirm: { model.closeEditor(); gitHub.connect(includePrivate: true) }, onCancel: { model.closeEditor() })
                 case .themeOptions: ThemeOptions(model: model).id(model.openings)
-                case .lockWidgets: EmptyView()
+                case .lockWidgets: LockWidgets(model: model).id(model.openings)
                 case .unsavedStyle: UnsavedStyle(model: model)
                 case .date, .number, .habit, .milestone:
                     if let editor { ItemForm(model: model, editor: editor, isChanged: $isChanged).id(model.openings) }

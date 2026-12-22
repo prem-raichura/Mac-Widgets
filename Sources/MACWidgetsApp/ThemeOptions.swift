@@ -57,6 +57,7 @@ struct ThemeOptions: View {
             .padding(.top, 8)
         }
         .onAppear { onDone = true }
+        .background { Button("Close") { model.closeEditor() }.keyboardShortcut(.cancelAction).focusable(false).opacity(0).accessibilityHidden(true) }
     }
 
     private func caption(_ title: String) -> some View {

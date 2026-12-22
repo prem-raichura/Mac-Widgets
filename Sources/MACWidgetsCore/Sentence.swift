@@ -199,3 +199,36 @@ public enum Sentences {
         left <= 0 ? [.words("\(title) is"), .chip("today", tone: .urgent)] : [.words("\(title) in"), .chip(days(left), tone: tone(left))]
     }
 }
+
+/// The chosen widgets of the lock screen, said in one go (D-031). Everybody near a locked Mac can read it, so it greets
+/// without a name.
+public enum LockSentence {
+    /// More would be a text to read and no longer a glance.
+    public static let most = 4
+
+    public static func make(_ kinds: [StudioKind], data: AppData, at date: Date, today: Day, github: GitHubActivity?, weather: Weather?,
+                            calendar: Calendar = .current) -> Sentence {
+        let greeting = Sentence.Part.words("Good \(part(of: calendar.component(.hour, from: date))).")
+        let said = kinds.lazy.compactMap { Sentences.make($0, data: data, at: date, today: today, github: github, song: nil, weather: weather) }.prefix(most)
+        return Sentence([greeting] + said.flatMap { ended($0.parts) })
+    }
+
+    static func part(of hour: Int) -> String {
+        switch hour {
+        case 5..<12: "morning"
+        case 12..<17: "afternoon"
+        default: "evening"
+        }
+    }
+
+    /// Without its buttons, which nobody may press on a locked Mac, and with a full stop.
+    private static func ended(_ parts: [Sentence.Part]) -> [Sentence.Part] {
+        var parts = parts.filter { if case .button = $0 { false } else { true } }
+        switch parts.popLast() {
+        case .words(let words): parts.append(.words(words + "."))
+        case .chip(let label, let symbol, let tone, _): parts.append(.chip(label, symbol: symbol, tone: tone, after: "."))
+        case .button, nil: break
+        }
+        return parts
+    }
+}

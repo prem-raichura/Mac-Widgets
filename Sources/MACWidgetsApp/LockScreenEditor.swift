@@ -27,6 +27,8 @@ struct LockScreenEditor: View {
     private static let deleteKey = KeyEquivalent("\u{7F}")
 
     private var settings: LockScreenSettings { model.data.lockScreen }
+    /// The other layouts find the places themselves.
+    private var canMove: Bool { settings.layout == .calm }
 
     var body: some View {
         GeometryReader { proxy in
@@ -49,7 +51,13 @@ struct LockScreenEditor: View {
                 Color.clear.contentShape(Rectangle()).onTapGesture { select(nil) }
                 MacOSParts(zoom: zoom).allowsHitTesting(false).accessibilityHidden(true)
                 if let drag { target(of: drag.kind, on: grid) }
-                ForEach(settings.items) { card($0, on: grid) }
+                if !settings.said.isEmpty {
+                    let area = grid.frame(of: LockScreenSettings.sentenceArea)
+                    LiveSentence(kinds: settings.said, model: model, gitHub: gitHub, scale: grid.scale)
+                        .frame(width: area.width, height: area.height).position(x: area.midX, y: area.midY)
+                        .allowsHitTesting(false)
+                }
+                ForEach(settings.shown) { card($0, on: grid) }
             }
             .frame(width: proxy.size.width, height: proxy.size.height, alignment: .topLeading)
         }
@@ -89,7 +97,7 @@ struct LockScreenEditor: View {
             .focusEffectDisabled()
             .onChange(of: focus) { if focus == item.kind { selection = item.kind } }
             .onKeyPress(keys: [.leftArrow, .rightArrow, .upArrow, .downArrow, .escape, .deleteForward, Self.deleteKey]) { press($0.key, on: item) }
-            .gesture(DragGesture(minimumDistance: 3, coordinateSpace: .global)
+            .gesture(DragGesture(minimumDistance: canMove ? 3 : .infinity, coordinateSpace: .global)
                 .updating($isDragging) { _, state, _ in state = true }
                 .onChanged {
                     select(item.kind)
@@ -102,10 +110,14 @@ struct LockScreenEditor: View {
             .accessibilityValue("\(item.size.name), column \(item.column + 1), row \(item.row + 1)")
             .accessibilityAddTraits(isChosen ? [.isButton, .isSelected] : .isButton)
             .accessibilityAction { select(item.kind) }
-            .accessibilityAction(named: "Move left") { move(item.kind, -1, 0) }
-            .accessibilityAction(named: "Move right") { move(item.kind, 1, 0) }
-            .accessibilityAction(named: "Move up") { move(item.kind, 0, -1) }
-            .accessibilityAction(named: "Move down") { move(item.kind, 0, 1) }
+            .accessibilityActions {
+                if canMove {
+                    Button("Move left") { move(item.kind, -1, 0) }
+                    Button("Move right") { move(item.kind, 1, 0) }
+                    Button("Move up") { move(item.kind, 0, -1) }
+                    Button("Move down") { move(item.kind, 0, 1) }
+                }
+            }
             .accessibilityAction(named: "Remove") { change { $0.remove(item.kind) } }
             .position(x: frame.midX + distance.width, y: frame.midY + distance.height)
             .zIndex(distance == .zero ? 0 : 1)
@@ -141,6 +153,7 @@ struct LockScreenEditor: View {
     }
 
     private func move(_ kind: StudioKind, _ columns: Int, _ rows: Int) {
+        guard canMove else { return }
         withAnimation(reduceMotion ? nil : .snappy(duration: 0.2)) { change { $0.nudge(kind, columns: columns, rows: rows) } }
     }
 

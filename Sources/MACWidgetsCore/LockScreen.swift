@@ -62,7 +62,27 @@ public struct LockScreenSettings: Codable, Equatable, Sendable {
     /// Here macOS draws its clock, and the picture and the name of the person.
     public static let taken = [Area(columns: 4..<8, rows: 0..<2), Area(columns: 5..<7, rows: 6..<8)]
 
+    /// How the widgets are shown (D-031). macOS draws its clock and the person's picture itself, so those stay where they are.
+    public enum Layout: String, Codable, CaseIterable, Sendable {
+        /// Where the person put them, at first in rows under the clock.
+        case calm
+        /// Said in one sentence, with the music under it.
+        case sentence
+        /// In a column on the right, with the music in the bottom left corner.
+        case corner
+
+        public var name: String {
+            switch self {
+            case .calm: "Calm clock"
+            case .sentence: "Sentence"
+            case .corner: "Corner"
+            }
+        }
+    }
+
     public var isOn = true
+    public var layout = Layout.calm
+    /// Where they stand in the calm layout. The other two keep this for later.
     public private(set) var items: [Item] = []
     /// Of the screen saver, which the app also starts behind the clock when the Mac is locked, if the person wants that.
     public var scene = SnowScene.night
@@ -81,6 +101,7 @@ public struct LockScreenSettings: Codable, Equatable, Sendable {
         let values = try decoder.container(keyedBy: CodingKeys.self)
         let standard = LockScreenSettings()
         isOn = values.value(.isOn, or: standard.isOn)
+        layout = values.value(.layout, or: standard.layout)
         scene = values.value(.scene, or: standard.scene)
         hasPicture = values.value(.hasPicture, or: standard.hasPicture)
         hasSnow = values.value(.hasSnow, or: standard.hasSnow)
@@ -122,6 +143,47 @@ public struct LockScreenSettings: Codable, Equatable, Sendable {
 
     private func spotNearTheMiddle(for size: CardSize) -> (column: Int, row: Int)? {
         nearestSpot(for: size, column: Double(Self.columns - size.columns) / 2, row: 2 + Double(4 - size.rows) / 2)
+    }
+
+    // MARK: Layouts
+
+    /// The cells of the sentence, under the clock.
+    public static let sentenceArea = Area(columns: 2..<10, rows: 2..<4)
+
+    /// The cards of the chosen layout.
+    public var shown: [Item] {
+        switch layout {
+        case .calm: items
+        case .sentence: items.filter { $0.kind == .song }.map { Item(kind: .song, size: $0.size, column: (Self.columns - $0.size.columns) / 2, row: 4) }
+            // A large card would reach the person's picture.
+            .map { $0.size == .large ? Item(kind: .song, size: .medium, column: 4, row: 4) : $0 }
+        case .corner: cornered ?? items
+        }
+    }
+
+    /// What the sentence speaks about, in the order in which the widgets were chosen.
+    public var said: [StudioKind] { layout == .sentence ? widgets.filter { $0.hasSentence && $0 != .song } : [] }
+    /// What cannot be said in a sentence, such as a heatmap.
+    public var unsaid: [StudioKind] { layout == .sentence ? widgets.filter { !$0.hasSentence } : [] }
+
+    /// Nil when there are too many for the two sides.
+    private var cornered: [Item]? {
+        var next = self
+        next.items = []
+        for var item in items.filter({ $0.kind == .song }) + items.filter({ $0.kind != .song }) {
+            let isSong = item.kind == .song, last = Self.columns - item.size.columns
+            let spots = (0...Self.rows - item.size.rows).flatMap { row in (0...last).map { (column: $0, row: row) } }
+                .filter { next.isFree(Area(item.size, column: $0.column, row: $0.row), except: nil) }
+            // The nearest to its corner: the music from the bottom left, everything else from the top right, downwards first.
+            func cost(_ spot: (column: Int, row: Int)) -> Int {
+                isSong ? spot.column * 100 + (Self.rows - item.size.rows - spot.row) : (last - spot.column) / 4 * 1000 + spot.row * 10 + last - spot.column
+            }
+            guard let spot = spots.min(by: { cost($0) < cost($1) }) else { return nil }
+            item.column = spot.column
+            item.row = spot.row
+            next.items.append(item)
+        }
+        return next.items
     }
 
     // MARK: Changes

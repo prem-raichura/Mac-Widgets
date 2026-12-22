@@ -3,7 +3,7 @@ import MACWidgetsCards
 import MACWidgetsCore
 import SwiftUI
 
-/// Chooses what the lock screen shows, and where.
+/// The lock screen in a big preview, and what is on it in rows below (D-026, D-031).
 struct LockScreenPage: View {
     /// The widgets the lock screen can show. The Greeting says the name and the time, so it is not one of them.
     static let choices = StudioKind.allCases.filter(\.offersLockScreen)
@@ -26,33 +26,40 @@ struct LockScreenPage: View {
     /// Why the last change was not possible.
     @State private var note: String?
     @Environment(\.undoManager) private var undoManager
+    @Environment(\.designAppearance) private var appearance
 
     private var settings: LockScreenSettings { model.data.lockScreen }
     private var vibe: VibeSettings { model.data.studio.vibe }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 18) {
-            VStack(alignment: .leading, spacing: 12) {
-                LockScreenEditor(model: model, gitHub: gitHub, songs: songs, isResting: rest != nil, scene: settings.hasPicture ? settings.scene : nil, wallpaper: wallpaper, display: NSScreen.main?.frame.size ?? CGSize(width: 1470, height: 956),
-                                 selection: $selection, change: change)
-                controls
+        VStack(alignment: .leading, spacing: 8) {
+            LockScreenEditor(model: model, gitHub: gitHub, songs: songs, isResting: rest != nil, scene: settings.hasPicture ? settings.scene : nil, wallpaper: wallpaper,
+                             display: NSScreen.main?.frame.size ?? CGSize(width: 1470, height: 956), selection: $selection, change: change)
+                .arrives(0)
+            controls.padding(.bottom, 8).arrives(1)
+            if !Self.isAvailable {
+                LiveLineView(LiveLine("This version of macOS does not let the app show anything on the lock screen.", isProblem: true), inHero: false) { _ in }
             }
-            pictures
-            ViewThatFits(in: .horizontal) {
-                HStack(alignment: .top, spacing: 18) {
-                    widgets.frame(width: 440)
-                    options.frame(width: 360)
-                }
-                VStack(alignment: .leading, spacing: 18) {
-                    widgets
-                    options
-                }
+            Group {
+                layout
+                widgets
+                music
+                snow
+                picture
             }
-            screenSaver
+            .arrives(2)
+            Group {
+                caption("Screen saver")
+                screenSaver
+                caption("While your Mac is locked")
+                toggle("Show all this", isOn: \.isOn, note: "The app has to be running. Control-Command-Q locks your Mac.")
+                LoginToggle().toggleStyle(CrystalToggleStyle()).row()
+            }
+            .arrives(3)
         }
-        .frame(maxWidth: 818)
         .onAppear(perform: refresh)
         .onChange(of: keeper?.changes) { refresh() }
+        .onChange(of: settings.widgets) { if let selection, !settings.widgets.contains(selection) { self.selection = nil } }
         // Somebody may come back from System Settings with another wallpaper.
         .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in refresh() }
     }
@@ -62,7 +69,6 @@ struct LockScreenPage: View {
         var next = settings
         change(&next)
         if next != settings { Self.save(next, in: model, undo: undoManager) }
-        if let selection, !next.widgets.contains(selection) { self.selection = nil }
     }
 
     /// Every change can be taken back with Command-Z, and that again.
@@ -73,45 +79,66 @@ struct LockScreenPage: View {
         undo?.setActionName("Lock Screen Change")
     }
 
-    // MARK: Arrange
+    private func caption(_ title: String) -> some View {
+        Text(title).designType(.caption).foregroundStyle(Color.token(.textSecondary, in: appearance)).padding(.top, 16).accessibilityAddTraits(.isHeader)
+    }
 
-    /// For the chosen widget. Nothing here needs dragging.
+    private func quiet(_ text: String) -> some View {
+        Text(text).designType(.callout).foregroundStyle(Color.token(.textSecondary, in: appearance)).fixedSize(horizontal: false, vertical: true)
+    }
+
+    private func toggle(_ title: String, isOn path: WritableKeyPath<LockScreenSettings, Bool>, note text: String? = nil) -> some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Toggle(title, isOn: Binding(get: { settings[keyPath: path] }, set: { on in change { $0[keyPath: path] = on } })).toggleStyle(CrystalToggleStyle())
+            if let text { quiet(text) }
+        }
+        .row()
+    }
+
+    // MARK: The chosen widget
+
+    /// Nothing here needs dragging.
     private var controls: some View {
         VStack(alignment: .leading, spacing: 8) {
-            HStack(spacing: 14) {
-                if let item = settings.items.first(where: { $0.kind == selection }) {
-                    Text(item.kind.name).fontWeight(.semibold)
+            HStack(spacing: 8) {
+                if let item = settings.shown.first(where: { $0.kind == selection }) {
+                    Text(item.kind.name).designType(.button).foregroundStyle(Color.token(.textPrimary, in: appearance)).lineLimit(1)
                     if item.kind.cardSizes.count > 1 {
-                        Picker("Size", selection: Binding(get: { item.size }, set: { resize(item.kind, to: $0) })) {
-                            ForEach(item.kind.cardSizes, id: \.self) { Text($0.name).tag($0) }
-                        }
-                        .pickerStyle(.segmented).labelsHidden().fixedSize()
+                        CrystalSegmented("Size", selection: Binding(get: { item.size }, set: { resize(item.kind, to: $0) }), options: item.kind.cardSizes.map { ($0, $0.name) }).fixedSize()
                     }
-                    HStack(spacing: 2) {
+                    if settings.layout == .calm {
                         arrow("arrow.left", "Move left", item.kind, -1, 0)
                         arrow("arrow.right", "Move right", item.kind, 1, 0)
                         arrow("arrow.up", "Move up", item.kind, 0, -1)
                         arrow("arrow.down", "Move down", item.kind, 0, 1)
                     }
-                    Button("Remove", systemImage: "trash") { change { $0.remove(item.kind) } }
+                    Button("Remove") { change { $0.remove(item.kind) } }.crystalButton(.secondary, small: true)
                 } else {
-                    Text(settings.items.isEmpty ? "Choose your widgets below. Then drag them where you want them."
-                        : "Drag a widget where you want it. Click one for its size.").foregroundStyle(.quiet)
+                    quiet(hint)
                 }
                 Spacer(minLength: 0)
-                if settings.canTidyUp { Button("Tidy up") { change { $0.tidyUp() } }.help("Line up all widgets in the middle") }
+                if settings.layout == .calm, settings.canTidyUp { Button("Tidy up") { change { $0.tidyUp() } }.crystalButton(.secondary, small: true).help("Line up all widgets in the middle") }
             }
-            .frame(minHeight: 28)
-            if let note { Label(note, systemImage: "exclamationmark.circle").font(.callout) }
+            .frame(minHeight: 32)
+            if let note { RowNote(line: LiveLine(note, isProblem: true)) { _ in } }
         }
         .padding(.horizontal, 4)
     }
 
-    private func arrow(_ symbol: String, _ label: String, _ kind: StudioKind, _ columns: Int, _ rows: Int) -> some View {
-        Button { change { $0.nudge(kind, columns: columns, rows: rows) } } label: {
-            Image(systemName: symbol).font(.system(size: 13, weight: .medium)).frame(width: 30, height: 28).contentShape(Rectangle())
+    private var hint: String {
+        if settings.items.isEmpty { return "Choose your widgets below." }
+        switch settings.layout {
+        case .calm: return "Drag a widget where you want it. Click one for its size."
+        case .corner: return "Click a widget for its size."
+        case .sentence:
+            let names = settings.unsaid.map(\.name)
+            return names.isEmpty ? "Your widgets are said in one sentence." : "\(names.formatted(.list(type: .and))) cannot be said in a sentence and \(names.count == 1 ? "rests" : "rest")."
         }
-        .buttonStyle(.plain).help(label).accessibilityLabel(label)
+    }
+
+    private func arrow(_ symbol: String, _ label: String, _ kind: StudioKind, _ columns: Int, _ rows: Int) -> some View {
+        Button { change { $0.nudge(kind, columns: columns, rows: rows) } } label: { Image(systemName: symbol) }
+            .crystalButton(.icon).help(label).accessibilityLabel(label)
     }
 
     private func resize(_ kind: StudioKind, to size: CardSize) {
@@ -120,93 +147,65 @@ struct LockScreenPage: View {
         if !fits { note = "There is no room for this size. Make another widget smaller or remove one." }
     }
 
-    private func toggle(_ kind: StudioKind) {
-        if settings.widgets.contains(kind) { return change { $0.remove(kind) } }
-        var fits = true
-        change { fits = $0.add(kind) }
-        if fits { selection = kind } else { note = "Your lock screen is full. Make a widget smaller or remove one." }
-    }
+    // MARK: Rows
 
-    // MARK: Options
-
-    private var options: some View {
-        VStack(alignment: .leading, spacing: 13) {
-            SectionHeading(title: "On your lock screen")
-            if !Self.isAvailable {
-                Label("This version of macOS does not let the app show anything on the lock screen.", systemImage: "exclamationmark.circle")
-                    .font(.callout)
-            }
-            option("Show all this while my Mac is locked", isOn: \.isOn)
-            Divider()
-            option("Falling snow", isOn: \.hasSnow)
-            if settings.hasSnow {
-                // The same setting as in Themes, which hides it while the app has no theme.
-                Toggle(isOn: Binding(get: { vibe.movesOnBattery }, set: { on in model.update { $0.studio.vibe.movesOnBattery = on } })) {
-                    Text("Move on battery too").frame(maxWidth: .infinity, alignment: .leading)
-                }
-                if let rest { Text("The snow is resting \(rest).").font(.callout).foregroundStyle(.quiet) }
-            }
-            if settings.widgets.contains(.song) {
-                Divider()
-                option("Music buttons", note: "Anybody near your Mac can use them.", isOn: \.hasMusicButtons)
-            }
-            Divider()
-            LoginToggle(fillsWidth: true)
-            Text("The app has to be running. Control-Command-Q locks your Mac.").font(.callout).foregroundStyle(.quiet)
-                .fixedSize(horizontal: false, vertical: true)
-        }
-        .toggleStyle(.switch)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .vibePanel(vibe)
-    }
-
-    private func option(_ title: String, note: String? = nil, isOn: WritableKeyPath<LockScreenSettings, Bool>) -> some View {
-        Toggle(isOn: Binding(get: { settings[keyPath: isOn] }, set: { on in change { $0[keyPath: isOn] = on } })) {
-            VStack(alignment: .leading, spacing: 2) {
-                Text(title)
-                if let note { Text(note).font(.callout).foregroundStyle(.quiet) }
-            }
-            .frame(maxWidth: .infinity, alignment: .leading)
+    private var layout: some View {
+        SettingRow("Layout") {
+            CrystalSegmented("Layout", selection: Binding(get: { settings.layout }, set: { new in change { $0.layout = new } }),
+                             options: LockScreenSettings.Layout.allCases.map { ($0, $0.name) }).fixedSize()
         }
     }
-
-    // MARK: What it shows
 
     private var widgets: some View {
-        VStack(alignment: .leading, spacing: 13) {
-            SectionHeading(title: "Widgets")
-            Text("Everybody near your Mac can read them while it is locked.").font(.callout).foregroundStyle(.quiet)
-            FlowLayout(spacing: 8) { ForEach(Self.choices) { chip($0) } }
+        let count = settings.widgets.count
+        return SettingRow("Widgets", note: count == 0 ? nil : "Everybody near your Mac can read them while it is locked.") {
+            Button(count == 0 ? "Choose" : "\(count) chosen") { model.ask(.lockWidgets, from: .lockWidgets) }
+                .crystalButton(.secondary, small: true)
+                .takesFocusBack(model, as: .lockWidgets)
+                .accessibilityLabel("Widgets, \(count) chosen, choose")
         }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .vibePanel(vibe)
     }
 
-    private var pictures: some View {
-        VStack(alignment: .leading, spacing: 13) {
-            SectionHeading(title: "Picture")
-            Text("When “Show all this while my Mac is locked” is on, choosing a built-in picture sets it as the wallpaper on every desktop and the lock screen.")
-                .font(.callout).foregroundStyle(.quiet).fixedSize(horizontal: false, vertical: true)
-            FlowLayout(spacing: 12) {
-                tile("Your wallpaper", isChosen: !settings.hasPicture) { change { $0.hasPicture = false } } art: { Wallpaper(file: wallpaper) }
+    @ViewBuilder private var music: some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Toggle("Music", isOn: Binding(get: { settings.widgets.contains(.song) }, set: { on in
+                var fits = true
+                change { if on { fits = $0.add(.song) } else { $0.remove(.song) } }
+                if !fits { note = "Your lock screen is full. Make a widget smaller or remove one." }
+            }))
+            .toggleStyle(CrystalToggleStyle())
+        }
+        .row()
+        if settings.widgets.contains(.song) { toggle("Music buttons", isOn: \.hasMusicButtons, note: "Anybody near your Mac can use them.") }
+    }
+
+    @ViewBuilder private var snow: some View {
+        toggle("Snow", isOn: \.hasSnow, note: settings.hasSnow ? rest.map { "The snow is resting \($0)." } : nil)
+        if settings.hasSnow {
+            // The same setting as in the theme options.
+            Toggle("Move on battery too", isOn: Binding(get: { vibe.movesOnBattery }, set: { on in model.update { $0.studio.vibe.movesOnBattery = on } }))
+                .toggleStyle(CrystalToggleStyle()).row()
+        }
+    }
+
+    private var picture: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text("Picture").designType(.body).foregroundStyle(Color.token(.textPrimary, in: appearance))
+            HStack(alignment: .top, spacing: 10) {
+                PictureTile(name: "Your wallpaper", isChosen: !settings.hasPicture) { change { $0.hasPicture = false } } art: { Wallpaper(file: wallpaper) }
                 ForEach(SnowScene.allCases) { scene in
-                    tile(scene.name, isChosen: settings.hasPicture && settings.scene == scene) {
+                    PictureTile(name: scene.name, isChosen: settings.hasPicture && settings.scene == scene) {
                         change { $0.scene = scene; $0.hasPicture = true }
-                    } art: {
-                        ThemeArt(.snow, scene: scene, day: model.today).frame(width: 1000, height: 625).scaleEffect(0.1)
-                    }
+                    } art: { ThemeArt(.snow, scene: scene, day: model.today) }
                 }
             }
-            if settings.hasPicture, !vibe.shows(.saver, on: model.today), saver != .installed || isSaverChosen != true {
-                Label("For the screen saver, do the two steps under Screen saver below.", systemImage: "arrow.down.circle").font(.callout)
-            }
-            if let problem = keeper?.problem { Label(problem, systemImage: "exclamationmark.circle").font(.callout) }
+            if settings.hasPicture { quiet("It becomes the wallpaper of every desktop too, as long as all this is shown.") }
+            if let problem = keeper?.problem { RowNote(line: LiveLine(problem, isProblem: true)) { _ in } }
             if !settings.hasPicture, MacWallpaper().scene(of: wallpaper) != nil {
-                Text("To get your old wallpaper back, choose it in System Settings > Wallpaper.").font(.callout).foregroundStyle(.quiet)
+                quiet("To get your old wallpaper back, choose it in System Settings > Wallpaper.")
             }
         }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .vibePanel(vibe)
+        .row()
     }
 
     private func refresh() {
@@ -221,38 +220,23 @@ struct LockScreenPage: View {
         if vibe.shows(.saver, on: day) {
             return "The screen saver follows your \(vibe.theme(on: day).name) theme. To change it, open Themes."
         }
-        return "The screen saver uses \(settings.scene.name) and the Falling snow setting. To use a seasonal scene, open Themes."
+        return "The screen saver uses \(settings.scene.name) and the Snow setting. To use a seasonal scene, open Themes."
     }
 
-    private var screenSaver: some View {
-        VStack(alignment: .leading, spacing: 13) {
-            SectionHeading(title: "Screen saver")
-            Text(Self.saverDescription(settings, vibe: vibe, on: model.today))
-                .font(.callout).foregroundStyle(.quiet)
-            step(1, saver == .installed ? "Installed" : "Install the screen saver", isDone: saver == .installed) {
-                if saver == .installed {
-                    Button("Remove") { attempt { try SaverInstaller().remove() } }
-                } else {
-                    Button("Install") { attempt { try SaverInstaller().install() } }.buttonStyle(.borderedProminent)
-                }
-            }
-            if let saverProblem { Label(saverProblem, systemImage: "exclamationmark.circle").font(.callout) }
-            Divider()
-            step(2, isSaverChosen == true ? "Chosen as your screen saver" : "Click Screen Saver… at the top of the page, then MAC Widgets",
-                 isDone: isSaverChosen == true) {
-                Button("Open…") { NSWorkspace.shared.open(URL(string: "x-apple.systempreferences:com.apple.Wallpaper-Settings.extension")!) }
+    @ViewBuilder private var screenSaver: some View {
+        SettingRow(saver == .installed ? "Installed" : "Not installed", note: Self.saverDescription(settings, vibe: vibe, on: model.today)) {
+            if saver == .installed {
+                Button("Remove") { attempt { try SaverInstaller().remove() } }.crystalButton(.secondary, small: true).accessibilityLabel("Remove the screen saver")
+            } else {
+                Button("Install") { attempt { try SaverInstaller().install() } }.crystalButton(.primary, small: true).accessibilityLabel("Install the screen saver")
             }
         }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .vibePanel(vibe)
-    }
-
-    private func step(_ number: Int, _ text: String, isDone: Bool, @ViewBuilder action: () -> some View) -> some View {
-        HStack(spacing: 12) {
-            Image(systemName: isDone ? "checkmark.circle.fill" : "\(number).circle").font(.system(size: 18))
-                .foregroundStyle(isDone ? AnyShapeStyle(.planner) : AnyShapeStyle(.quiet)).accessibilityHidden(true)
-            Text(text).frame(maxWidth: .infinity, alignment: .leading).fixedSize(horizontal: false, vertical: true)
-            action()
+        if let saverProblem { RowNote(line: LiveLine(saverProblem, isProblem: true)) { _ in }.row() }
+        if saver == .installed, isSaverChosen != true {
+            SettingRow("Choose it", note: "In System Settings, click Screen Saver… at the top of the page, then MAC Widgets.") {
+                Button("Open…") { NSWorkspace.shared.open(URL(string: "x-apple.systempreferences:com.apple.Wallpaper-Settings.extension")!) }
+                    .crystalButton(.secondary, small: true).accessibilityLabel("Open System Settings")
+            }
         }
     }
 
@@ -261,37 +245,38 @@ struct LockScreenPage: View {
         do { try action() } catch { saverProblem = error.localizedDescription }
         refresh()
     }
+}
 
-    private func tile(_ name: String, isChosen: Bool, action: @escaping () -> Void, @ViewBuilder art: () -> some View) -> some View {
-        Button(action: action) {
-            VStack(spacing: 5) {
-                art().frame(width: 100, height: 62.5).clipShape(.rect(cornerRadius: 10))
-                    .overlay {
-                        RoundedRectangle(cornerRadius: 10)
-                            .strokeBorder(isChosen ? AnyShapeStyle(.planner) : AnyShapeStyle(.primary.opacity(0.16)), lineWidth: isChosen ? 2.5 : 1)
-                    }
-                Text(name).font(.system(size: 12, weight: isChosen ? .semibold : .regular)).lineLimit(1)
+/// All widgets that the lock screen can show, in the sheet over its page. A click puts one on it or takes it off.
+struct LockWidgets: View {
+    let model: AppModel
+    @State private var isFull = false
+    @FocusState private var focus: StudioKind?
+    @FocusState private var onDone: Bool
+    @Environment(\.undoManager) private var undo
+
+    var body: some View {
+        let settings = model.data.lockScreen
+        VStack(alignment: .leading, spacing: 12) {
+            LazyVGrid(columns: [GridItem(spacing: 6), GridItem(spacing: 6)], spacing: 6) {
+                ForEach(LockScreenPage.choices) { kind in
+                    ChoiceRow(title: kind.name, isChosen: settings.widgets.contains(kind), isMarked: focus == kind) { toggle(kind) }.focused($focus, equals: kind)
+                }
             }
-            .contentShape(Rectangle())
+            if isFull { RowNote(line: LiveLine("Your lock screen is full. Make a widget smaller or remove one.", isProblem: true)) { _ in } }
+            HStack {
+                Spacer(minLength: 0)
+                Button("Done") { model.closeEditor() }.crystalButton(.primary).keyboardShortcut(.defaultAction).focused($onDone)
+            }
         }
-        .buttonStyle(.plain)
-        .accessibilityLabel(name)
-        .accessibilityAddTraits(isChosen ? .isSelected : [])
+        .onAppear { onDone = true }
+        .background { Button("Close") { model.closeEditor() }.keyboardShortcut(.cancelAction).focusable(false).opacity(0).accessibilityHidden(true) }
     }
 
-    private func chip(_ kind: StudioKind) -> some View {
-        let isOn = settings.widgets.contains(kind)
-        return Button { toggle(kind) } label: {
-            HStack(spacing: 6) {
-                Image(systemName: isOn ? "checkmark" : "plus").font(.system(size: 10, weight: .bold)).accessibilityHidden(true)
-                Text(kind.name).font(.system(size: 13, weight: isOn ? .semibold : .regular))
-            }
-            .padding(.horizontal, 12).frame(height: 30)
-            .background(isOn ? AnyShapeStyle(.planner.opacity(0.22)) : AnyShapeStyle(.primary.opacity(0.06)), in: .capsule)
-            .overlay { Capsule().strokeBorder(isOn ? AnyShapeStyle(.planner) : AnyShapeStyle(.primary.opacity(0.1))) }
-            .contentShape(.capsule)
-        }
-        .buttonStyle(.plain)
-        .accessibilityAddTraits(isOn ? .isSelected : [])
+    private func toggle(_ kind: StudioKind) {
+        var next = model.data.lockScreen
+        isFull = false
+        if next.widgets.contains(kind) { next.remove(kind) } else { isFull = !next.add(kind) }
+        if next != model.data.lockScreen { LockScreenPage.save(next, in: model, undo: undo) }
     }
 }

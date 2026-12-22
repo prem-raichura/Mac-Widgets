@@ -10,6 +10,8 @@ struct SentenceCard: View {
     /// Off in the app's plain previews, where a click opens Widget Studio and pictures cannot draw links.
     let linksWork: Bool
     let isSmall: Bool
+    /// The largest letters to try.
+    var largest: CGFloat?
     @Environment(\.widgetRenderingMode) private var mode
     @Environment(\.widgetLook) private var look
     @Environment(\.colorScheme) private var scheme
@@ -25,15 +27,15 @@ struct SentenceCard: View {
         }
     }
 
-    private var base: CGFloat { isSmall ? 15 : 18 }
+    private var base: CGFloat { largest ?? (isSmall ? 15 : 18) }
 
     var body: some View {
         // The largest text whose lines fit the card: a long sentence steps down instead of being cut off.
         ViewThatFits(in: .vertical) {
             flow(base)
-            flow(base - 2)
-            flow(base - 4)
-            flow(base - 6)
+            flow((base * 0.89).rounded())
+            flow((base * 0.78).rounded())
+            flow((base * 0.67).rounded())
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         // VoiceOver hears the sentence once; the button stays its own element.
@@ -88,6 +90,26 @@ struct SentenceCard: View {
         case .weather: Color(red: 0.94, green: 0.33, blue: 0.12)
         case .urgent: Color(red: 0.80, green: 0.10, blue: 0.16)
         }
+    }
+}
+
+/// The sentence of the lock screen: white words on the wallpaper, in the size of one that is `scale` times a card's.
+public struct LockSentenceView: View {
+    let sentence: Sentence
+    let scale: Double
+
+    public init(_ sentence: Sentence, scale: Double) {
+        self.sentence = sentence
+        self.scale = scale
+    }
+
+    public var body: some View {
+        SentenceCard(sentence: sentence, hasButtons: false, linksWork: false, isSmall: false, largest: 27 * scale)
+            .foregroundStyle(.white)
+            .environment(\.colorScheme, .dark)
+            // The wallpaper can have any colour, also white.
+            .shadow(color: .black.opacity(0.55), radius: 2.5 * scale, y: 1)
+            .shadow(color: .black.opacity(0.35), radius: 14 * scale)
     }
 }
 
