@@ -1,0 +1,111 @@
+import MACWidgetsCore
+import SwiftUI
+
+// Things that float over a page: the glass sheet (D-018), the confirmation dialog and the toast (D-035).
+
+public enum NoticeTiming {
+    /// How long quick feedback ("Final report deleted. Undo") stays before it fades.
+    public static let quickFeedback = 5.0
+}
+
+public extension View {
+    /// A floating glass sheet over this view (D-018): Esc or a click outside closes it.
+    func glassSheet<Content: View>(isPresented: Binding<Bool>, title: String, @ViewBuilder content: @escaping () -> Content) -> some View {
+        modifier(GlassSheetModifier(isPresented: isPresented, title: title, sheetContent: content))
+    }
+}
+
+private struct GlassSheetModifier<SheetContent: View>: ViewModifier {
+    @Binding var isPresented: Bool
+    let title: String
+    let sheetContent: () -> SheetContent
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.designAppearance) private var appearance
+    @FocusState private var focused: Bool
+
+    func body(content: Content) -> some View {
+        content.overlay {
+            ZStack {
+                if isPresented {
+                    Color.black.opacity(0.10)
+                        .contentShape(Rectangle())
+                        .onTapGesture { isPresented = false }
+                        .transition(.opacity)
+                    VStack(alignment: .leading, spacing: 16) {
+                        Text(title).designType(.headline).foregroundStyle(Color.token(.textPrimary, dark: appearance.dark))
+                        sheetContent()
+                    }
+                    .padding(24)
+                    .frame(minWidth: 420, maxWidth: 560)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .glass(.window, cornerRadius: RadiusToken.sheet.rawValue)
+                    .elevation(.e3)
+                    .focusable()
+                    .focused($focused)
+                    .onAppear { focused = true }
+                    .onExitCommand { isPresented = false }
+                    .accessibilityAddTraits(.isModal)
+                    .transition(reduceMotion ? .opacity : .scale(scale: 0.9).combined(with: .opacity))
+                }
+            }
+            .animation(isPresented ? .token(.pop, reduceMotion: reduceMotion)
+                                   : (reduceMotion ? .linear(duration: MotionTiming.reducedFade) : .designExit), value: isPresented)
+        }
+    }
+}
+
+/// The only kind of "Are you sure?" the app asks, for things that cannot be undone. Return and Esc both cancel.
+public struct ConfirmationContent: View {
+    let question: String
+    let actionTitle: String
+    let onConfirm: () -> Void
+    let onCancel: () -> Void
+    @Environment(\.designAppearance) private var appearance
+
+    public init(question: String, actionTitle: String, onConfirm: @escaping () -> Void, onCancel: @escaping () -> Void) {
+        self.question = question; self.actionTitle = actionTitle; self.onConfirm = onConfirm; self.onCancel = onCancel
+    }
+
+    public var body: some View {
+        VStack(alignment: .leading, spacing: 16) {
+            Text(question).designType(.body).foregroundStyle(Color.token(.textPrimary, dark: appearance.dark))
+            HStack(spacing: 8) {
+                Spacer(minLength: 0)
+                Button("Cancel", action: onCancel)
+                    .buttonStyle(CrystalButtonStyle(.secondary))
+                    .keyboardShortcut(.defaultAction)
+                // The destructive action has no keyboard shortcut: it only happens on purpose.
+                Button(actionTitle, action: onConfirm)
+                    .buttonStyle(CrystalButtonStyle(.destructive))
+            }
+        }
+        .onExitCommand(perform: onCancel)
+    }
+}
+
+/// A crystal pill with one line and at most one action; the window's fallback when Nimbus cannot speak (D-035).
+public struct Toast: View {
+    let message: String
+    let actionTitle: String?
+    let action: (() -> Void)?
+    @Environment(\.designAppearance) private var appearance
+
+    public init(_ message: String, actionTitle: String? = nil, action: (() -> Void)? = nil) {
+        self.message = message; self.actionTitle = actionTitle; self.action = action
+    }
+
+    public var body: some View {
+        HStack(spacing: 10) {
+            Text(message).designType(.body).foregroundStyle(Color.token(.textPrimary, dark: appearance.dark)).lineLimit(1)
+            if let actionTitle, let action {
+                Button(actionTitle, action: action).buttonStyle(CrystalButtonStyle(.primary, small: true))
+            }
+        }
+        .padding(.leading, 16)
+        .padding(.trailing, actionTitle == nil ? 16 : 8)
+        .padding(.vertical, 8)
+        .glass(.floating, cornerRadius: RadiusToken.pill.rawValue)
+        .elevation(.e4)
+        .accessibilityElement(children: .combine)
+    }
+}
