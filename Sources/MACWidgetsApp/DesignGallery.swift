@@ -69,6 +69,13 @@ struct DesignGalleryContent: View {
     @Environment(\.designTextSize) private var textSize
     @State private var backdrop = Backdrop.gradient
     @State private var moved: Set<String> = []
+    @State private var fieldText = "GATE exam"
+    @State private var dateText = "31 Feb"
+    @State private var showOnDesktop = true
+    @State private var hideWhileSharing = false
+    @State private var look = 2
+    @State private var water = 5
+    @State private var sheetOpen = false
 
     static func label(for size: TextSize) -> String {
         switch size {
@@ -91,6 +98,7 @@ struct DesignGalleryContent: View {
             section("Space, corners and icons") { shapes }
             section("Elevation") { elevation }
             section("Motion") { motion }
+            section("Components") { components }
         }
         .padding(32)
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -216,6 +224,64 @@ struct DesignGalleryContent: View {
             }
         }
         .padding(.vertical, 12)
+    }
+
+    private var components: some View {
+        VStack(alignment: .leading, spacing: 18) {
+            HStack(spacing: 10) {
+                Button("Start focus") {}.buttonStyle(CrystalButtonStyle(.primary))
+                Button("Cancel") {}.buttonStyle(CrystalButtonStyle(.secondary))
+                Button("Delete goal") {}.buttonStyle(CrystalButtonStyle(.destructive))
+                Button {} label: { Image(systemName: "plus") }.buttonStyle(CrystalButtonStyle(.icon)).accessibilityLabel("Add")
+                Button("Save") {}.buttonStyle(CrystalButtonStyle(.primary)).disabled(true)
+            }
+            HStack(spacing: 10) {
+                Button("Add") {}.buttonStyle(CrystalButtonStyle(.secondary, small: true))
+                Button("Save") {}.buttonStyle(CrystalButtonStyle(.primary)).buttonFeedback(.loading)
+                Button("Save") {}.buttonStyle(CrystalButtonStyle(.primary)).buttonFeedback(.success("Saved"))
+            }
+            HStack(alignment: .top, spacing: 16) {
+                CrystalField("Title", text: $fieldText).frame(width: 240)
+                CrystalField("Date", text: $dateText, error: "Pick a real date, like 7 Feb.").frame(width: 240)
+                CrystalField("Locked", text: .constant("Not editable")).disabled(true).frame(width: 200)
+            }
+            VStack(spacing: 8) {
+                Toggle("Show on desktop", isOn: $showOnDesktop).toggleStyle(CrystalToggleStyle())
+                Toggle("Hide while I share my screen", isOn: $hideWhileSharing).toggleStyle(CrystalToggleStyle())
+            }
+            .frame(width: 360)
+            HStack(spacing: 20) {
+                CrystalSegmented("Look", selection: $look, options: [(0, "Light"), (1, "Dark"), (2, "Automatic")]).frame(width: 280)
+                CrystalStepper("Water", value: $water, range: 0...8)
+            }
+            HStack(spacing: 8) {
+                ForEach(ChipTone.allCases, id: \.self) { CrystalChip(String(describing: $0), tone: $0) }
+            }
+            VStack(spacing: 8) {
+                componentRow("GATE", detail: "Sun, 7 Feb", chip: CrystalChip("47 days"))
+                componentRow("Final report", detail: "Sun, 27 Dec", chip: CrystalChip("5 days", tone: .urgent))
+            }
+            .frame(width: 480)
+            Toast("Final report deleted.", actionTitle: "Undo") {}
+            Button("Erase all data") { sheetOpen = true }.buttonStyle(CrystalButtonStyle(.destructive))
+        }
+        .frame(maxWidth: .infinity, minHeight: 440, alignment: .leading)
+        .glassSheet(isPresented: $sheetOpen, title: "Erase all data?") {
+            ConfirmationContent(question: "Your goals, habits and moods on this Mac will be gone.", actionTitle: "Erase all data",
+                                onConfirm: { sheetOpen = false }, onCancel: { sheetOpen = false })
+        }
+    }
+
+    private func componentRow(_ title: String, detail: String, chip: CrystalChip) -> some View {
+        HStack {
+            VStack(alignment: .leading, spacing: 2) {
+                Text(title).designType(.headline).foregroundStyle(primary)
+                Text(detail).designType(.callout).foregroundStyle(secondary)
+            }
+            Spacer()
+            chip
+        }
+        .row()
     }
 
     private var motion: some View {
