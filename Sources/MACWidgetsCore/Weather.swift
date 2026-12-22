@@ -5,6 +5,7 @@ public enum TemperatureUnit: String, Codable, CaseIterable, Sendable {
 
     public static var local: TemperatureUnit { Locale.current.measurementSystem == .us ? .fahrenheit : .celsius }
     public var symbol: String { self == .celsius ? "°C" : "°F" }
+    public var name: String { self == .celsius ? "Celsius" : "Fahrenheit" }
 }
 
 /// A city from the search of Open-Meteo, which uses GeoNames.
@@ -70,6 +71,8 @@ public enum WeatherProblem: Error, Equatable, Sendable {
 /// Words and a symbol for a WMO weather code, as Open-Meteo documents them.
 public struct WeatherCondition: Equatable, Sendable {
     public let name: String
+    /// False for a code that is not in the list. Its name does not fit into a sentence.
+    public let isKnown: Bool
     private let day: String
     private let night: String
 
@@ -98,6 +101,7 @@ public struct WeatherCondition: Equatable, Sendable {
         case 96, 97, 99: ("Thunderstorm with hail", "cloud.hail.fill", "cloud.hail.fill")
         default: ("Unknown weather", "thermometer.medium", "thermometer.medium")
         }
+        isKnown = day != "thermometer.medium"
     }
 
     public func symbol(isDay: Bool) -> String { isDay ? day : night }

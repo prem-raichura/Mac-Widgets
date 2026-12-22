@@ -115,9 +115,7 @@ struct MoonCard: View {
     }
 
     private func next(_ moon: Moon) -> String {
-        // From the full moon on, the next new moon is the one that comes first.
-        let towardsNew = !moon.isWaxing || moon.phase == .full, target = towardsNew ? moon.nextNew : moon.nextFull
-        let days = Day(entry.date).days(to: Day(target)), name = towardsNew ? "New moon" : "Full moon"
+        let (kind, days) = moon.upcoming(from: entry.date), name = kind == .new ? "New moon" : "Full moon"
         return switch days {
         case ...0: "\(name) today"
         case 1: "\(name) tomorrow"

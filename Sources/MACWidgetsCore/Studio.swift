@@ -161,6 +161,25 @@ public struct StudioSettings: Codable, Equatable, Sendable {
         if style.background != .photo { style.photo = nil }
         styles[kind.rawValue] = style == standardLook(kind) ? nil : style
     }
+    /// The switch "Cover behind the sentence" on the Music page. Nil where it would change nothing, or take a photo,
+    /// a colour or a theme away that somebody chose.
+    public var showsCoverBehindSentence: Bool? {
+        let look = styles[StudioKind.song.rawValue] ?? standardLook(.song)
+        guard look.layout == .sentence else { return nil }
+        return switch look.background {
+        case .cover: true
+        case .plain: false
+        case .gradient, .photo, .theme: nil
+        }
+    }
+
+    public mutating func setCoverBehindSentence(_ shows: Bool) {
+        guard showsCoverBehindSentence != nil else { return }
+        var look = styles[StudioKind.song.rawValue] ?? standardLook(.song)
+        look.background = shows ? .cover : .plain
+        setLook(look, for: .song)
+    }
+
     public mutating func resetLook(_ kind: StudioKind) { styles[kind.rawValue] = nil }
     public var photos: Set<UUID> { Set(styles.values.compactMap(\.photo)) }
     public mutating func pin(_ id: UUID?, for kind: StudioKind) { pins[kind.rawValue] = id }

@@ -161,9 +161,8 @@ public enum Sentences {
             return Sentence([chip, .words("in \(weather.place),"), .chip("\(high)° / \(low)°"), .words("today")])
         case .moon:
             let moon = Moon(at: date)
-            let towardsNew = !moon.isWaxing || moon.phase == .full
-            let left = Day(date).days(to: Day(towardsNew ? moon.nextNew : moon.nextFull))
-            let name = towardsNew ? "new moon" : "full moon"
+            let (kind, left) = moon.upcoming(from: date)
+            let name = kind == .new ? "new moon" : "full moon"
             guard left > 0 else { return Sentence([.chip(name.prefix(1).uppercased() + name.dropFirst()), .words("tonight")]) }
             return Sentence([.chip(moon.phase.name, after: ","), .words("\(name) in"), .chip(days(left))])
         case .focus:
