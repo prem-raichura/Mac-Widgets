@@ -53,15 +53,19 @@ public struct GlassMaterial: Equatable, Sendable {
             dark ? (RGBA(red: 22/255, green: 29/255, blue: 41/255, alpha: 0.78), RGBA(red: 22/255, green: 29/255, blue: 41/255, alpha: 0.78), 0, 1.0)
                  : (RGBA(red: 246/255, green: 249/255, blue: 253/255, alpha: 0.86), RGBA(red: 246/255, green: 249/255, blue: 253/255, alpha: 0.86), 0, 1.0)
         }
-        var material = GlassMaterial(top: top, bottom: bottom, floor: solidColor.opacity(0), rim: rim, highlight: highlight,
+        // Dark mode thickens toward the darkest colour (the base), so light text and the lifted blue and red still pass;
+        // the lighter solid colour cannot carry light accent text over a white backdrop.
+        let floorColor = dark ? ColorToken.base.value(dark: true) : solidColor
+        var material = GlassMaterial(top: top, bottom: bottom, floor: floorColor.opacity(0), rim: rim, highlight: highlight,
                                      blur: blur, saturation: saturation, rimWidth: rimWidth, isSolid: false)
         if let backdrop {
-            let primary = ColorToken.textPrimary.value(dark: dark), secondary = ColorToken.textSecondary.value(dark: dark)
+            let secondary = ColorToken.textSecondary.value(dark: dark)
+            let solidTexts = [ColorToken.textPrimary, .brandBlue, .urgentText].map { $0.value(dark: dark) }
             func readable(_ surface: RGBA) -> Bool {
-                RGBA.contrast(primary, surface) >= 4.5 && RGBA.contrast(secondary.over(surface), surface) >= 4.5
+                solidTexts.allSatisfy { RGBA.contrast($0, surface) >= 4.5 } && RGBA.contrast(secondary.over(surface), surface) >= 4.5
             }
             for step in 0...100 {
-                material.floor = solidColor.opacity(Double(step) / 100)
+                material.floor = floorColor.opacity(Double(step) / 100)
                 if readable(material.surfaceTop(over: backdrop)) && readable(material.surfaceBottom(over: backdrop)) { break }
             }
         }

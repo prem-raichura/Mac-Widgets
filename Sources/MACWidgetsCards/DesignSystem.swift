@@ -1,3 +1,4 @@
+import AppKit
 import MACWidgetsCore
 import SwiftUI
 
@@ -9,6 +10,9 @@ public extension Color {
     }
 
     static func token(_ token: ColorToken, dark: Bool) -> Color { Color(token.value(dark: dark)) }
+
+    /// The colour under every appearance setting (high-contrast glass darkens secondary text).
+    static func token(_ token: ColorToken, in appearance: DesignAppearance) -> Color { Color(token.value(in: appearance)) }
 }
 
 private struct TextSizeKey: EnvironmentKey { static let defaultValue = TextSize.standard }
@@ -73,7 +77,24 @@ private struct DesignTypeModifier: ViewModifier {
     @Environment(\.designTextSize) private var textSize
 
     func body(content: Content) -> some View {
-        content.font(.token(token, textSize: textSize)).lineSpacing(token.lineHeight(textSize) - token.size(textSize))
+        // SwiftUI adds line spacing on top of the font's own line height, so only the difference to the spec's
+        // line height is added between lines, and half of it above and below so one line is exactly that tall too.
+        let extra = max(0, token.lineHeight(textSize) - Self.naturalLineHeight(token, textSize))
+        return content.font(.token(token, textSize: textSize)).lineSpacing(extra).padding(.vertical, extra / 2)
+    }
+
+    /// The line height a rounded system font of this token and size has by itself.
+    static func naturalLineHeight(_ token: TypeToken, _ textSize: TextSize) -> Double {
+        let weight: NSFont.Weight = switch token.weight {
+        case .regular: .regular
+        case .medium: .medium
+        case .semibold: .semibold
+        case .bold: .bold
+        }
+        let size = token.size(textSize)
+        let system = NSFont.systemFont(ofSize: size, weight: weight)
+        let rounded = system.fontDescriptor.withDesign(.rounded).flatMap { NSFont(descriptor: $0, size: size) } ?? system
+        return NSLayoutManager().defaultLineHeight(for: rounded)
     }
 }
 

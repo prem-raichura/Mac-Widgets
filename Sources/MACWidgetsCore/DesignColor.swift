@@ -45,6 +45,15 @@ public struct RGBA: Equatable, Sendable {
 public enum ColorToken: CaseIterable, Sendable {
     case brandBlue, brandPeach, textPrimary, textSecondary, onAccent, onLift, urgent, warning, base
     case buttonTop, buttonBottom, destructiveTop, destructiveBottom
+    /// Red used as text (error lines): a shade deeper than `urgent` so it reaches 4.5:1 on every glass level.
+    case urgentText
+
+    /// The colour under every appearance setting: high-contrast glass makes secondary text darker (D-041).
+    public func value(in appearance: DesignAppearance) -> RGBA {
+        let plain = value(dark: appearance.dark)
+        guard self == .textSecondary, appearance.highContrastGlass else { return plain }
+        return plain.opacity(appearance.dark ? 0.90 : 0.88)
+    }
 
     public func value(dark: Bool) -> RGBA {
         let (light, night): (UInt32, UInt32) = switch self {
@@ -60,6 +69,7 @@ public enum ColorToken: CaseIterable, Sendable {
         case .buttonBottom: (0x46659A, 0x86A0CF)
         case .destructiveTop: (0xC05244, 0xE57D6D)
         case .destructiveBottom: (0xB8483A, 0xE0705F)
+        case .urgentText: (0xB04537, 0xE68676)
         }
         return RGBA(hex: dark ? night : light, alpha: self == .textSecondary ? 0.72 : 1)
     }
