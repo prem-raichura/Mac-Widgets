@@ -31,6 +31,75 @@ struct SettingRow<Control: View>: View {
     }
 }
 
+/// A switch in a row of its own, with a quiet line under it when it needs one.
+struct SettingToggle: View {
+    let title: String
+    @Binding var isOn: Bool
+    let note: String?
+    @Environment(\.designAppearance) private var appearance
+
+    init(_ title: String, isOn: Binding<Bool>, note: String? = nil) {
+        self.title = title
+        self._isOn = isOn
+        self.note = note
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Toggle(title, isOn: $isOn).toggleStyle(CrystalToggleStyle())
+            if let note { QuietText(note) }
+        }
+        .row()
+    }
+}
+
+/// The name of a group of rows.
+struct RowCaption: View {
+    let title: String
+    @Environment(\.designAppearance) private var appearance
+
+    init(_ title: String) { self.title = title }
+
+    var body: some View {
+        Text(title).designType(.caption).foregroundStyle(Color.token(.textSecondary, in: appearance)).padding(.top, 12).accessibilityAddTraits(.isHeader)
+    }
+}
+
+struct QuietText: View {
+    let text: String
+    @Environment(\.designAppearance) private var appearance
+
+    init(_ text: String) { self.text = text }
+
+    var body: some View {
+        Text(text).designType(.callout).foregroundStyle(Color.token(.textSecondary, in: appearance)).fixedSize(horizontal: false, vertical: true)
+    }
+}
+
+/// One of many choices, in a menu behind a button that says the present one.
+struct ChoiceMenu<Value: Hashable>: View {
+    let title: String
+    @Binding var selection: Value
+    let options: [(value: Value, name: String)]
+
+    init(_ title: String, selection: Binding<Value>, options: [(value: Value, name: String)]) {
+        self.title = title
+        self._selection = selection
+        self.options = options
+    }
+
+    var body: some View {
+        let name = options.first { $0.value == selection }?.name ?? ""
+        Menu {
+            Picker(title, selection: $selection) { ForEach(options, id: \.value) { Text($0.name).tag($0.value) } }.pickerStyle(.inline).labelsHidden()
+        } label: {
+            Text("\(name) \(Image(systemName: "chevron.down"))").lineLimit(1)
+        }
+        .menuIndicator(.hidden).menuStyle(.button).crystalButton(.secondary, small: true).fixedSize()
+        .accessibilityLabel("\(title), \(name)")
+    }
+}
+
 /// How much of the session or break is over.
 struct ProgressLine: View {
     let fraction: Double

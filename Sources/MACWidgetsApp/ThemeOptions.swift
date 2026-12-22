@@ -20,7 +20,7 @@ struct ThemeOptions: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
-            caption("Show it")
+            RowCaption("Show it")
             place(.app, "In this window")
             place(.widgets, "On widgets", note: "Widgets with a style of their own keep it.")
             place(.desktop, isSky ? "In the sky of the desktop" : "Falling on the desktop")
@@ -29,7 +29,7 @@ struct ThemeOptions: View {
             if current.skyPalette == nil, current != .none { scenes }
             SettingRow("Picture for another Mac") { Button("Save picture…", action: savePicture).crystalButton(.secondary, small: true).disabled(current == .none) }
             if let problem { RowNote(line: LiveLine(problem, isProblem: true)) { _ in } }
-            caption("Movement")
+            RowCaption("Movement")
             SettingRow(isSky ? "Brightness" : "Amount") {
                 CrystalSlider(isSky ? "Brightness" : "Amount", value: Binding(get: { intensity ?? vibe.intensity }, set: { intensity = $0 }), in: VibeSettings.intensityRange)
                     .frame(width: 200)
@@ -40,16 +40,12 @@ struct ThemeOptions: View {
             }
             .onDisappear(perform: saveIntensity)
             toggle("Move on battery too", isOn: \.movesOnBattery, note: "Motion always rests in Low Power Mode and with Reduce Motion.")
-            caption("Seasons and festivals")
+            RowCaption("Seasons and festivals")
             SettingRow("Seasons of") {
                 CrystalSegmented("Seasons of", selection: binding(\.hemisphere), options: [(.north, "The north"), (.south, "The south")]).fixedSize()
             }
-            VStack(alignment: .leading, spacing: 2) {
-                Toggle("Festivals on their days", isOn: Binding(get: { vibe.festivals }, set: { on in model.update { $0.studio.vibe.setAllFestivals(on) } }))
-                    .toggleStyle(CrystalToggleStyle())
-                note("A festival’s picture replaces your theme on its days. Choose single ones in the strip. Moving dates are known to \(String(Festival.lastKnownYear)), for New Delhi.")
-            }
-            .row()
+            SettingToggle("Festivals on their days", isOn: Binding(get: { vibe.festivals }, set: { on in model.update { $0.studio.vibe.setAllFestivals(on) } }),
+                          note: "A festival’s picture replaces your theme on its days. Choose single ones in the strip. Moving dates are known to \(String(Festival.lastKnownYear)), for New Delhi.")
             HStack {
                 Spacer(minLength: 0)
                 Button("Done") { model.closeEditor() }.crystalButton(.primary).keyboardShortcut(.defaultAction).focused($onDone)
@@ -60,32 +56,16 @@ struct ThemeOptions: View {
         .background { Button("Close") { model.closeEditor() }.keyboardShortcut(.cancelAction).focusable(false).opacity(0).accessibilityHidden(true) }
     }
 
-    private func caption(_ title: String) -> some View {
-        Text(title).designType(.caption).foregroundStyle(Color.token(.textSecondary, in: appearance)).padding(.top, 8).accessibilityAddTraits(.isHeader)
-    }
-
-    private func note(_ text: String) -> some View {
-        Text(text).designType(.callout).foregroundStyle(Color.token(.textSecondary, in: appearance)).fixedSize(horizontal: false, vertical: true)
-    }
-
     private func binding<Value>(_ path: WritableKeyPath<VibeSettings, Value>) -> Binding<Value> {
         Binding(get: { vibe[keyPath: path] }, set: { value in model.update { $0.studio.vibe[keyPath: path] = value } })
     }
 
-    private func toggle(_ title: String, isOn path: WritableKeyPath<VibeSettings, Bool>, note text: String) -> some View {
-        VStack(alignment: .leading, spacing: 2) {
-            Toggle(title, isOn: binding(path)).toggleStyle(CrystalToggleStyle())
-            note(text)
-        }
-        .row()
+    private func toggle(_ title: String, isOn path: WritableKeyPath<VibeSettings, Bool>, note: String) -> some View {
+        SettingToggle(title, isOn: binding(path), note: note)
     }
 
-    private func place(_ place: VibeSettings.Place, _ title: String, note text: String? = nil) -> some View {
-        VStack(alignment: .leading, spacing: 2) {
-            Toggle(title, isOn: Binding(get: { vibe.shows(place) }, set: { on in model.update { $0.studio.vibe.set(place, shown: on) } })).toggleStyle(CrystalToggleStyle())
-            if let text { note(text) }
-        }
-        .row()
+    private func place(_ place: VibeSettings.Place, _ title: String, note: String? = nil) -> some View {
+        SettingToggle(title, isOn: Binding(get: { vibe.shows(place) }, set: { on in model.update { $0.studio.vibe.set(place, shown: on) } }), note: note)
     }
 
     /// The hills behind the seasons.

@@ -14,8 +14,8 @@ struct MACWidgetsApp: App {
             MenuView(model: delegate.model, updates: delegate.updates, songs: delegate.songs, openEditor: delegate.openEditor)
                 .environment(delegate.focus)
         } label: {
-            Image(nsImage: Self.menuBarIcon)
-                .accessibilityLabel("MAC Widgets")
+            Image(nsImage: delegate.model.hasUnseenNotice ? Self.iconWithDot : Self.menuBarIcon)
+                .accessibilityLabel(delegate.model.hasUnseenNotice ? "MAC Widgets, something new" : "MAC Widgets")
         }
         .menuBarExtraStyle(.window)
         .commands {
@@ -65,6 +65,21 @@ struct MACWidgetsApp: App {
         image.isTemplate = true
         return image
     }()
+
+    /// A notice waits in the panel (D-035). Only a coloured image can have a peach dot, so the logo takes the colour of
+    /// the menu bar's text itself.
+    private static let iconWithDot = NSImage(size: NSSize(width: 18, height: 18), flipped: false) { area in
+        menuBarIcon.draw(in: area)
+        NSColor.labelColor.set()
+        area.fill(using: .sourceAtop)
+        let dot = NSRect(x: 11.5, y: 11.5, width: 6.5, height: 6.5)
+        NSGraphicsContext.current?.compositingOperation = .clear
+        NSBezierPath(ovalIn: dot.insetBy(dx: -1.2, dy: -1.2)).fill()
+        NSGraphicsContext.current?.compositingOperation = .sourceOver
+        NSColor(red: 0xE0 / 255, green: 0x91 / 255, blue: 0x6B / 255, alpha: 1).setFill()
+        NSBezierPath(ovalIn: dot).fill()
+        return true
+    }
 }
 
 @MainActor
@@ -103,6 +118,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
     private var editor: EditorWindow?
 
     private var receivedLink = false
+    private var toldGitHub: GitHubAccount.State?, toldVersion: AppVersion?
 
     /// Before any link arrives: widget buttons that change something carry this Mac's key. Made once, after which
     /// the widgets draw again to get it.
@@ -123,6 +139,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
         floatingTimer.start()
         petScreen.start()
         followDock()
+        followNews()
         UNUserNotificationCenter.current().delegate = self
         updates.start()
         reminders.start()
@@ -144,6 +161,47 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
             desktop.update(vibe, rules: motion.rules.allowing(battery: vibe.movesOnBattery), today: model.today)
         } onChange: { [weak self] in
             Task { @MainActor in self?.followDesktop() }
+        }
+    }
+
+    /// What needs somebody (D-035). The pages say it too, so nothing depends on a bubble.
+    private func followNews() {
+        model.openNotice = { [unowned self] action in
+            switch action {
+            case .github: model.show(.github)
+            case .update: model.show(.settings)
+            case .undo: return
+            }
+            openEditor()
+        }
+        followGitHub()
+        followUpdates()
+    }
+
+    /// The state is read apart from the notices: watched together, sending one away would bring it back.
+    private func followGitHub() {
+        let state = withObservationTracking { gitHub.state } onChange: { [weak self] in
+            Task { @MainActor in self?.followGitHub() }
+        }
+        guard state != toldGitHub else { return }
+        toldGitHub = state
+        switch state {
+        case .needsAccess: model.say(Notice(text: "GitHub needs access again.", action: .github, stays: true))
+        case .needsReconnect: model.say(Notice(text: "GitHub needs you to sign in again.", action: .github, stays: true))
+        case .off, .waiting, .connected: model.clearNotices(.github)
+        }
+    }
+
+    private func followUpdates() {
+        let version = withObservationTracking { updates.available } onChange: { [weak self] in
+            Task { @MainActor in self?.followUpdates() }
+        }
+        guard version != toldVersion else { return }
+        toldVersion = version
+        if let version {
+            model.say(Notice(text: "Version \(version.description) is ready.", action: .update, stays: true))
+        } else {
+            model.clearNotices(.update)
         }
     }
 

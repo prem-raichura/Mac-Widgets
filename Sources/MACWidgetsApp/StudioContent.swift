@@ -20,7 +20,7 @@ struct StudioContent: View {
         case .goal1, .goal2, .goal3: chooser("Date", data.dateGoals, \.title, automatic: "By their order")
         case .heatmap:
             chooser("Date", data.dateGoals, \.title, automatic: "The first one")
-            note("It also leads on Today and in the menu bar.")
+            QuietText("It also leads on Today and in the menu bar.")
         case .study: study
         case .streak, .calendar: chooser("Habit", data.habits, \.title, automatic: "The first one")
         case .habitMap: chooser("Habit", data.habits, \.title, automatic: "All habits")
@@ -31,13 +31,9 @@ struct StudioContent: View {
             line("Sign-in and targets") { Button("Open GitHub") { model.show(.github) }.crystalButton(.secondary, small: true) }
         case .greeting:
             CrystalField("Name", text: Binding(get: { draft.settings.greetingName ?? "" }, set: { draft.settings.greetingName = $0 }), prompt: "Your first name")
-            note("Shown after “hi”. It stays on this Mac.")
+            QuietText("Shown after “hi”. It stays on this Mac.")
         case .song, .weather, .moon, .focus, .moods, .today, .list, .deadlines, .year: EmptyView()
         }
-    }
-
-    private func note(_ text: String) -> some View {
-        Text(text).designType(.callout).foregroundStyle(Color.token(.textSecondary, in: appearance)).fixedSize(horizontal: false, vertical: true)
     }
 
     private func line(_ title: String, @ViewBuilder control: () -> some View) -> some View {
@@ -52,7 +48,7 @@ struct StudioContent: View {
     @ViewBuilder private func chooser<Item: Identifiable>(_ label: String, _ items: [Item], _ title: KeyPath<Item, String>, automatic: String) -> some View where Item.ID == UUID {
         let pin = draft.settings.pin(for: kind)
         if items.isEmpty {
-            note("Add a \(label.lowercased()) first. This widget then shows it.")
+            QuietText("Add a \(label.lowercased()) first. This widget then shows it.")
         } else {
             line(label) {
                 let name = items.first { $0.id == pin }?[keyPath: title] ?? automatic
@@ -78,7 +74,7 @@ struct StudioContent: View {
         }
         Toggle("Count today as well", isOn: setting(\.study.includeToday)).toggleStyle(CrystalToggleStyle())
         Toggle("Show study days on Today", isOn: setting(\.showStudy)).toggleStyle(CrystalToggleStyle())
-        note("Only the chosen days count, up to the day before the date.")
+        QuietText("Only the chosen days count, up to the day before the date.")
     }
 
     @ViewBuilder private var weekly: some View {

@@ -223,6 +223,10 @@ struct PetSenses {
         // Animation steps are capped. Input timing and cooldowns use real elapsed seconds.
         contextTime = senses.uptime?() ?? time
         updateVisibility()
+        if model.cheers != cheers {
+            cheers = model.cheers
+            celebrate()
+        }
         let preferences = model.data.pet
         mind.personality = preferences.personality
         applyPreferences(preferences)
@@ -415,6 +419,33 @@ struct PetSenses {
         start(PetPlan(activity: quietContext ? .petted : .fallBackPlayfully, seconds: 1.2, direction: plan.direction, speed: 1))
     }
 
+    /// The celebrations of the model that Nimbus has seen.
+    private var cheers = 0
+
+    /// A little hop for something big (D-038). With Reduce Motion, or while somebody focuses, the words are enough.
+    private func celebrate() {
+        let focuses = model.data.pet.quietFocus && signals?.isFocusing == true
+        guard visible, !held, !model.data.pet.quietMode, !focuses, !senses.reduceMotion(), front != .presentation else { return }
+        let isMinimal = model.data.pet.personality == .minimal
+        start(PetPlan(activity: isMinimal ? .wave : .hop, seconds: isMinimal ? 1.5 : 1.2, direction: plan.direction, speed: 1))
+    }
+
+    var isAsleep: Bool { [.sleep, .nap, .dream].contains(showing) }
+
+    /// Hidden, asleep, in Quiet mode or over a presentation, somebody else has to tell the news (D-035).
+    var presence: NimbusPresence {
+        NimbusPresence(speaks: visible && !isAsleep && !model.data.pet.quietMode && front != .presentation, isAsleep: isAsleep, feeling: mind.feeling)
+    }
+
+    /// "Call Nimbus" on its page: it wakes, comes to the window if it can, and waves.
+    func call(to window: CGRect) {
+        guard visible, !held else { return }
+        let wave = PetPlan(activity: .wave, seconds: 1.5, direction: plan.direction, speed: 1)
+        start(wave)
+        settingsOpened(at: window)
+        if trip != nil { followUps = [wave] }
+    }
+
     // MARK: Inside
 
     private var quiet: PetSignals {
@@ -605,7 +636,7 @@ struct PetSenses {
         let focusing = signals?.isFocusing ?? false
         for event in events { mind.nudge(event) }
         guard front != .presentation, !model.data.pet.quietMode else { return }
-        let allowed = events.filter { !front.quiet || PetPriority.of($0) >= .system || $0 == .focusStarted || $0 == .bedtime }
+        let allowed = events.filter { !$0.isOnlyFelt }.filter { !front.quiet || PetPriority.of($0) >= .system || $0 == .focusStarted || $0 == .bedtime }
         let plans = allowed.compactMap { brain.react(to: $0, quietFocus: model.data.pet.quietFocus, focusing: focusing, personality: mind.personality) }
         guard let first = plans.first else { return }
         start(first)

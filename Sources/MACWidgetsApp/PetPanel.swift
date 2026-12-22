@@ -48,9 +48,11 @@ import SceneKit
     /// An Entrance was drawn last time: one more picture ends it cleanly.
     private var wasEntering = false
     private var sleepGate = PetSleepGate()
+    private let bubble: NimbusBubble
 
     init(model: AppModel, controller: PetController, openPetPage: @escaping () -> Void) {
         self.model = model; self.controller = controller; self.openPetPage = openPetPage
+        bubble = NimbusBubble(model: model)
     }
 
     func start() {
@@ -150,6 +152,7 @@ import SceneKit
             shownOn = home; shownCover = []
         }
         Self.show(controller.visible, panel: panel, view: view, outline: debug?.layer)
+        model.nimbusIs(controller.presence)
         guard controller.visible else { hideOverlay(); return }
         // The view shows about 1.75 times Nimbus's height; its feet sit a fifth of the way up.
         let side = controller.size * 1.75, feet = controller.body.position
@@ -158,6 +161,7 @@ import SceneKit
         // Clicks reach Nimbus only where Nimbus is.
         let pointer = controller.pointerPosition ?? NSEvent.mouseLocation
         let body = Self.bodyRect(feet: feet, size: controller.size, hold: controller.held ? .held : controller.body.hold)
+        bubble.follow(body, on: panel.frame)
         let cover = controller.held ? [] : controller.cover
         let passThrough = !controller.held && !Self.takesClick(at: pointer, body: body, cover: cover)
         if panel.ignoresMouseEvents != passThrough { panel.ignoresMouseEvents = passThrough }
@@ -276,6 +280,7 @@ import SceneKit
         workspace.addObserver(self, selector: #selector(appLaunched(_:)), name: NSWorkspace.didLaunchApplicationNotification, object: nil)
         workspace.addObserver(self, selector: #selector(appQuit(_:)), name: NSWorkspace.didTerminateApplicationNotification, object: nil)
         NotificationCenter.default.addObserver(self, selector: #selector(petPageOpened(_:)), name: PetScreen.petPageOpened, object: nil)
+        NotificationCenter.default.addObserver(self, selector: #selector(called(_:)), name: PetScreen.called, object: nil)
         workspace.addObserver(self, selector: #selector(spaceChanged), name: NSWorkspace.activeSpaceDidChangeNotification, object: nil)
         workspace.addObserver(self, selector: #selector(frontChanged(_:)), name: NSWorkspace.didActivateApplicationNotification, object: nil)
         frontChanged(nil)
@@ -290,12 +295,17 @@ import SceneKit
 
     private func hideOverlay() {
         view?.isHidden = true
+        bubble.hide()
         debug?.layer.removeFromSuperlayer()
         debug = nil; cpuMark = nil; debugAge = 0
         for panel in panels.values { panel.ignoresMouseEvents = true }
     }
 
-    @objc private func locked() { controller.setLocked(true); hideOverlay() }
+    @objc private func locked() {
+        controller.setLocked(true)
+        model.nimbusIs(NimbusPresence())
+        hideOverlay()
+    }
     /// An app (one with a window and a Dock icon, not this one) opened or quit.
     @objc private func appLaunched(_ note: Notification) { if Self.isOtherApp(note) { controller.notice(.appLaunched) } }
     @objc private func appQuit(_ note: Notification) { if Self.isOtherApp(note) { controller.notice(.appQuit) } }
@@ -306,6 +316,8 @@ import SceneKit
     /// Vibe › Pet opened: Nimbus goes to have a look.
     static let petPageOpened = Notification.Name("MACWidgets.petPageOpened")
     @objc private func petPageOpened(_ note: Notification) { if let frame = (note.object as? NSValue)?.rectValue { controller.settingsOpened(at: frame) } }
+    static let called = Notification.Name("MACWidgets.nimbusCalled")
+    @objc private func called(_ note: Notification) { if let frame = (note.object as? NSValue)?.rectValue { controller.call(to: frame) } }
     /// Another desktop: Nimbus disappears at once (no old picture on the new desktop) and comes back with its Entrance.
     @objc private func spaceChanged() { controller.spaceChanged(); if controller.entranceFrame != nil { view?.isHidden = true } }
     @objc private func unlocked() { controller.setLocked(false) }

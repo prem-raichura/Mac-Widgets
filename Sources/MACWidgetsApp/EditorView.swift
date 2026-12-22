@@ -76,6 +76,7 @@ struct EditorView: View {
         .environment(\.designIsSeen, fog.isSeen)
         .onGeometryChange(for: Double.self) { $0.size.width } action: { width = $0 }
         .onAppear { model.refreshToday() }
+        .onChange(of: fog.isSeen, initial: true) { model.windowIsSeen = fog.isSeen }
     }
 }
 

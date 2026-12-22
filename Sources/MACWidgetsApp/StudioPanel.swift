@@ -58,12 +58,8 @@ struct StudioPanel: View {
             CrystalSlider("Spacing", value: look(\.spacing), in: 0.06...0.35)
         case .motion:
             CrystalSegmented("Motion", selection: look(\.motion), options: WidgetLook.Motion.allCases.map { ($0, $0.rawValue.capitalized) })
-            if reduceMotion { note("Reduce Motion is on, so nothing moves.") }
+            if reduceMotion { QuietText("Reduce Motion is on, so nothing moves.") }
         }
-    }
-
-    private func note(_ text: String) -> some View {
-        Text(text).designType(.callout).foregroundStyle(Color.token(.textSecondary, in: appearance)).fixedSize(horizontal: false, vertical: true)
     }
 
     @ViewBuilder private var background: some View {
@@ -74,7 +70,7 @@ struct StudioPanel: View {
         }), options: surfaces.map { ($0, $0.title) })
         if let photoProblem { RowNote(line: LiveLine(photoProblem, isProblem: true)) { _ in } }
         if current == .photo {
-            if !hasPhoto { note("The photo is gone. Choose another one.") }
+            if !hasPhoto { QuietText("The photo is gone. Choose another one.") }
             CrystalSegmented("Crop", selection: look(\.position), options: [(.start, "Start"), (.center, "Center"), (.end, "End")])
             Button("Choose photo…", action: choosePhoto).crystalButton(.secondary, small: true)
         }

@@ -160,10 +160,12 @@ public struct Toast: View {
     let message: String
     let actionTitle: String?
     let action: (() -> Void)?
+    /// Sends away a notice that would stay.
+    let dismiss: (() -> Void)?
     @Environment(\.designAppearance) private var appearance
 
-    public init(_ message: String, actionTitle: String? = nil, action: (() -> Void)? = nil) {
-        self.message = message; self.actionTitle = actionTitle; self.action = action
+    public init(_ message: String, actionTitle: String? = nil, action: (() -> Void)? = nil, dismiss: (() -> Void)? = nil) {
+        self.message = message; self.actionTitle = actionTitle; self.action = action; self.dismiss = dismiss
     }
 
     public var body: some View {
@@ -172,13 +174,14 @@ public struct Toast: View {
             if let actionTitle, let action {
                 Button(actionTitle, action: action).crystalButton(.primary, small: true)
             }
+            if let dismiss { Button("Later", action: dismiss).crystalButton(.secondary, small: true) }
         }
         .padding(.leading, 16)
-        .padding(.trailing, actionTitle == nil ? 16 : 8)
+        .padding(.trailing, actionTitle == nil && dismiss == nil ? 16 : 8)
         .padding(.vertical, 8)
         .glass(.floating, cornerRadius: RadiusToken.pill.rawValue)
         .elevation(.e4)
-        .accessibilityElement(children: .combine)
+        .accessibilityElement(children: .contain)
         // Notices are announced (D-041), like the prototype's role="status".
         .onAppear { AccessibilityNotification.Announcement(message).post() }
     }

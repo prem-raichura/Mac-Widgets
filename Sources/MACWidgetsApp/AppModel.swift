@@ -16,8 +16,19 @@ final class AppModel {
     /// Who gets the keyboard now that the sheet has closed. Nil while one is open.
     private(set) var focusReturn: EditorOpener?
     @ObservationIgnored private var opener = EditorOpener.add
-    /// One line at the bottom of the window, for a few seconds.
-    private(set) var notice: Notice?
+    private(set) var notices = NoticeBoard()
+    /// Nimbus on the desktop, as its window tells it.
+    private(set) var nimbus = NimbusPresence()
+    /// Whether anybody can see the window now.
+    var windowIsSeen = false
+    /// Notices that somebody has seen in the menu bar panel.
+    private var seenInMenuBar: Set<Notice.ID> = []
+    /// Goes up when Nimbus should celebrate.
+    private(set) var cheers = 0
+    @ObservationIgnored private var lastCheer: Date?
+    @ObservationIgnored private var celebrated: Set<String> = []
+    /// Opens what a notice is about.
+    @ObservationIgnored var openNotice: (Notice.Action) -> Void = { _ in }
     @ObservationIgnored private var removal: Removal?
     /// The styles on the Widgets page.
     let style = StudioDraft()
@@ -137,7 +148,6 @@ final class AppModel {
         show(.widgets)
     }
 
-    /// `quietly` is for changes that nobody made by hand. They must not interrupt anyone when they fail.
     /// Where Nimbus was at the last lock or sleep. Its own file: saving it reloads no widgets.
     var petMemory: PetMemory? { store.loadPetMemory() }
     func keepPetMemory(_ memory: PetMemory) { try? store.savePetMemory(memory); saveFavourites() }
@@ -176,6 +186,7 @@ final class AppModel {
         update(quietly: true) { $0.studio.greetingName = Greeting.firstName(from: fullName) }
     }
 
+    /// `quietly` is for changes that nobody made by hand. They must not interrupt anyone when they fail.
     @discardableResult
     func update(quietly: Bool = false, _ change: (inout AppData) -> Void) -> Bool {
         var next = data
@@ -188,9 +199,11 @@ final class AppModel {
         }
         do {
             try store.save(next)
+            let win = Win.first(from: data, to: next, on: today)
             data = next
             style.follow(next.studio)
             reloadWidgets()
+            if let win { celebrate(win) }
             return true
         } catch {
             if !quietly { alert("The change was not saved", error.localizedDescription) }
@@ -216,6 +229,15 @@ final class AppModel {
 
     func showPet() {
         update { $0.pet.hiddenUntil = nil }
+    }
+
+    /// Brings Nimbus back, whatever hides it.
+    func bringPetBack() {
+        update {
+            $0.pet.roams = true
+            $0.pet.hiddenUntil = nil
+            $0.pet.hidesWhileSharing = false
+        }
     }
 
     func toggle(_ id: Habit.ID, on day: Day) {
@@ -266,6 +288,51 @@ final class AppModel {
         alert.messageText = title
         alert.informativeText = text
         alert.runModal()
+    }
+}
+
+/// What the app tells, and who tells it (D-035).
+extension AppModel {
+    /// The one that shows now.
+    var notice: Notice? { notices.shown }
+    var noticePlace: NoticePlace? { notice.map { .of($0, nimbusSpeaks: nimbus.speaks, windowIsSeen: windowIsSeen) } }
+    /// The menu bar icon then has a dot.
+    var hasUnseenNotice: Bool { notice.map { noticePlace == .menuBar && !seenInMenuBar.contains($0.id) } ?? false }
+
+    func nimbusIs(_ presence: NimbusPresence) { if nimbus != presence { nimbus = presence } }
+
+    func say(_ notice: Notice) { notices.add(notice) }
+
+    func clearNotices(_ action: Notice.Action) { notices.clear(action) }
+
+    func endNotice(_ id: Notice.ID) {
+        if notices.quick?.id == id { removal = nil }
+        notices.end(id)
+    }
+
+    func act(on notice: Notice) {
+        guard let action = notice.action else { return }
+        if action == .undo { return undoDelete() }
+        endNotice(notice.id)
+        openNotice(action)
+    }
+
+    func menuBarOpened() { if let notice { seenInMenuBar.insert(notice.id) } }
+
+    /// Quick news has then been read. In the panel no clock runs for it.
+    func menuBarClosed() {
+        if let quick = notices.quick, seenInMenuBar.contains(quick.id) { endNotice(quick.id) }
+    }
+
+    /// Nimbus celebrates once in ten minutes. What comes sooner is only told.
+    private func celebrate(_ win: Win) {
+        guard celebrated.insert(win.id).inserted else { return }
+        let date = now(), isFree = lastCheer.map { date.timeIntervalSince($0) >= Win.pause } ?? true
+        if isFree {
+            lastCheer = date
+            cheers += 1
+        }
+        say(Notice(text: win.text, isQuiet: !isFree))
     }
 }
 
@@ -332,23 +399,17 @@ extension AppModel {
         var removed: Removal?
         guard update({ removed = $0.remove(id) }), let removed else { return }
         closeEditor()
-        show(Notice(text: "\(Notice.name(removed.title)) deleted.", canUndo: true), undoing: removed)
+        show(Notice(text: "\(Notice.name(removed.title)) deleted.", action: .undo), undoing: removed)
     }
 
     func undoDelete() {
         guard let removal, update({ $0.restore(removal) }) else { return }
         self.removal = nil
-        notice = nil
-    }
-
-    func endNotice(_ id: Notice.ID) {
-        guard notice?.id == id else { return }
-        notice = nil
-        removal = nil
+        notices.clear(.undo)
     }
 
     private func show(_ notice: Notice, undoing removal: Removal?) {
-        self.notice = notice
+        notices.add(notice)
         self.removal = removal
     }
 

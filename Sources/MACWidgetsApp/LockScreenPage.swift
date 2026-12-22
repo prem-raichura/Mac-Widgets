@@ -49,9 +49,9 @@ struct LockScreenPage: View {
             }
             .arrives(2)
             Group {
-                caption("Screen saver")
+                RowCaption("Screen saver")
                 screenSaver
-                caption("While your Mac is locked")
+                RowCaption("While your Mac is locked")
                 toggle("Show all this", isOn: \.isOn, note: "The app has to be running. Control-Command-Q locks your Mac.")
                 LoginToggle().toggleStyle(CrystalToggleStyle()).row()
             }
@@ -79,20 +79,8 @@ struct LockScreenPage: View {
         undo?.setActionName("Lock Screen Change")
     }
 
-    private func caption(_ title: String) -> some View {
-        Text(title).designType(.caption).foregroundStyle(Color.token(.textSecondary, in: appearance)).padding(.top, 16).accessibilityAddTraits(.isHeader)
-    }
-
-    private func quiet(_ text: String) -> some View {
-        Text(text).designType(.callout).foregroundStyle(Color.token(.textSecondary, in: appearance)).fixedSize(horizontal: false, vertical: true)
-    }
-
-    private func toggle(_ title: String, isOn path: WritableKeyPath<LockScreenSettings, Bool>, note text: String? = nil) -> some View {
-        VStack(alignment: .leading, spacing: 2) {
-            Toggle(title, isOn: Binding(get: { settings[keyPath: path] }, set: { on in change { $0[keyPath: path] = on } })).toggleStyle(CrystalToggleStyle())
-            if let text { quiet(text) }
-        }
-        .row()
+    private func toggle(_ title: String, isOn path: WritableKeyPath<LockScreenSettings, Bool>, note: String? = nil) -> some View {
+        SettingToggle(title, isOn: Binding(get: { settings[keyPath: path] }, set: { on in change { $0[keyPath: path] = on } }), note: note)
     }
 
     // MARK: The chosen widget
@@ -114,7 +102,7 @@ struct LockScreenPage: View {
                     }
                     Button("Remove") { change { $0.remove(item.kind) } }.crystalButton(.secondary, small: true)
                 } else {
-                    quiet(hint)
+                    QuietText(hint)
                 }
                 Spacer(minLength: 0)
                 if settings.layout == .calm, settings.canTidyUp { Button("Tidy up") { change { $0.tidyUp() } }.crystalButton(.secondary, small: true).help("Line up all widgets in the middle") }
@@ -167,15 +155,11 @@ struct LockScreenPage: View {
     }
 
     @ViewBuilder private var music: some View {
-        VStack(alignment: .leading, spacing: 2) {
-            Toggle("Music", isOn: Binding(get: { settings.widgets.contains(.song) }, set: { on in
-                var fits = true
-                change { if on { fits = $0.add(.song) } else { $0.remove(.song) } }
-                if !fits { note = "Your lock screen is full. Make a widget smaller or remove one." }
-            }))
-            .toggleStyle(CrystalToggleStyle())
-        }
-        .row()
+        SettingToggle("Music", isOn: Binding(get: { settings.widgets.contains(.song) }, set: { on in
+            var fits = true
+            change { if on { fits = $0.add(.song) } else { $0.remove(.song) } }
+            if !fits { note = "Your lock screen is full. Make a widget smaller or remove one." }
+        }))
         if settings.widgets.contains(.song) { toggle("Music buttons", isOn: \.hasMusicButtons, note: "Anybody near your Mac can use them.") }
     }
 
@@ -183,8 +167,7 @@ struct LockScreenPage: View {
         toggle("Snow", isOn: \.hasSnow, note: settings.hasSnow ? rest.map { "The snow is resting \($0)." } : nil)
         if settings.hasSnow {
             // The same setting as in the theme options.
-            Toggle("Move on battery too", isOn: Binding(get: { vibe.movesOnBattery }, set: { on in model.update { $0.studio.vibe.movesOnBattery = on } }))
-                .toggleStyle(CrystalToggleStyle()).row()
+            SettingToggle("Move on battery too", isOn: Binding(get: { vibe.movesOnBattery }, set: { on in model.update { $0.studio.vibe.movesOnBattery = on } }))
         }
     }
 
@@ -199,10 +182,10 @@ struct LockScreenPage: View {
                     } art: { ThemeArt(.snow, scene: scene, day: model.today) }
                 }
             }
-            if settings.hasPicture { quiet("It becomes the wallpaper of every desktop too, as long as all this is shown.") }
+            if settings.hasPicture { QuietText("It becomes the wallpaper of every desktop too, as long as all this is shown.") }
             if let problem = keeper?.problem { RowNote(line: LiveLine(problem, isProblem: true)) { _ in } }
             if !settings.hasPicture, MacWallpaper().scene(of: wallpaper) != nil {
-                quiet("To get your old wallpaper back, choose it in System Settings > Wallpaper.")
+                QuietText("To get your old wallpaper back, choose it in System Settings > Wallpaper.")
             }
         }
         .row()

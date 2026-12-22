@@ -25,7 +25,7 @@ struct PageContent: View {
                     case .music: SongsPage(model: model, songs: songs)
                     case .weather: WeatherPage(model: model)
                     case .focus: FocusPage(model: model)
-                    case .nimbus: PetPage(model: model, gitHub: gitHub)
+                    case .nimbus: PetPage(model: model)
                     case .moods: MoodsPage(model: model)
                     case .lockScreen: LockScreenPage(model: model, gitHub: gitHub, songs: songs, rest: rest)
                     case .themes: ThemesPage(model: model, rest: rest)
