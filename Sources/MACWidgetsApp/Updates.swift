@@ -1,7 +1,6 @@
 import AppKit
 import MACWidgetsCore
 import Observation
-import SwiftUI
 import UserNotifications
 
 /// How this copy of the app got here, because each way has its own command for an update.
@@ -33,7 +32,6 @@ final class Updates {
     enum Outcome: Equatable { case current, available(AppVersion), failed }
 
     private(set) var available: AppVersion?
-    private var hidden: AppVersion?
     /// Also kept here, in case it cannot be saved.
     @ObservationIgnored private var announced: AppVersion?
 
@@ -56,10 +54,6 @@ final class Updates {
         let real = (Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String).flatMap(AppVersion.init)
         return pretended ?? real ?? AppVersion("0.0.0")!
     }
-
-    var isBannerShown: Bool { available != nil && available != hidden }
-    func hideBanner() { hidden = available }
-    func showBanner() { hidden = nil }
 
     /// Built here and never taken from an answer, so that it cannot lead anywhere else.
     var page: URL? { available.flatMap { URL(string: "https://github.com/prem-raichura/Mac-Widgets/releases/tag/v\($0)") } }
@@ -142,76 +136,5 @@ enum UpdateNotice {
         content.body = "Click to see what is new and how to update."
         content.categoryIdentifier = category
         try? await center.add(UNNotificationRequest(identifier: "update-\(version)", content: content, trigger: nil))
-    }
-}
-
-/// Both ways of hearing about a new version. The notification can be off while the app still shows its line.
-struct UpdateSwitches: View {
-    let updates: Updates
-    private var model: AppModel { updates.model }
-    @Environment(\.openURL) private var openURL
-    @State private var isBlocked = false
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            Toggle(isOn: Binding(get: { model.data.checksForUpdates }, set: { updates.setChecking($0) })) {
-                SwitchLabel("Tell me about updates", symbol: "arrow.down.circle")
-            }
-            if model.data.checksForUpdates {
-                Toggle(isOn: Binding(get: { model.data.notifiesAboutUpdates }, set: changeNotifications)) {
-                    SwitchLabel("With a notification", symbol: "bell")
-                }
-                .padding(.leading, 26)
-                if isBlocked, model.data.notifiesAboutUpdates {
-                    HStack {
-                        Text("macOS blocks it.").font(.callout).foregroundStyle(.quiet)
-                        Button("Open settings") { openURL(UpdateNotice.settings) }.controlSize(.small)
-                    }
-                    .padding(.leading, 26)
-                }
-            }
-        }
-    }
-
-    private func changeNotifications(_ on: Bool) {
-        guard model.update({ $0.notifiesAboutUpdates = on }), on else { return }
-        Task { isBlocked = await !UpdateNotice.isAllowed() }
-    }
-}
-
-/// One line with everything an update needs. Shown in the window and, shorter, in the menu bar panel.
-struct UpdateBanner: View {
-    let updates: Updates
-    var isCompact = false
-    @Environment(\.openURL) private var openURL
-    @State private var copied = false
-
-    var body: some View {
-        if let version = updates.available {
-            let method = InstallMethod()
-            let layout = isCompact ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8)) : AnyLayout(HStackLayout(spacing: 12))
-            layout {
-                HStack(spacing: 8) {
-                    Image(systemName: "arrow.down.circle.fill").foregroundStyle(.planner).accessibilityHidden(true)
-                    Text(copied ? "Copied. \(method.place)" : "Version \(version.description) is available.")
-                        .fontWeight(.medium).fixedSize(horizontal: false, vertical: true)
-                }
-                if !isCompact { Spacer(minLength: 0) }
-                HStack(spacing: 8) {
-                    Button("What’s new") { if let page = updates.page { openURL(page) } }
-                    Button("Copy update command") {
-                        NSPasteboard.general.clearContents()
-                        copied = NSPasteboard.general.setString(method.command, forType: .string)
-                    }
-                    .help(method.command)
-                    if !isCompact {
-                        Button("Later", systemImage: "xmark") { updates.hideBanner() }.labelStyle(.iconOnly).buttonStyle(.plain)
-                            .frame(width: 24, height: 24).contentShape(Rectangle()).help("Later")
-                    }
-                }
-            }
-            .font(.system(size: 13))
-            .padding(.horizontal, isCompact ? 0 : 16).padding(.vertical, isCompact ? 0 : 8)
-        }
     }
 }

@@ -194,25 +194,3 @@ struct SongButtons: View {
         .disabled(songs.isPlayerGone)   // Nobody would play, or another player with another song.
     }
 }
-
-/// One line for the menu bar panel.
-struct SongLine: View {
-    let songs: SongWatcher
-    @State private var cover: CGImage?
-
-    var body: some View {
-        if let song = songs.song {
-            HStack(spacing: 10) {
-                SongCover(picture: cover, side: 36, style: SongCover.Style(songs.model.data.studio.vibe, in: .app, on: songs.model.today))
-                VStack(alignment: .leading, spacing: 1) {
-                    Text(song.title).fontWeight(.medium).lineLimit(1)
-                    if let artist = song.artist { Text(artist).font(.callout).foregroundStyle(.quiet).lineLimit(1) }
-                }
-                .accessibilityElement(children: .combine)
-                Spacer(minLength: 0)
-                SongButtons(songs: songs, size: 13)
-            }
-            .task(id: song.cover) { cover = songs.model.cover(song) }
-        }
-    }
-}

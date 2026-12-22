@@ -44,10 +44,19 @@ final class FloatingTimer {
     /// Follows the settings and the timer from now on.
     func start() {
         withObservationTracking {
+            resize(for: model.data.appearance.textSize)
             show(Self.isShown(model.data))
         } onChange: { [weak self] in
             Task { @MainActor in self?.start() }
         }
+    }
+
+    /// Another text size makes another pill. Its left top corner stays.
+    private func resize(for textSize: TextSize) {
+        guard let panel, let view = panel.contentView else { return }
+        view.layoutSubtreeIfNeeded()
+        let size = view.fittingSize, top = panel.frame.maxY
+        if size != panel.frame.size { panel.setFrame(NSRect(x: panel.frame.minX, y: top - size.height, width: size.width, height: size.height), display: true) }
     }
 
     private func show(_ isShown: Bool) {
@@ -78,7 +87,7 @@ final class FloatingTimer {
     }
 
     private func makePanel() -> TimerPanel {
-        let panel = TimerPanel(content: TimerPill(model: model, focus: focus, open: open) { [weak self] in self?.panel })
+        let panel = TimerPanel(content: TimerPill(model: model, focus: focus, open: open) { [weak self] in self?.panel }.modifier(AppLook(model: model)))
         moves = NotificationCenter.default.addObserver(forName: NSWindow.didMoveNotification, object: panel, queue: .main) { [weak self] _ in
             MainActor.assumeIsolated {
                 guard let self, let panel = self.panel, panel.isVisible else { return }
@@ -155,7 +164,7 @@ private struct TimerPill: View {
                     .focusable(false)   // This panel never has the keyboard.
             }
             .padding(.leading, 16).padding(.trailing, 8).padding(.vertical, 8)
-            .frame(width: 252)
+            .frame(width: 252 * data.appearance.textSize.rawValue)
             .contentShape(Capsule())
             .accessibilityElement(children: .contain)
             .accessibilityLabel("\(what), \(time) left\(timer.isPaused ? ", paused" : "")")

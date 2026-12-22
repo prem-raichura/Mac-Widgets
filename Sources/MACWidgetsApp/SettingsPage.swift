@@ -1,61 +1,112 @@
+import AppKit
 import MACWidgetsCards
 import MACWidgetsCore
 import SwiftUI
 
-/// The settings of the app itself. For now the switches of the menu bar panel; the full page comes with D-028.
+/// The settings of the app itself, in one page of short groups (D-028).
 struct SettingsPage: View {
     let model: AppModel
     let updates: Updates
     @State private var isChecking = false
     @State private var answer: String?
+    @State private var isBlocked = false
+    @State private var copied = false
+    @Environment(\.openURL) private var openURL
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 28) {
-            group("General") {
-                LoginToggle(fillsWidth: true)
-                Toggle(isOn: Binding(get: { model.data.runsInBackground }, set: { on in model.update { $0.runsInBackground = on } })) {
-                    SwitchLabel("Run in background", symbol: "dock.arrow.down.rectangle")
+        VStack(alignment: .leading, spacing: 8) {
+            Group {
+                RowCaption("General").padding(.top, -12)
+                LoginToggle()
+                SettingToggle("Run in background", isOn: binding(\.runsInBackground), note: "Without a window, the app leaves the Dock and stays in the menu bar.")
+            }
+            .arrives(0)
+            Group {
+                RowCaption("Appearance")
+                SettingRow("Colours") {
+                    CrystalSegmented("Colours", selection: binding(\.appearance.scheme), options: AppearanceSettings.Scheme.allCases.map { ($0, $0.name) }).fixedSize()
                 }
-                if model.data.runsInBackground {
-                    Text("When you close the window, the app leaves the Dock and stays in the menu bar.")
-                        .designType(.callout).foregroundStyle(.quiet).fixedSize(horizontal: false, vertical: true)
+                SettingRow("Text size") {
+                    CrystalSegmented("Text size", selection: binding(\.appearance.textSize), options: [(.smaller, "Smaller"), (.standard, "Default"), (.larger, "Larger"), (.largest, "Largest")]).fixedSize()
+                }
+                SettingToggle("High-contrast glass", isOn: binding(\.appearance.highContrastGlass), note: "Solid surfaces with darker text and edges.")
+            }
+            .arrives(1)
+            Group {
+                RowCaption("Notifications")
+                SettingToggle("New versions", isOn: Binding(get: { model.data.notifiesAboutUpdates }, set: changeNotifications))
+                    .disabled(!model.data.checksForUpdates)
+                if isBlocked, model.data.notifiesAboutUpdates {
+                    SettingRow("macOS blocks notifications") { Button("Open settings") { openURL(UpdateNotice.settings) }.crystalButton(.secondary, small: true) }
+                }
+                SettingToggle("End of a focus session", isOn: binding(\.focusSettings.notifies))
+            }
+            .arrives(2)
+            Group {
+                RowCaption("Privacy")
+                SettingRow("Your data", note: "Everything stays on this Mac. Only what you switch on is sent: your city’s position for the weather, and requests to GitHub.") {
+                    Button("Show in Finder") { NSWorkspace.shared.activateFileViewerSelecting([Store().fileURL]) }.crystalButton(.secondary, small: true)
+                }
+                SettingRow("Accessibility access", note: "Only Nimbus can use it, for positions of the Dock and the text cursor.") {
+                    Button(model.data.pet.seesSystem ? "On, open Nimbus" : "Off, open Nimbus") { model.show(.nimbus) }.crystalButton(.secondary, small: true)
                 }
             }
-            group("Updates") {
-                UpdateSwitches(updates: updates)
-                HStack(spacing: 12) {
-                    Button("Check for updates", action: check)
-                        .crystalButton(.secondary)
-                        .buttonFeedback(isChecking ? .loading : .none)
-                        .disabled(isChecking)
-                    Text(answer ?? "Version \(updates.current.description)").designType(.callout).foregroundStyle(.quiet)
+            .arrives(3)
+            Group {
+                RowCaption("Updates")
+                if let version = updates.available { newVersion(version) }
+                SettingToggle("Look for updates every day", isOn: Binding(get: { model.data.checksForUpdates }, set: { updates.setChecking($0) }))
+                SettingRow(answer ?? "Version \(updates.current.description)") {
+                    Button("Check now", action: check).crystalButton(.secondary, small: true).buttonFeedback(isChecking ? .loading : .none)
                 }
             }
+            .arrives(4)
+            Group {
+                RowCaption("About")
+                SettingRow("MAC Widgets \(updates.current.description)", note: "By Prem Raichura. Free and open, under the MIT licence.") {
+                    Button("View on GitHub") { openURL(URL(string: "https://github.com/prem-raichura/Mac-Widgets")!) }.crystalButton(.secondary, small: true)
+                }
+            }
+            .arrives(5)
         }
-        .designType(.body)
-        .toggleStyle(CrystalToggleStyle())
-        .frame(maxWidth: .infinity, alignment: .leading)
     }
 
-    private func group(_ title: String, @ViewBuilder content: () -> some View) -> some View {
-        VStack(alignment: .leading, spacing: 12) {
-            Text(title).designType(.headline).accessibilityAddTraits(.isHeader)
-            content()
+    private func newVersion(_ version: AppVersion) -> some View {
+        let method = InstallMethod()
+        return SettingRow("Version \(version.description) is ready", note: copied ? "Copied. \(method.place)" : "Copy the command, then paste it into Terminal.") {
+            HStack(spacing: 8) {
+                Button("What’s new") { if let page = updates.page { openURL(page) } }.crystalButton(.secondary, small: true)
+                Button("Copy update command") {
+                    NSPasteboard.general.clearContents()
+                    copied = NSPasteboard.general.setString(method.command, forType: .string)
+                    if copied { AccessibilityNotification.Announcement("Copied. \(method.place)").post() }
+                }
+                .crystalButton(.primary, small: true).help(method.command)
+            }
+            .fixedSize()
         }
+    }
+
+    private func binding<Value>(_ path: WritableKeyPath<AppData, Value>) -> Binding<Value> {
+        Binding(get: { model.data[keyPath: path] }, set: { value in model.update { $0[keyPath: path] = value } })
+    }
+
+    private func changeNotifications(_ on: Bool) {
+        guard model.update({ $0.notifiesAboutUpdates = on }), on else { return }
+        Task { isBlocked = await !UpdateNotice.isAllowed() }
     }
 
     private func check() {
+        guard !isChecking else { return }
         isChecking = true
         Task {
             switch await updates.check() {
-            case .available:
-                updates.showBanner()
-                answer = nil
+            case .available: answer = nil
             case .current: answer = "You have the newest version, \(updates.current.description)."
             case .failed: answer = "GitHub could not be reached. Try again later."
             }
             isChecking = false
-            AccessibilityNotification.Announcement(answer ?? "A new version is available.").post()
+            AccessibilityNotification.Announcement(answer ?? "A new version is ready.").post()
         }
     }
 }

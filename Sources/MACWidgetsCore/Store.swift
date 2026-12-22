@@ -13,6 +13,7 @@ public struct AppData: Codable, Equatable, Sendable {
     public var focusSettings = FocusSettings()
     public var focusTimer = FocusTimer()
     public var pet = PetSettings()
+    public var appearance = AppearanceSettings()
     /// "yyyy-MM-dd" to a mood from 1 to 5. Read through mood(on:).
     public internal(set) var moodLog: [String: Int] = [:]
     /// A notification in the evening of days without a mood.
@@ -46,6 +47,7 @@ public struct AppData: Codable, Equatable, Sendable {
         focusSettings = (try? values.decode(FocusSettings.self, forKey: .focusSettings)) ?? FocusSettings()
         focusTimer = (try? values.decode(FocusTimer.self, forKey: .focusTimer)) ?? FocusTimer()
         pet = (try? values.decode(PetSettings.self, forKey: .pet)) ?? PetSettings()
+        appearance = (try? values.decode(AppearanceSettings.self, forKey: .appearance)) ?? AppearanceSettings()
         moodLog = Self.readMoodLog(values, key: .moodLog)
         remindsOfMood = (try? values.decode(Bool.self, forKey: .remindsOfMood)) ?? false
         checksForUpdates = (try? values.decode(Bool.self, forKey: .checksForUpdates)) ?? true

@@ -11,8 +11,9 @@ struct MACWidgetsApp: App {
 
     var body: some Scene {
         MenuBarExtra {
-            MenuView(model: delegate.model, updates: delegate.updates, songs: delegate.songs, openEditor: delegate.openEditor)
+            MenuView(model: delegate.model, songs: delegate.songs, openEditor: delegate.openEditor)
                 .environment(delegate.focus)
+                .modifier(AppLook(model: delegate.model))
         } label: {
             Image(nsImage: delegate.model.hasUnseenNotice ? Self.iconWithDot : Self.menuBarIcon)
                 .accessibilityLabel(delegate.model.hasUnseenNotice ? "MAC Widgets, something new" : "MAC Widgets")
@@ -140,6 +141,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
         petScreen.start()
         followDock()
         followNews()
+        followAppearance()
         UNUserNotificationCenter.current().delegate = self
         updates.start()
         reminders.start()
@@ -161,6 +163,18 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
             desktop.update(vibe, rules: motion.rules.allowing(battery: vibe.movesOnBattery), today: model.today)
         } onChange: { [weak self] in
             Task { @MainActor in self?.followDesktop() }
+        }
+    }
+
+    /// The colours somebody chose for the app. The lock screen and pages with a theme keep their own.
+    private func followAppearance() {
+        let scheme = withObservationTracking { model.data.appearance.scheme } onChange: { [weak self] in
+            Task { @MainActor in self?.followAppearance() }
+        }
+        NSApp.appearance = switch scheme {
+        case .automatic: nil
+        case .light: NSAppearance(named: .aqua)
+        case .dark: NSAppearance(named: .darkAqua)
         }
     }
 
@@ -230,7 +244,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
         let alert = NSAlert()
         switch await updates.check() {
         case .available:
-            updates.showBanner()
+            model.show(.settings)
             return openEditor()
         case .current:
             alert.messageText = "You have the newest version"
@@ -252,7 +266,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
             switch target {
             case .page(.moods): model.askAboutToday()
             case .page(let page): model.show(page)
-            case .update: updates.showBanner()
+            case .update: model.show(.settings)
             }
             openEditor()
         }

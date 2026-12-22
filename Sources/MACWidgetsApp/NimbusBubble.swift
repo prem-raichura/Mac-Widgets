@@ -25,7 +25,7 @@ final class NimbusBubble {
         if shown != notice {
             shown = notice
             state.leaves = false
-            let view = NSHostingView(rootView: BubbleView(notice: notice, model: model, state: state))
+            let view = NSHostingView(rootView: BubbleView(notice: notice, model: model, state: state).modifier(AppLook(model: model)))
             panel.contentView = view
             panel.setContentSize(view.fittingSize)
         }
@@ -90,14 +90,15 @@ private struct BubbleView: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     static let shadow = EdgeInsets(top: 20, leading: 26, bottom: 30, trailing: 26)
-    static let tail = 8.0, padding = 14.0, widest = 260.0
+    nonisolated static let tail = 8.0
+    static let padding = 14.0, widest = 260.0
 
     /// The words set the width, up to the widest bubble. A hosting view alone would ask for one endless line.
     private var width: Double {
         let size = TypeToken.body.size(textSize), font = NSFont.systemFont(ofSize: size, weight: .regular)
         let rounded = font.fontDescriptor.withDesign(.rounded).flatMap { NSFont(descriptor: $0, size: size) } ?? font
         let line = (notice.text as NSString).size(withAttributes: [.font: rounded]).width.rounded(.up) + 2
-        return min(max(line, 90), Self.widest - 2 * Self.padding)
+        return min(max(line, 90), Self.widest * textSize.rawValue - 2 * Self.padding)
     }
 
     var body: some View {

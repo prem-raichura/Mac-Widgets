@@ -43,7 +43,7 @@ struct PetSenses {
          uptime: (() -> Double)? = nil,
          lowPower: @escaping () -> Bool = { ProcessInfo.processInfo.isLowPowerModeEnabled },
          thermal: @escaping () -> Int = { ProcessInfo.processInfo.thermalState.rawValue },
-         dark: @escaping () -> Bool = { MainActor.assumeIsolated { NSApplication.shared.effectiveAppearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua } }) {
+         dark: @escaping () -> Bool = { UserDefaults.standard.string(forKey: "AppleInterfaceStyle") == "Dark" }) {   // The Mac's, not the app's own choice.
         self.awaySeconds = awaySeconds; self.battery = battery; self.pointer = pointer; self.scan = scan ?? PetSenses.readScan
         if scan == nil {
             displays = PetSenses.readDisplays

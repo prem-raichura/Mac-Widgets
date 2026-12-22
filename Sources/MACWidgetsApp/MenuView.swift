@@ -1,332 +1,300 @@
+import MACWidgetsCards
 import MACWidgetsCore
 import SwiftUI
 
+/// The panel of the menu bar: what matters most, and a tile for each thing to do (D-027).
 struct MenuView: View {
     let model: AppModel
-    let updates: Updates
     let songs: SongWatcher
     let openEditor: () -> Void
-    @State private var contentHeight: CGFloat = 180
+    @FocusState private var focused: Int?
+    @Environment(FocusController.self) private var focus: FocusController?
+    @Environment(\.designAppearance) private var appearance
+
+    private enum Tile: Identifiable {
+        case habit(Habit), focus, number(NumberGoal), theme, song(Song)
+
+        var id: String {
+            switch self {
+            case .habit(let habit): habit.id.uuidString
+            case .number(let goal): goal.id.uuidString
+            case .focus: "focus"
+            case .theme: "theme"
+            case .song: "song"
+            }
+        }
+    }
+
+    private var tiles: [Tile] {
+        let shown = MenuTiles(model.data)
+        return shown.habits.map(Tile.habit) + [.focus] + shown.numberGoals.map(Tile.number) + [.theme] + (songs.song.map { [.song($0)] } ?? [])
+    }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 16) {
-            if updates.available != nil {
-                UpdateBanner(updates: updates, isCompact: true)
-                Divider()
-            }
-            if songs.song != nil {
-                SongLine(songs: songs)
-                Divider()
-            }
-            FocusLine(model: model)
-            PetLine(model: model)
-            Divider()
-            ScrollView {
-                VStack(alignment: .leading, spacing: 18) {
-                    if let goal = model.data.mainGoal {
-                        HStack(alignment: .center, spacing: 20) {
-                            GoalFigure(goal: goal, today: model.today, size: 46, shortDate: true).fixedSize()
-                            GoalSquares(goal: goal, today: model.today, anchor: .trailing).frame(height: 66)
-                                .environment(\.widgetLook, model.data.studio.look(.heatmap, themed: false))
-                        }
-                        Divider()
-                    }
-                    if !model.data.habits.isEmpty {
-                        VStack(alignment: .leading, spacing: 12) {
-                            SectionHeading(title: "Habits")
-                            ForEach(model.data.habits) { HabitToggle(habit: $0, model: model) }
-                        }
-                    }
-                    if !model.data.numberGoals.isEmpty {
-                        VStack(alignment: .leading, spacing: 12) {
-                            SectionHeading(title: "Numbers")
-                            ForEach(model.data.numberGoals) { NumberControl(goal: $0, model: model) }
-                        }
-                    }
-                    if model.data.habits.isEmpty && model.data.numberGoals.isEmpty {
-                        Text("Add habits and number goals to update them from here.").foregroundStyle(.quiet)
-                            .fixedSize(horizontal: false, vertical: true)
+        let tiles = tiles, textSize = model.data.appearance.textSize
+        VStack(alignment: .leading, spacing: 10) {
+            if let notice = model.notice { NoticeLine(notice: notice, model: model) }
+            Text(MenuTiles.status(model.data, on: model.today)).designType(.headline).foregroundStyle(Color.token(.textPrimary, in: appearance)).lineLimit(1)
+                .accessibilityAddTraits(.isHeader)
+            Grid(horizontalSpacing: 8, verticalSpacing: 8) {
+                let small = songs.song == nil ? tiles.count : tiles.count - 1
+                ForEach(0..<(small + 1) / 2, id: \.self) { row in
+                    GridRow {
+                        place(tiles, row * 2, in: small)
+                        place(tiles, row * 2 + 1, in: small)
                     }
                 }
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { contentHeight = $0 }
+                if small < tiles.count { GridRow { place(tiles, small, in: tiles.count).gridCellColumns(2) } }
             }
-            .scrollBounceBehavior(.basedOnSize)
-            .frame(height: min(420, contentHeight))
-            Divider()
-            let vibe = model.data.studio.vibe
-            let festivalsOnly = vibe.theme == .none && vibe.festivals
-            let theme = vibe.theme == .none ? (festivalsOnly ? vibe.theme(on: model.today) : VibeTheme.snow) : vibe.theme(on: model.today)
-            let name = festivalsOnly ? "Festivals" : theme.name
-            Group {
-                Toggle(isOn: place(.desktop)) { SwitchLabel("\(name) on the desktop", symbol: theme.symbol) }
-                Toggle(isOn: place(.wallpaper)) { SwitchLabel("\(name) as wallpaper", symbol: "photo") }
-                VStack(alignment: .leading, spacing: 6) {
-                    Toggle(isOn: Binding(get: { model.data.runsInBackground },
-                                         set: { on in model.update { $0.runsInBackground = on } })) {
-                        SwitchLabel("Run in background", symbol: "dock.arrow.down.rectangle")
-                    }
-                    if model.data.runsInBackground {
-                        Text("When you close the window, the app leaves the Dock and stays here.")
-                            .font(.callout).foregroundStyle(.quiet).fixedSize(horizontal: false, vertical: true)
-                    }
-                }
-                LoginToggle(fillsWidth: true)
-                UpdateSwitches(updates: updates)
-            }
-            .toggleStyle(.switch).controlSize(.small)
             HStack {
                 Button("Open MAC Widgets") {
                     model.show(.today)
                     openEditor()
                 }
+                .crystalButton(.secondary, small: true)
                 Spacer()
-                Button("Quit") { NSApp.terminate(nil) }
+                Button("Quit") { NSApp.terminate(nil) }.crystalButton(.secondary, small: true)
             }
-            .buttonStyle(.glass)
+            .padding(.top, 2)
         }
-        .font(.system(size: 13))
-        .padding(18)
-        .frame(width: 330)
-        .onAppear { model.refreshToday() }
+        .padding(14)
+        .frame(width: 312 * textSize.rawValue)
+        .background { WindowGlass() }
+        .onAppear {
+            model.refreshToday()
+            model.menuBarOpened()
+            focused = 0
+        }
+        .onDisappear { model.menuBarClosed() }
     }
 
-    private func place(_ place: VibeSettings.Place) -> Binding<Bool> {
-        Binding(get: { model.data.studio.vibe.shows(place) }, set: { on in model.update { $0.studio.vibe.set(place, shown: on) } })
+    @ViewBuilder private func place(_ tiles: [Tile], _ index: Int, in count: Int) -> some View {
+        if index < count {
+            tile(tiles[index])
+                .focused($focused, equals: index)
+                .onKeyPress(.leftArrow) { move(tiles, by: (-1, 0)) }
+                .onKeyPress(.rightArrow) { move(tiles, by: (1, 0)) }
+                .onKeyPress(.upArrow) { move(tiles, by: (0, -1)) }
+                .onKeyPress(.downArrow) { move(tiles, by: (0, 1)) }
+        } else {
+            Color.clear.gridCellUnsizedAxes([.horizontal, .vertical])
+        }
+    }
+
+    private func move(_ tiles: [Tile], by step: (column: Int, row: Int)) -> KeyPress.Result {
+        guard let focused else { return .ignored }
+        self.focused = MenuTiles.move(from: focused, by: step, count: tiles.count, endsWide: songs.song != nil)
+        return .handled
+    }
+
+    // MARK: Tiles
+
+    @ViewBuilder private func tile(_ tile: Tile) -> some View {
+        switch tile {
+        case .habit(let habit):
+            let today = model.today, isDone = habit.doneDays.contains(today)
+            MenuTile(title: habit.title, state: isDone ? "Done" : "Not yet", isOn: isDone, spoken: isDone ? "Done" : "Not done") { model.toggle(habit.id, shownAsToday: today) }
+        case .focus: focusTile
+        case .number(let goal): NumberTile(goal: goal, model: model)
+        case .theme:
+            let vibe = model.data.studio.vibe, name = vibe.theme(on: model.today).name
+            let state = vibe.theme == .automatic ? "Automatic, \(name)" : vibe.theme == .none ? "None" : vibe.theme.name
+            MenuTile(title: "Theme", state: state, isOn: false, spoken: state) { model.update { $0.studio.vibe.theme = ThemeShelf.next(after: vibe.theme) } }
+                .help("Next theme")
+        case .song(let song): SongTile(song: song, songs: songs)
+        }
+    }
+
+    private var focusTile: some View {
+        let data = model.data
+        return TimelineView(CountdownSchedule(end: data.focusTimer.endsAt)) { _ in
+            let timer = data.focusTimer.settled(at: model.date, settings: data.focusSettings), runs = timer.phase != .idle && !timer.isPaused
+            let time = FocusLines.clock(timer, data.focusSettings, at: model.date)
+            let state = timer.phase == .idle ? "\(data.focusSettings.focusMinutes) min" : timer.isPaused ? "Paused, \(time)" : time
+            MenuTile(title: timer.phase == .rest ? "Break" : "Focus", state: state, isOn: runs, spoken: state) { focus?.perform(.toggle) }
+                .help(timer.phase == .idle ? "Start focus" : timer.isPaused ? "Go on" : "Pause")
+        }
     }
 }
 
-/// Icons of different widths, with all texts starting at the same place.
-struct SwitchLabel: View {
-    let text: String
-    let symbol: String
+/// The text size and contrast that somebody chose in Settings. It goes around a view, whose own colours follow it too.
+struct AppLook: ViewModifier {
+    let model: AppModel
 
-    init(_ text: String, symbol: String) {
-        self.text = text
-        self.symbol = symbol
+    func body(content: Content) -> some View {
+        let settings = model.data.appearance
+        content.environment(\.designTextSize, settings.textSize).environment(\.highContrastGlass, settings.highContrastGlass)
     }
+}
+
+/// A notice at the top of the panel, for when nobody could tell it, and for the keyboard.
+private struct NoticeLine: View {
+    let notice: Notice
+    let model: AppModel
+    @Environment(\.designAppearance) private var appearance
 
     var body: some View {
         HStack(spacing: 8) {
-            Image(systemName: symbol).frame(width: 18).accessibilityHidden(true)
-            Text(text)
+            Circle().fill(Color.token(.brandPeach, in: appearance)).frame(width: 8, height: 8).accessibilityHidden(true)
+            Text(notice.text).designType(.callout).foregroundStyle(Color.token(.textPrimary, in: appearance)).fixedSize(horizontal: false, vertical: true)
+            Spacer(minLength: 0)
+            NoticeButtons(notice: notice, model: model)
         }
-        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(.vertical, 8).padding(.horizontal, 10)
+        .glass(.reading, cornerRadius: RadiusToken.row.rawValue)
     }
 }
 
-struct HabitToggle: View {
-    let habit: Habit
-    let model: AppModel
+/// The glass of a tile, dusk blue while it is on.
+private struct TileGlass: ViewModifier {
+    let isOn: Bool
+    let isFocused: Bool
+    @Environment(\.designAppearance) private var appearance
 
-    var body: some View {
-        let today = model.today
-        let done = habit.doneDays.contains(today)
-        let streak = habit.streak(on: today)
-        Button {
-            model.toggle(habit.id, shownAsToday: today)
-        } label: {
-            HStack(spacing: 10) {
-                Image(systemName: done ? "checkmark.circle.fill" : "circle")
-                    .font(.system(size: 17)).foregroundStyle(done ? .planner : .quiet)
-                Text(habit.title).lineLimit(1)
-                Spacer(minLength: 8)
-                Text(streak.days).monospacedDigit().foregroundStyle(.quiet).fixedSize()
-            }
-            .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
-        .accessibilityLabel(habit.title)
-        .accessibilityValue("\(done ? "Done" : "Pending"), \(streak) day streak")
-        .help(done ? "Undo today’s check-in" : "Mark done today")
-    }
-}
-
-struct NumberControl: View {
-    let goal: NumberGoal
-    let model: AppModel
-    /// The text as typed, while the number is being edited. Each valid number in it is saved at once.
-    @State private var draft: String?
-    @FocusState private var focused: Bool
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            HStack(alignment: .firstTextBaseline, spacing: 5) {
-                Text(goal.title).lineLimit(1)
-                Spacer(minLength: 6)
-                current
-                Text("of \(goal.target.short)").foregroundStyle(.quiet).fixedSize()
-            }
-            HStack(spacing: 6) {
-                Button("Subtract one from \(goal.title)", systemImage: "minus") { adjust(-1) }
-                    .disabled(goal.current <= 0)
-                Meter(goal.fraction)
-                Button("Add one to \(goal.title)", systemImage: "plus") { adjust(1) }
-            }
-            .buttonStyle(StepButtonStyle())
-        }
-        .monospacedDigit()
-        .help(goal.note(on: model.today))
-    }
-
-    // A text field only after a click: windows give the keyboard to their first text field,
-    // and a stray key would then change the number.
-    @ViewBuilder private var current: some View {
-        if let draft {
-            TextField("Current number", text: Binding(
-                get: { draft },
-                set: {
-                    self.draft = $0
-                    model.setCurrent(typed: $0, for: goal.id)
-                }))
-                .labelsHidden().textFieldStyle(.plain).multilineTextAlignment(.trailing)
-                .focused($focused)
-                .onAppear { focused = true }
-                .onSubmit { self.draft = nil }
-                .onChange(of: focused) { if !focused { self.draft = nil } }
-                .frame(width: CGFloat(min(max(draft.count, 2), 9)) * 9)
-                .modifier(NumberBox())
-        } else {
-            Button {
-                draft = goal.current.formatted(.number.grouping(.never).precision(.significantDigits(1...17)))
-            } label: {
-                Text(goal.current.short).modifier(NumberBox())
-            }
-            .buttonStyle(.plain)
-            .accessibilityLabel("\(goal.title), \(goal.current.short). Change")
-        }
-    }
-
-    private func adjust(_ amount: Double) {
-        draft = nil
-        model.setCurrent(goal.current + amount, for: goal.id)
-    }
-}
-
-/// The grey box around a number that can be changed. All of it can be clicked.
-private struct NumberBox: ViewModifier {
     func body(content: Content) -> some View {
+        let shape = RoundedRectangle(cornerRadius: RadiusToken.tile.rawValue, style: .continuous), look = ButtonLook.button(.primary, .normal, in: appearance)
         content
-            .frame(minWidth: 18)
-            .padding(.horizontal, 5).padding(.vertical, 3)
-            .background(.primary.opacity(0.06), in: .rect(cornerRadius: 5))
-            .contentShape(Rectangle())
+            .padding(.vertical, 9).padding(.horizontal, 12)
+            .frame(maxWidth: .infinity, minHeight: 54, alignment: .leading)
+            .modifier(TileFill(look: isOn ? look : nil))
+            .focusRing(shape, isShown: isFocused, dark: appearance.dark)
+            .contentShape(shape)
     }
 }
 
-private struct StepButtonStyle: ButtonStyle {
-    @Environment(\.isEnabled) private var isEnabled
+private struct TileFill: ViewModifier {
+    /// The colours of a tile that is on.
+    let look: ButtonLook?
+
+    func body(content: Content) -> some View {
+        if let look {
+            let shape = RoundedRectangle(cornerRadius: RadiusToken.tile.rawValue, style: .continuous)
+            content.background { shape.fill(LinearGradient(colors: [Color(look.top), Color(look.bottom)], startPoint: .top, endPoint: .bottom)) }
+                .overlay { shape.strokeBorder(.white.opacity(0.4)) }
+        } else {
+            content.glass(.reading, cornerRadius: RadiusToken.tile.rawValue)
+        }
+    }
+}
+
+private struct MenuTile: View {
+    let title: String
+    let state: String
+    let isOn: Bool
+    let spoken: String
+    let press: () -> Void
+    @FocusState private var focused: Bool
+    @Environment(\.designAppearance) private var appearance
+
+    var body: some View {
+        let text = isOn ? Color(ButtonLook.button(.primary, .normal, in: appearance).text) : Color.token(.textPrimary, in: appearance)
+        Button(action: press) {
+            VStack(alignment: .leading, spacing: 1) {
+                Text(title).designType(.button).lineLimit(1)
+                Text(state).designType(.callout).monospacedDigit().lineLimit(1).opacity(isOn ? 1 : 0.8)
+            }
+            .foregroundStyle(text)
+            .modifier(TileGlass(isOn: isOn, isFocused: focused))
+        }
+        .buttonStyle(PressedTile())
+        .focused($focused)
+        .focusEffectDisabled()
+        .accessibilityLabel(title)
+        .accessibilityValue(spoken)
+        .accessibilityAddTraits(isOn ? .isSelected : [])
+    }
+}
+
+private struct PressedTile: ButtonStyle {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     func makeBody(configuration: Configuration) -> some View {
-        configuration.label
-            .labelStyle(.iconOnly)
-            .font(.system(size: 11, weight: .semibold))
-            .foregroundStyle(.quiet)
-            .frame(width: 22, height: 22)
-            .background(.primary.opacity(configuration.isPressed ? 0.14 : 0.06), in: Circle())
-            .opacity(isEnabled ? 1 : 0.4)
-            .contentShape(Circle())
+        configuration.label.scaleEffect(configuration.isPressed && !reduceMotion ? 0.96 : 1).opacity(configuration.isPressed ? 0.9 : 1)
+            .animation(reduceMotion ? nil : .token(.press), value: configuration.isPressed)
     }
 }
 
-// MARK: - Until the panel gets its tiles (stage 8)
-
-/// A line for the menu bar panel.
-struct FocusLine: View {
+/// A number with − and +. Space adds one; − takes one away.
+private struct NumberTile: View {
+    let goal: NumberGoal
     let model: AppModel
-    @Environment(FocusController.self) private var focus: FocusController?
+    @FocusState private var focused: Bool
+    @Environment(\.designAppearance) private var appearance
 
     var body: some View {
-        let timer = model.data.focusTimer
-        HStack(spacing: 10) {
-            Image(systemName: "timer").foregroundStyle(.planner).accessibilityHidden(true)
-            TimelineView(.periodic(from: .now, by: 1)) { context in
-                let shown = timer.settled(at: context.date, settings: model.data.focusSettings)
-                Group {
-                    if let end = shown.endsAt {
-                        Text("\(shown.phase == .rest ? "Rest" : "Focus") \(Text(timerInterval: context.date...max(context.date, end), countsDown: true))")
-                    } else if timer.isPaused {
-                        Text("Focus paused")
-                    } else {
-                        Text("Focus, \(model.data.focusSettings.focusMinutes) minutes")
-                    }
-                }
-                .monospacedDigit()
-            }
-            Spacer(minLength: 0)
-            Button { focus?.perform(.toggle) } label: {
-                Image(systemName: timer.phase != .idle && !timer.isPaused ? "pause.fill" : "play.fill").frame(width: 28, height: 26)
-                    .contentShape(Rectangle())
-            }
-            .buttonStyle(.plain)
-            .accessibilityLabel(timer.phase == .idle ? "Start focus" : timer.isPaused ? "Go on" : "Pause")
-            if timer.phase != .idle {
-                Button { focus?.perform(.stop) } label: { Image(systemName: "stop.fill").frame(width: 28, height: 26).contentShape(Rectangle()) }
-                    .buttonStyle(.plain).accessibilityLabel("Stop focus")
+        VStack(alignment: .leading, spacing: 1) {
+            Text(goal.title).designType(.button).lineLimit(1)
+            HStack(spacing: 6) {
+                step(-1, "minus").disabled(goal.current <= 0)
+                Text("\(goal.current.short) of \(goal.target.short)").designType(.callout).monospacedDigit().lineLimit(1).minimumScaleFactor(0.8)
+                    .frame(maxWidth: .infinity)
+                step(1, "plus")
             }
         }
-    }
-}
-
-/// The menu bar panel's line for Nimbus: hide it for an hour, or bring it back.
-struct PetLine: View {
-    let model: AppModel
-
-    var body: some View {
-        let pet = model.data.pet
-        if pet.roams {
-            if let until = pet.hiddenUntil, until > .now {
-                Button("Show \(pet.name)", systemImage: "cloud") { model.showPet() }.buttonStyle(.borderless)
-            } else {
-                Button("Hide \(pet.name) for 1 hour", systemImage: "cloud") { model.hidePet(for: 3600) }.buttonStyle(.borderless)
-            }
-        }
-    }
-}
-
-/// The goal's name, its days as one large number, and its date.
-struct GoalFigure: View {
-    let goal: DateGoal
-    let today: Day
-    let size: CGFloat
-    var shortDate = false
-
-    private var caption: String {
-        let style = Date.FormatStyle.dateTime.day().month(.wide)
-        let date = shortDate ? goal.target.shortDate(seenFrom: today)
-            : goal.target.startOfDay().formatted(goal.target.year == today.year ? style : style.year())
-        return switch goal.status(on: today) {
-        case .upcoming: "\(goal.status(on: today).unit), until \(date)"
-        case .past: "\(goal.status(on: today).unit), on \(date)"
-        case .today: date
-        }
-    }
-
-    var body: some View {
-        let status = goal.status(on: today)
-        VStack(alignment: .leading, spacing: 0) {
-            Text(goal.title).font(.system(size: 16, weight: .medium)).foregroundStyle(.quiet)
-                .lineLimit(1).frame(maxWidth: 260, alignment: .leading)
-            Text(status.count.map { $0.formatted(.number.grouping(.never)) } ?? status.unit)
-                .font(.system(size: size)).monospacedDigit().tracking(-size * 0.035)
-                .padding(.vertical, -size * 0.06)
-            Text(caption).font(.system(size: 14)).foregroundStyle(.quiet)
-        }
+        .foregroundStyle(Color.token(.textPrimary, in: appearance))
+        .modifier(TileGlass(isOn: false, isFocused: focused))
+        .focusable()
+        .focused($focused)
+        .focusEffectDisabled()
+        .onKeyPress(keys: [.space, .return, "+", "="]) { _ in add(1) }
+        .onKeyPress(keys: ["-", .delete]) { _ in add(-1) }
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel("\(goal.title), \(status.label)")
+        .accessibilityAddTraits(.isButton)   // macOS gives the value of an element without a role to nobody.
+        .accessibilityLabel(goal.title)
+        .accessibilityValue("\(goal.current.short) of \(goal.target.short)")
+        .accessibilityAction { _ = add(1) }
+        .accessibilityAdjustableAction { direction in
+            switch direction {
+            case .increment: _ = add(1)
+            case .decrement: _ = add(-1)
+            @unknown default: break
+            }
+        }
+    }
+
+    private func step(_ amount: Double, _ symbol: String) -> some View {
+        Button { _ = add(amount) } label: { Image(systemName: symbol).font(.system(size: 10, weight: .bold)).frame(width: 22, height: 22).contentShape(Circle()) }
+            .buttonStyle(.plain)
+            .background(Color.token(.brandBlue, in: appearance).opacity(0.14), in: Circle())
+            .focusable(false)
+    }
+
+    private func add(_ amount: Double) -> KeyPress.Result {
+        model.setCurrent(goal.current + amount, for: goal.id)
+        return .handled
     }
 }
 
-/// One square per day of a goal, with the scale when a square stands for more.
-struct GoalSquares: View {
-    let goal: DateGoal
-    let today: Day
-    var anchor = UnitPoint.center
+/// The song that plays. A click pauses it and goes on.
+private struct SongTile: View {
+    let song: Song
+    let songs: SongWatcher
+    @State private var cover: CGImage?
+    @FocusState private var focused: Bool
+    @Environment(\.designAppearance) private var appearance
 
     var body: some View {
-        let grid = GoalDayGrid(goal: goal, today: today)
-        GoalHeatmap(grid: grid, anchor: anchor)
-            .help(grid.daysPerCell == 1 ? "Filled days have passed. Today is outlined."
-                : "Each square is \(grid.daysPerCell) days. Filled squares have passed.")
+        let isGone = songs.isPlayerGone, artist = song.artist ?? ""
+        // Buttons that do nothing need a reason.
+        let state = isGone ? "The player is closed." : artist.isEmpty ? (song.isPlaying ? "Playing" : "Paused") : artist
+        Button { songs.perform(.playPause) } label: {
+            HStack(spacing: 10) {
+                SongCover(picture: cover, side: 36, style: SongCover.Style(songs.model.data.studio.vibe, in: .app, on: songs.model.today))
+                VStack(alignment: .leading, spacing: 1) {
+                    Text(song.title).designType(.button).lineLimit(1)
+                    Text(state).designType(.callout).lineLimit(1).opacity(0.8)
+                }
+                Spacer(minLength: 0)
+                if !isGone { Image(systemName: song.isPlaying ? "pause.fill" : "play.fill").font(.system(size: 14)) }
+            }
+            .foregroundStyle(Color.token(.textPrimary, in: appearance))
+            .modifier(TileGlass(isOn: false, isFocused: focused))
+        }
+        .buttonStyle(PressedTile())
+        .focused($focused)
+        .focusEffectDisabled()
+        .accessibilityLabel("\(song.title)\(artist.isEmpty ? "" : ", \(artist)")")
+        .accessibilityValue(isGone ? "The player is closed" : song.isPlaying ? "Playing" : "Paused")
+        .task(id: song.cover) { cover = songs.model.cover(song) }
     }
 }

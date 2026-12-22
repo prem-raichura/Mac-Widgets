@@ -53,7 +53,7 @@ struct LockScreenPage: View {
                 screenSaver
                 RowCaption("While your Mac is locked")
                 toggle("Show all this", isOn: \.isOn, note: "The app has to be running. Control-Command-Q locks your Mac.")
-                LoginToggle().toggleStyle(CrystalToggleStyle()).row()
+                LoginToggle()
             }
             .arrives(3)
         }
