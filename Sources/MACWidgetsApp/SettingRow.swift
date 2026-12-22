@@ -65,6 +65,7 @@ struct ValueRow: View {
         .row()
         .help(help ?? "")
         .accessibilityElement(children: .ignore)
+        .accessibilityAddTraits(.isStaticText)   // Without a role, macOS gives the value to nobody.
         .accessibilityLabel(title)
         .accessibilityValue(value)
         .accessibilityHint(help ?? "")

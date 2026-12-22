@@ -27,7 +27,7 @@ public enum LiveAction: CaseIterable, Sendable {
         case .reconnectGitHub: "Reconnect GitHub"
         case .allowGitHub: "Allow access"
         case .syncGitHub: "Sync now"
-        case .openLockScreen: "Open Lock Screen"
+        case .openLockScreen: "Open Lock screen"
         }
     }
 }

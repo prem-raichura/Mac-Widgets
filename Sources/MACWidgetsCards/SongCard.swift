@@ -241,11 +241,12 @@ private struct SongBar: View {
     /// When the widget's picture is drawn.
     let date: Date
     @Environment(\.widgetRenderingMode) private var mode
+    @Environment(\.designIsSeen) private var isSeen
 
     var body: some View {
         switch song.barLook(isPlaying: isPlaying, isInApp: isInApp, isFullColor: mode == .fullColor, at: date) {
         case .ticking(let duration):
-            TimelineView(.periodic(from: .now, by: 1)) { Meter(song.position(at: $0.date) / duration) }
+            TimelineView(.periodic(from: .now, by: isSeen ? 1 : 3600)) { Meter(song.position(at: $0.date) / duration) }
                 .accessibilityHidden(true)
         case .moving(let span):
             ProgressView(timerInterval: span, countsDown: false, label: { EmptyView() }, currentValueLabel: { EmptyView() })

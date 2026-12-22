@@ -7,12 +7,13 @@ struct FocusPage: View {
     let model: AppModel
     @Environment(FocusController.self) private var focus: FocusController?
     @Environment(\.designAppearance) private var appearance
+    @Environment(\.designIsSeen) private var isSeen
 
     private var settings: FocusSettings { model.data.focusSettings }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            TimelineView(CountdownSchedule(end: model.data.focusTimer.endsAt)) { _ in now }
+            TimelineView(CountdownSchedule(end: model.data.focusTimer.endsAt, isSeen: isSeen)) { _ in now }
             rows.padding(.top, 32)
         }
         .frame(maxWidth: .infinity, alignment: .leading)

@@ -21,6 +21,7 @@ public extension Color {
 private struct TextSizeKey: EnvironmentKey { static let defaultValue = TextSize.standard }
 private struct HighContrastGlassKey: EnvironmentKey { static let defaultValue = false }
 private struct LowPowerKey: EnvironmentKey { static let defaultValue = false }
+private struct SeenKey: EnvironmentKey { static let defaultValue = true }
 private struct BackdropKey: EnvironmentKey { static let defaultValue: RGBA? = nil }
 private struct AppearanceOverrideKey: EnvironmentKey { static let defaultValue: DesignAppearance? = nil }
 
@@ -41,6 +42,12 @@ public extension EnvironmentValues {
     var designLowPower: Bool {
         get { self[LowPowerKey.self] }
         set { self[LowPowerKey.self] = newValue }
+    }
+
+    /// Whether anybody can see the window. What moves every second rests while nobody can.
+    var designIsSeen: Bool {
+        get { self[SeenKey.self] }
+        set { self[SeenKey.self] = newValue }
     }
 
     /// The wallpaper colour behind a surface, when known, so glass can keep text readable over it.

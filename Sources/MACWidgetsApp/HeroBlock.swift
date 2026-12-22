@@ -76,3 +76,26 @@ struct LiveLineView: View {
         if let action = line.action { Button(action.title) { perform(action) }.crystalButton(kind, small: small).fixedSize() }
     }
 }
+
+/// A line under a switch, in the same row: what it means, or why it did not work.
+struct RowNote: View {
+    let line: LiveLine
+    let perform: (LiveAction) -> Void
+    @Environment(\.designAppearance) private var appearance
+
+    var body: some View {
+        HStack(spacing: 8) {
+            HStack(alignment: .firstTextBaseline, spacing: 6) {
+                if line.isProblem { Image(systemName: "exclamationmark.circle").accessibilityHidden(true) }
+                Text(line.text).fixedSize(horizontal: false, vertical: true)
+            }
+            .designType(.callout)
+            .foregroundStyle(Color.token(line.isProblem ? .urgentText : .textSecondary, in: appearance))
+            Spacer(minLength: 0)
+            if let action = line.action { Button(action.title) { perform(action) }.crystalButton(.secondary, small: true).fixedSize() }
+        }
+        .onChange(of: line.isProblem ? line.text : nil, initial: true) { _, new in
+            if let new { AccessibilityNotification.Announcement(new).post() }
+        }
+    }
+}

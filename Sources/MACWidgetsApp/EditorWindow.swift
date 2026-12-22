@@ -8,6 +8,8 @@ import SwiftUI
 @MainActor @Observable
 final class WindowFog {
     var phase = FogPhase.veiled
+    /// False while the window is closed, in the Dock or covered. macOS lets its pages tick on then, so they ask.
+    var isSeen = true
 }
 
 /// The glass window. It opens as fog clears and frosts over before it closes (D-039).
@@ -73,6 +75,11 @@ final class EditorWindow: NSWindow, NSWindowDelegate {
             guard let self, turn == thisTurn else { return }
             fog.phase = .clear
         }
+    }
+
+    func windowDidChangeOcclusionState(_ notification: Notification) {
+        let isSeen = occlusionState.contains(.visible)
+        if fog.isSeen != isSeen { fog.isSeen = isSeen }
     }
 
     /// The close button and Command-W. The window frosts over first and closes right after.

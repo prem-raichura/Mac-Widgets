@@ -188,16 +188,17 @@ private struct PillGlass: View {
     }
 }
 
-/// Ticks when the countdown to `end` reaches a whole second, and stops with it. Without an end it never ticks.
+/// Ticks when the countdown to `end` reaches a whole second, and stops with it. Without an end, or unseen, it never ticks.
 struct CountdownSchedule: TimelineSchedule {
     let end: Date?
+    var isSeen = true
 
     func entries(from start: Date, mode: TimelineScheduleMode) -> AnyIterator<Date> {
         var next: Date? = start
         return AnyIterator {
             guard let current = next else { return nil }
             next = nil
-            if let end, current < end {
+            if isSeen, let end, current < end {
                 let left = end.timeIntervalSince(current)
                 // The next whole second below what is left now.
                 next = end.addingTimeInterval(-max(0, (left - 0.001).rounded(.down)))

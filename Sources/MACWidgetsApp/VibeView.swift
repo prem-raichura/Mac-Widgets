@@ -22,7 +22,7 @@ struct PageContent: View {
                 Group {
                     switch page {
                     case .github: GitHubPage(model: model, gitHub: gitHub)
-                    case .music: SongsPage(model: model, gitHub: gitHub, songs: songs)
+                    case .music: SongsPage(model: model, songs: songs)
                     case .weather: WeatherPage(model: model, gitHub: gitHub)
                     case .focus: FocusPage(model: model)
                     case .nimbus: PetPage(model: model, gitHub: gitHub)

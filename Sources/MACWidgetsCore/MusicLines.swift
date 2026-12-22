@@ -54,6 +54,14 @@ public struct MusicLines: Equatable, Sendable {
         return lines
     }
 
+    /// What it means that the song is on the lock screen, or why it cannot be there. Under the switch for it.
+    public static func lockScreen(_ settings: LockScreenSettings, isFull: Bool) -> LiveLine? {
+        guard settings.widgets.contains(.song) else {
+            return isFull ? LiveLine("Your lock screen is full. Remove a widget there first.", action: .openLockScreen, isProblem: true) : nil
+        }
+        return settings.isOn ? LiveLine("Anybody near your Mac can read it while it is locked.") : LiveLine("The lock screen is off.", action: .openLockScreen)
+    }
+
     /// "2:59", or "1:02:03" from an hour on. Whole seconds that have passed.
     public static func clock(_ seconds: Double) -> String {
         let longest = 359_999.0

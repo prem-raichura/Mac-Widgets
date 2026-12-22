@@ -15,7 +15,7 @@ struct LockScreenPage: View {
     /// Why snow stands still, or nil.
     let rest: String?
 
-    private static let isAvailable = LockScreenLayer() != nil
+    static let isAvailable = LockScreenLayer() != nil
     @State private var selection: StudioKind?
     @State private var wallpaper: URL?
     @Environment(WallpaperKeeper.self) private var keeper: WallpaperKeeper?

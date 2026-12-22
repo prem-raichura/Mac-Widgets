@@ -74,6 +74,7 @@ struct EditorView: View {
         .background { WindowLook(isDark: isThemed) }
         .ignoresSafeArea()
         .environment(\.designLowPower, motion.rules.lowPower)
+        .environment(\.designIsSeen, fog.isSeen)
         .onGeometryChange(for: Double.self) { $0.size.width } action: { width = $0 }
         .onChange(of: model.pendingStudio, initial: true) {
             guard let kind = model.pendingStudio else { return }
