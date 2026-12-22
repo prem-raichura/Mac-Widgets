@@ -15,6 +15,8 @@ public struct AppData: Codable, Equatable, Sendable {
     public var pet = PetSettings()
     /// "yyyy-MM-dd" to a mood from 1 to 5. Read through mood(on:).
     public internal(set) var moodLog: [String: Int] = [:]
+    /// A notification in the evening of days without a mood.
+    public var remindsOfMood = false
     public var checksForUpdates = true
     /// Off means that only the app itself tells about a new version.
     public var notifiesAboutUpdates = true
@@ -45,6 +47,7 @@ public struct AppData: Codable, Equatable, Sendable {
         focusTimer = (try? values.decode(FocusTimer.self, forKey: .focusTimer)) ?? FocusTimer()
         pet = (try? values.decode(PetSettings.self, forKey: .pet)) ?? PetSettings()
         moodLog = Self.readMoodLog(values, key: .moodLog)
+        remindsOfMood = (try? values.decode(Bool.self, forKey: .remindsOfMood)) ?? false
         checksForUpdates = (try? values.decode(Bool.self, forKey: .checksForUpdates)) ?? true
         notifiesAboutUpdates = (try? values.decode(Bool.self, forKey: .notifiesAboutUpdates)) ?? true
         announcedVersion = try? values.decode(String.self, forKey: .announcedVersion)

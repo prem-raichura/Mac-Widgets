@@ -41,10 +41,10 @@ struct EditorView: View {
     /// `frameName` is where macOS keeps the size and position; nil keeps none.
     static func makeWindow(for model: AppModel, gitHub: GitHubAccount, motion: MotionWatcher, updates: Updates,
                            songs: SongWatcher, wallpaper: WallpaperKeeper? = nil,
-                           weather: WeatherService? = nil, focus: FocusController? = nil, frameName: String? = nil) -> EditorWindow {
+                           weather: WeatherService? = nil, focus: FocusController? = nil, reminders: MoodReminders? = nil, frameName: String? = nil) -> EditorWindow {
         let fog = WindowFog()
         let content = NSHostingController(rootView: EditorView(model: model, gitHub: gitHub, motion: motion, updates: updates, songs: songs, fog: fog)
-            .environment(wallpaper).environment(weather).environment(focus))
+            .environment(wallpaper).environment(weather).environment(focus).environment(reminders))
         content.sizingOptions = []   // The window has its own limits.
         return EditorWindow(content: content, fog: fog, frameName: frameName)
     }

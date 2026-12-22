@@ -16,7 +16,7 @@ public struct LiveLine: Equatable, Sendable {
 }
 
 public enum LiveAction: CaseIterable, Sendable {
-    case turnOnMusic, tryMusic, chooseCity, tryWeather, connectGitHub, reconnectGitHub, allowGitHub, syncGitHub, openLockScreen
+    case turnOnMusic, tryMusic, chooseCity, tryWeather, connectGitHub, reconnectGitHub, allowGitHub, syncGitHub, openLockScreen, openNotifications
 
     public var title: String {
         switch self {
@@ -28,6 +28,7 @@ public enum LiveAction: CaseIterable, Sendable {
         case .allowGitHub: "Allow access"
         case .syncGitHub: "Sync now"
         case .openLockScreen: "Open Lock screen"
+        case .openNotifications: "Open System Settings"
         }
     }
 }

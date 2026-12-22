@@ -10,6 +10,8 @@ struct MoodsPage: View {
     @State private var pointed: Day?
     @State private var isPicking = false
     @FocusState private var focus: Stop?
+    @Environment(MoodReminders.self) private var reminders: MoodReminders?
+    @Environment(\.openURL) private var openURL
     @Environment(\.designAppearance) private var appearance
 
     private enum Stop: Hashable { case mood(MoodLevel), remove, back }
@@ -21,8 +23,9 @@ struct MoodsPage: View {
         VStack(alignment: .leading, spacing: 16) {
             HeroBlock { question }.arrives(0)
             year.arrives(1)
+            if let reminders { reminder(reminders).arrives(2) }
             Text("Moods stay on this Mac.").designType(.callout).foregroundStyle(Color.token(.textSecondary, in: appearance))
-                .frame(maxWidth: .infinity, alignment: .leading).row().arrives(2)
+                .frame(maxWidth: .infinity, alignment: .leading).row().arrives(3)
         }
     }
 
@@ -110,6 +113,19 @@ struct MoodsPage: View {
         .padding(16)
         .frame(maxWidth: .infinity, alignment: .leading)
         .glass(.reading, cornerRadius: RadiusToken.tile.rawValue)
+    }
+
+    // MARK: The reminder
+
+    private func reminder(_ reminders: MoodReminders) -> some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Toggle("Remind me in the evening", isOn: Binding(get: { model.data.remindsOfMood }, set: { on in Task { await reminders.set(on) } }))
+                .toggleStyle(CrystalToggleStyle())
+            RowNote(line: MoodReminder.line(isOn: model.data.remindsOfMood, isBlocked: reminders.isBlocked)) { _ in openURL(UpdateNotice.settings) }
+        }
+        .row()
+        .task { await reminders.check() }
+        .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in Task { await reminders.check() } }
     }
 
     private func step(_ step: Int, _ symbol: String, _ label: String, from year: Int, in years: ClosedRange<Int>) -> some View {

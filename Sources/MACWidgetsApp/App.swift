@@ -79,6 +79,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
     private lazy var wallpaper = WallpaperKeeper(model: model)
     private(set) lazy var weather = WeatherService(model: model)
     private(set) lazy var focus = FocusController(model: model)
+    private lazy var reminders = MoodReminders(model: model)
     /// The one permission Nimbus may ask for, only once the owner switches it on.
     private(set) lazy var accessibility = AccessibilitySwitch(reader: SystemAXReader(), isOn: model.data.pet.seesSystem)
     private(set) lazy var pet = PetController(model: model, senses: PetSenses(dockIcons: { [unowned self] in accessibility.dockIcons() },
@@ -124,6 +125,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
         followDock()
         UNUserNotificationCenter.current().delegate = self
         updates.start()
+        reminders.start()
         songs.start()
         model.fillGreetingName(from: NSFullUserName())
         // After an update of the app, the saver in the person's folder is the old one.
@@ -183,12 +185,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
         alert.runModal()
     }
 
-    /// A click on the notification shows the line with the update command. Its button only ends these notifications.
+    /// A click opens what the notification is about: a page, or the line with the update command. The button of an
+    /// update only ends these notifications.
     nonisolated func userNotificationCenter(_ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse) async {
-        let turnsOff = response.actionIdentifier == UpdateNotice.turnOff
+        let turnsOff = response.actionIdentifier == UpdateNotice.turnOff, target = NoticeTarget(response.notification.request.identifier)
         await MainActor.run {
             if turnsOff { return updates.turnOffNotifications() }
-            updates.showBanner()
+            switch target {
+            case .page(let page): model.show(page)
+            case .update: updates.showBanner()
+            }
             openEditor()
         }
     }
@@ -283,7 +289,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
         model.refreshToday()
         if editor == nil {
             editor = EditorView.makeWindow(for: model, gitHub: gitHub, motion: motion, updates: updates, songs: songs, wallpaper: wallpaper,
-                                           weather: weather, focus: focus, frameName: "MainWindow")
+                                           weather: weather, focus: focus, reminders: reminders, frameName: "MainWindow")
             NotificationCenter.default.addObserver(self, selector: #selector(editorWillClose),
                                                    name: NSWindow.willCloseNotification, object: editor)
         }
