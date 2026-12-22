@@ -241,7 +241,13 @@ public struct CrystalSegmented<Value: Hashable>: View {
             }
         }
         .padding(3)
-        .background(Capsule().fill(Color(look.track)))
+        .background {
+            // Recessed like a field: the same inner shadow, so the track reads on light glass.
+            let inner = ControlLook.field(.normal, in: appearance).innerShadow
+            Capsule().fill(Color(look.track))
+                .overlay { Capsule().stroke(Color(inner.color), lineWidth: 2).blur(radius: inner.blur / 2).offset(y: inner.y).mask(Capsule()) }
+                .overlay(Capsule().strokeBorder(Color.white.opacity(appearance.dark ? 0.10 : 0.7), lineWidth: 1))
+        }
         .animation(.token(.pop), value: selection)
         .accessibilityElement(children: .contain)
         .accessibilityLabel(label)
