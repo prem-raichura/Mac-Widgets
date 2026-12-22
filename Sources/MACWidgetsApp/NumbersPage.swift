@@ -33,10 +33,11 @@ private struct Counter: View {
         HStack(spacing: 6) {
             Button { add(-1) } label: { Image(systemName: "minus") }
                 .crystalButton(.icon).disabled(goal.current <= 0).accessibilityLabel("Less \(goal.title)")
-                .opacity(isActive || focused ? 1 : 0)
+                .opacity(isActive || focused ? 1 : 0).accessibilityHidden(false)
             Button { add(1) } label: { Image(systemName: "plus") }
                 .crystalButton(.icon).accessibilityLabel("More \(goal.title)")
-                .opacity(isActive || focused ? 1 : 0)
+                // VoiceOver has no pointer to bring them out, and what is see-through does not exist for it otherwise.
+                .opacity(isActive || focused ? 1 : 0).accessibilityHidden(false)
             // Last, so that the numbers line up with the chips of the other pages.
             CrystalChip(chip.text, tone: chip.tone).accessibilityHidden(true)
                 .contentTransition(.numericText(value: goal.current)).padding(.leading, 4)

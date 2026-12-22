@@ -211,6 +211,8 @@ public struct CrystalField: View {
                         shape.inset(by: -(ring.offset + ring.width / 2)).stroke(Color(ring.color), lineWidth: ring.width)
                     }
                 }
+                // With a prompt, macOS gives VoiceOver the prompt and drops the label.
+                .accessibilityLabel(label)
                 .accessibilityHint(error ?? "")
             if let error {
                 Text(error).designType(.caption).foregroundStyle(Color.token(.urgentText, dark: appearance.dark))
