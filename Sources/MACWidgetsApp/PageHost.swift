@@ -4,11 +4,24 @@ import MACWidgetsScenes
 import SwiftUI
 
 extension AppPage {
-    /// The pages with the theme's moving picture behind them. Lists and settings stay on plain glass.
-    var showsTheme: Bool { section == nil && self != .settings }
+    /// The pages with the theme's moving picture behind them. Lists, settings and the names of the widgets need calm glass.
+    var showsTheme: Bool { section == nil && self != .settings && self != .widgets }
 
     /// Text keeps a comfortable width; pages with previews may grow wider (D-042).
     var contentWidth: Double { section != nil || self == .settings ? 720 : 960 }
+}
+
+/// The width inside a page's scroll view.
+struct ContentRoom: PreferenceKey {
+    static let defaultValue = Double.infinity
+    static func reduce(value: inout Double, nextValue: () -> Double) { value = min(value, nextValue()) }
+}
+
+extension View {
+    /// Tells the page's title how wide the scrolling content under it is.
+    func reportsRoom() -> some View {
+        background { GeometryReader { Color.clear.preference(key: ContentRoom.self, value: $0.size.width) } }
+    }
 }
 
 /// The room left and right of a page's content. Narrow windows give it to the content.
@@ -46,6 +59,15 @@ struct PageHost: View {
             PageFrame(page: page, model: model, gitHub: gitHub, songs: songs, updates: updates, rules: rules)
                 .id(page)
                 .transition(transition)
+        }
+        // One for all pages, so that the snow falls on while the pages change.
+        .background {
+            ZStack {
+                let vibe = model.data.studio.vibe
+                if page.showsTheme, vibe.shows(.app, on: model.today) {
+                    VibeBackdrop(vibe: vibe, today: model.today, rules: rules).transition(.opacity)
+                }
+            }
         }
         .animation(.token(.arrive, lowPower: appearance.lowPower, reduceMotion: reduceMotion), value: page)
         // A page that needs more room is cut off at its end and never pushes the sidebar away.
@@ -99,6 +121,8 @@ private struct PageFrame: View {
     let rules: MotionRules
     @Environment(\.colorScheme) private var scheme
     @Environment(\.pageMargin) private var margin
+    /// The width of the scrolling content. A scroll bar that is always visible takes some, and the title keeps in line.
+    @State private var room = Double.infinity
 
     var body: some View {
         let vibe = model.data.studio.vibe
@@ -111,13 +135,12 @@ private struct PageFrame: View {
             }
             .frame(maxWidth: page.contentWidth, minHeight: 32)
             .padding(.horizontal, margin)
+            .frame(maxWidth: room)
+            .frame(maxWidth: .infinity, alignment: .leading)
             .padding(.top, 40)   // Clear of the title bar, which moves the window.
-            content
+            content.onPreferenceChange(ContentRoom.self) { room = $0 }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-        .background {
-            if themed { VibeBackdrop(vibe: vibe, today: model.today, rules: rules) }
-        }
         // The pictures of the themes are dark in light mode too.
         .environment(\.colorScheme, themed ? .dark : scheme)
     }
@@ -139,6 +162,8 @@ private struct PageFrame: View {
                 }
             }
             .menuIndicator(.hidden)
+            .menuStyle(.button)
+            .crystalButton(.primary)
             .fixedSize()
             .help("Add a goal, habit or milestone")
         } else if let section = page.section {

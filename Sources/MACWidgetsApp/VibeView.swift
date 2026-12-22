@@ -38,6 +38,7 @@ struct FeaturePage: View {
             .padding(.horizontal, margin)
             .padding(.top, 24)
             .padding(.bottom, 96)   // Keeps the hills of a theme in view.
+            .reportsRoom()
         }
         .scrollBounceBehavior(.basedOnSize)
     }
@@ -235,7 +236,8 @@ extension View {
 extension VibeSettings {
     /// Nearly solid with a theme, so that nothing moves behind text.
     var surface: Color {
-        shows(.app) ? colors[1].opacity(0.9) : .primary.opacity(0.035)
+        // With festivals only, there is a theme on some days and no colours of its own.
+        shows(.app) && colors.count > 1 ? colors[1].opacity(0.9) : .primary.opacity(0.035)
     }
 }
 

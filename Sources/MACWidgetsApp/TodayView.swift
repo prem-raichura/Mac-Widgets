@@ -33,6 +33,7 @@ struct TodayView: View {
                 .padding(.top, 24)
                 .padding(.bottom, 20)
                 .frame(minHeight: window.size.height, alignment: .top)
+                .reportsRoom()
             }
         }
     }

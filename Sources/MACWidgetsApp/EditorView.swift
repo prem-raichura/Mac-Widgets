@@ -53,7 +53,8 @@ struct EditorView: View {
         let vibe = model.data.studio.vibe
         let rules = motion.rules.allowing(battery: vibe.movesOnBattery)
         HStack(spacing: 0) {
-            Sidebar(page: model.page, folded: SidebarLayout.isFolded(windowWidth: width, textSize: textSize)) { model.show($0) }
+            Sidebar(page: model.page, folded: SidebarLayout.isFolded(windowWidth: width, textSize: textSize),
+                    isSettled: fog.phase == .clear) { model.show($0) }
                 .zIndex(1)   // The names next to the folded sidebar float over the page.
             VStack(spacing: 0) {
                 PageHost(model: model, gitHub: gitHub, songs: songs, updates: updates, rules: rules)

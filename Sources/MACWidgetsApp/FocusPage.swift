@@ -46,7 +46,7 @@ struct FocusPage: View {
                 ForEach(model.data.numberGoals) { goal in Text(goal.title).tag(Optional(goal.id)) }
             }
             if model.data.numberGoals.isEmpty {
-                Text("Add a number goal in Work to count your rounds there.").font(.callout).foregroundStyle(.quiet)
+                Text("Add a goal in Numbers to count your rounds there.").font(.callout).foregroundStyle(.quiet)
             }
             Toggle(isOn: binding(\.notifies)) {
                 Text("Tell me when a round ends").frame(maxWidth: .infinity, alignment: .leading)

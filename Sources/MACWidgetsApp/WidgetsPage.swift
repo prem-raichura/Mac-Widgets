@@ -8,7 +8,7 @@ struct WidgetsPage: View {
     let model: AppModel
     let gitHub: GitHubAccount
     let songs: SongWatcher
-    private let scale = 0.62
+    private let scale = 0.57   // Three fit next to each other in the smallest window.
 
     var body: some View {
         LazyVGrid(columns: [GridItem(.adaptive(minimum: 344 * scale), spacing: 18, alignment: .topLeading)], alignment: .leading, spacing: 20) {
@@ -17,6 +17,7 @@ struct WidgetsPage: View {
                     VStack(alignment: .leading, spacing: 6) {
                         LiveCard(kind: kind, family: .systemMedium, model: model, gitHub: gitHub, songs: songs, scale: scale, hasMusicButtons: false)
                             .allowsHitTesting(false)
+                            .disabled(true)   // The buttons inside must not take the keyboard either.
                             .accessibilityHidden(true)
                         Text(kind.name).designType(.callout)
                     }

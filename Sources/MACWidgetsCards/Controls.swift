@@ -221,6 +221,7 @@ private struct CrystalSwitch: View {
         let look = ControlLook.toggle(on: configuration.isOn, in: appearance)
         HStack(spacing: 12) {
             configuration.label.designType(.body).foregroundStyle(Color.token(.textPrimary, dark: appearance.dark))
+                .accessibilityHidden(true)   // The switch says it.
             Spacer(minLength: 0)
             Button { configuration.isOn.toggle() } label: {
                 ZStack(alignment: .leading) {
@@ -238,10 +239,12 @@ private struct CrystalSwitch: View {
                 .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
+            // One switch with its name, also when the Tab key lands on it.
+            .accessibilityLabel { _ in configuration.label }
+            .accessibilityAddTraits(.isToggle)
+            .accessibilityValue(configuration.isOn ? "On" : "Off")
         }
         .opacity(isEnabled ? 1 : 0.4)
-        // VoiceOver hears one switch with its name, not a nameless button beside a label.
-        .accessibilityRepresentation { Toggle(isOn: configuration.$isOn) { configuration.label } }
     }
 }
 

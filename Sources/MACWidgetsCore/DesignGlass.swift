@@ -78,7 +78,7 @@ public struct GlassMaterial: Equatable, Sendable {
 
     /// The colour to draw so that the screen shows `color` as designed: translucent white gets that much thinner in dark mode.
     public static func drawn(_ color: RGBA, dark: Bool) -> RGBA {
-        dark && color.alpha < 1 && color.luminance > 0.9 ? color.opacity(color.alpha / whiteOnDarkGain) : color
+        dark && color.alpha <= 0.3 && color.luminance > 0.9 ? color.opacity(color.alpha / whiteOnDarkGain) : color
     }
 
     /// What the top edge looks like over `backdrop` (made opaque): the gradient's top over the floor over the backdrop.

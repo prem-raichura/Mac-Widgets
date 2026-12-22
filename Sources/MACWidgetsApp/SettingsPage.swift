@@ -55,6 +55,7 @@ struct SettingsPage: View {
             case .failed: answer = "GitHub could not be reached. Try again later."
             }
             isChecking = false
+            AccessibilityNotification.Announcement(answer ?? "A new version is available.").post()
         }
     }
 }
