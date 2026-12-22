@@ -68,10 +68,11 @@ extension AppData {
         moods(in: year).values.reduce(into: [:]) { $0[$1, default: 0] += 1 }
     }
 
-    /// Entries that are not a real day or not a level are left out, one by one.
+    /// Entries that are not a real day or not a level are left out, one by one. So is a day in other words than
+    /// `description` gives it, because two keys for one day would contradict each other.
     static func readMoodLog<Key: CodingKey>(_ values: KeyedDecodingContainer<Key>, key: Key) -> [String: Int] {
         let raw = (try? values.decode([String: MaybeInt].self, forKey: key)) ?? [:]
-        return raw.compactMapValues { $0.value }.filter { Day($0.key) != nil && MoodLevel(rawValue: $0.value) != nil }
+        return raw.compactMapValues { $0.value }.filter { Day($0.key)?.description == $0.key && MoodLevel(rawValue: $0.value) != nil }
     }
 }
 

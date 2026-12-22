@@ -19,7 +19,7 @@ struct GitHubPanel: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
             connection
-            if let problem = account.problem {
+            if let problem = account.signInProblem ?? account.problem {
                 Label(problem, systemImage: "exclamationmark.circle").font(.callout)
                     .accessibilityElement(children: .combine)
             }
@@ -35,7 +35,8 @@ struct GitHubPanel: View {
         }
         .toggleStyle(.switch)
         .fixedSize(horizontal: false, vertical: true)
-        .onChange(of: account.state) { old, new in announce(from: old, to: new) }
+        .onChange(of: account.state) { _, new in announce(new) }
+        .onChange(of: account.signIns) { AccessibilityNotification.Announcement("GitHub is connected.").post() }
         .confirmationDialog("Include private totals?", isPresented: $askingForPrivate) {
             Button("Continue to GitHub") { account.connect(includePrivate: true) }
         } message: {
@@ -203,13 +204,11 @@ struct GitHubPanel: View {
         copied = NSPasteboard.general.setString(code.userCode, forType: .string)
     }
 
-    private func announce(from old: GitHubAccount.State, to new: GitHubAccount.State) {
+    private func announce(_ new: GitHubAccount.State) {
         switch new {
         case .waiting(let code):
             copy(code)
             AccessibilityNotification.Announcement("The code for GitHub is copied.").post()
-        case .connected where old != .connected:
-            AccessibilityNotification.Announcement("GitHub is connected.").post()
         default: copied = false
         }
     }

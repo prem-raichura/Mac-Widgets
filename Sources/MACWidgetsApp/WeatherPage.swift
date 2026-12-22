@@ -62,7 +62,7 @@ struct WeatherPage: View {
             }
             .pickerStyle(.segmented).fixedSize()
             if let problem = service?.problem {
-                Label(problem, systemImage: "exclamationmark.circle").font(.callout).fixedSize(horizontal: false, vertical: true)
+                Label(words(problem), systemImage: "exclamationmark.circle").font(.callout).fixedSize(horizontal: false, vertical: true)
             } else if let weather = service?.weather, settings.place != nil {
                 Text("Updated \(weather.fetchedAt.formatted(date: .omitted, time: .shortened))").font(.callout).foregroundStyle(.quiet)
             }
@@ -72,6 +72,15 @@ struct WeatherPage: View {
             // The licences of the data ask for both.
             Link("Weather data by Open-Meteo.com", destination: URL(string: "https://open-meteo.com/")!).font(.callout)
             Link("Location data based on GeoNames", destination: URL(string: "https://www.geonames.org/")!).font(.callout)
+        }
+    }
+
+    private func words(_ problem: WeatherProblem) -> String {
+        switch problem {
+        case .offline: "No internet connection."
+        case .service: "Open-Meteo is not answering."
+        case .unreadable: "The weather could not be read."
+        case .unsaved: "The weather could not be saved for the widgets."
         }
     }
 

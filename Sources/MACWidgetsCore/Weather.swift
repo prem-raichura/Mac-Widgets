@@ -47,9 +47,24 @@ public struct WeatherSettings: Codable, Equatable, Sendable {
     }
 }
 
-public enum WeatherProblem: Error, Equatable {
+public enum WeatherProblem: Error, Equatable, Sendable {
+    /// This Mac has no connection.
+    case offline
+    /// Open-Meteo did not answer, or answered with an error.
     case service(String)
     case unreadable
+    /// The answer is good but could not be kept, so the widgets do not have it.
+    case unsaved
+
+    public init(_ error: any Error) {
+        switch error {
+        case let problem as WeatherProblem: self = problem
+        case let error as URLError:
+            let atHome: [URLError.Code] = [.notConnectedToInternet, .networkConnectionLost, .dataNotAllowed, .internationalRoamingOff, .cannotFindHost, .dnsLookupFailed]
+            self = atHome.contains(error.code) ? .offline : .service(error.localizedDescription)
+        default: self = .unreadable
+        }
+    }
 }
 
 /// Words and a symbol for a WMO weather code, as Open-Meteo documents them.
@@ -216,8 +231,29 @@ public struct Weather: Codable, Equatable, Sendable {
 
     public func hours(after date: Date, count: Int) -> [Hour] { Array(hours.filter { $0.time > date }.prefix(count)) }
 
-    /// Today in the city first.
-    public func days(from date: Date) -> [Forecast] { days.filter { $0.date.addingTimeInterval(86400) > date } }
+    /// Today in the city first. A day ends where the next one begins: with a change of the clock it has 23 or 25 hours.
+    public func days(from date: Date) -> [Forecast] {
+        days.indices.filter { index in
+            let start = days[index].date
+            let next = index + 1 < days.count ? min(days[index + 1].date, start.addingTimeInterval(25 * 3600)) : start.addingTimeInterval(24 * 3600)
+            return next > date
+        }.map { days[$0] }
+    }
+
+    /// True after the last hour of the forecast, when nothing kept says anything about now.
+    public func isOver(at date: Date) -> Bool {
+        date >= (hours.last?.time.addingTimeInterval(3600) ?? fetchedAt.addingTimeInterval(24 * 3600))
+    }
+
+    /// The same weather in another unit, worked out here.
+    public func converted(to unit: TemperatureUnit) -> Weather {
+        guard unit != self.unit else { return self }
+        func value(_ degrees: Double) -> Double { unit == .fahrenheit ? degrees * 9 / 5 + 32 : (degrees - 32) * 5 / 9 }
+        return Weather(
+            place: place, placeID: placeID, timezone: timezone, unit: unit, fetchedAt: fetchedAt, temperature: value(temperature), code: code, isDay: isDay,
+            hours: hours.map { Hour(time: $0.time, temperature: value($0.temperature), code: $0.code, isDay: $0.isDay) },
+            days: days.map { Forecast(date: $0.date, high: value($0.high), low: value($0.low), code: $0.code, sunrise: $0.sunrise, sunset: $0.sunset) })
+    }
 
     public func isStale(at date: Date) -> Bool { date.timeIntervalSince(fetchedAt) > 3 * 3600 }
 

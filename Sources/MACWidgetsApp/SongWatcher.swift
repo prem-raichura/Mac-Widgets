@@ -154,6 +154,9 @@ final class SongWatcher {
     private(set) var song: Song?
     /// True when this version of macOS does not let the app see what is playing.
     private(set) var isUnavailable = false
+    /// True when the song's player has closed, or macOS has turned to another one. The song stays, but its buttons
+    /// would press nothing, or something else.
+    private(set) var isPlayerGone = false
 
     @ObservationIgnored let model: AppModel
     @ObservationIgnored private let store: Store
@@ -201,6 +204,13 @@ final class SongWatcher {
             halt()
             clear()
         }
+    }
+
+    /// After macOS refused. The setting stays as it is.
+    func tryAgain() {
+        guard model.data.showsSongs else { return }
+        halt()
+        begin()
     }
 
     /// Before the app ends, so that the widget does not go on alone.
@@ -260,15 +270,16 @@ final class SongWatcher {
         }
     }
 
-    /// The song stops where it was and stays.
+    /// The song stops where it was and stays, also when that cannot be saved: its player has nothing more to say about it.
     private func rest(_ song: Song) {
+        isPlayerGone = true
         guard song.isPlaying else { return }
         var kept = song
         kept.position = song.position(at: .now)
         kept.measured = .now
         kept.isPlaying = false
-        guard (try? store.saveSong(kept, cover: nil)) != nil else { return }
         self.song = kept
+        try? store.saveSong(kept, cover: nil)
         reloadWidgets()
     }
 
@@ -276,6 +287,7 @@ final class SongWatcher {
         // After a restart, the widget may still show the song from before.
         let hadSong = song != nil || store.loadSong() != nil
         song = nil
+        isPlayerGone = false
         coverName = ""
         waiting = nil
         try? store.deleteSong()
@@ -309,6 +321,7 @@ final class SongWatcher {
         // Closing a player can hand macOS's "Now Playing" to an old paused tab or app. That song did not play,
         // so the one played last stays. In the same player, a new paused song is a skip, and it counts.
         if let song, !new.isPlaying, new.player != song.player { return rest(song) }
+        isPlayerGone = false
         var cover: Data?
         let name = report.cover ?? ""
         // The same picture goes on, for example on an album. Between two reports it may be missing for a moment.

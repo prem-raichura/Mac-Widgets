@@ -27,7 +27,7 @@ public struct Greeting: Equatable, Sendable {
             weekday: date.formatted(style.weekday(.abbreviated)),
             time: date.formatted(style.hour(.defaultDigits(amPM: .omitted)).minute(.twoDigits)),
             hands: ClockHands(hour: parts.hour ?? 0, minute: parts.minute ?? 0),
-            weather: weather.flatMap { GreetingWeather($0, at: date) },
+            weather: weather.flatMap { weather in data.weather.place.flatMap { GreetingWeather(weather, at: date, for: $0) } },
             third: third(data, at: date, calendar: calendar))
     }
 
@@ -80,8 +80,9 @@ public struct GreetingWeather: Equatable, Sendable {
     public let text: String
     public let symbol: String
 
-    init?(_ weather: Weather, at date: Date) {
-        guard !weather.isStale(at: date) else { return nil }
+    /// Nil when it is old, or still from the city before.
+    init?(_ weather: Weather, at date: Date, for place: WeatherPlace) {
+        guard weather.isFor(place), !weather.isStale(at: date) else { return nil }
         let now = weather.now(at: date)
         guard let degrees = Weather.wholeDegrees(now.temperature) else { return nil }
         text = "\(degrees)\(weather.unit.symbol)"
@@ -90,9 +91,9 @@ public struct GreetingWeather: Equatable, Sendable {
 }
 
 extension Weather {
-    /// "22°C, clear", for the chip on Today. Nil when it is old.
-    public func words(at date: Date) -> String? {
-        GreetingWeather(self, at: date).map { "\($0.text), \(WeatherCondition(code: now(at: date).code).name.lowercased())" }
+    /// "22°C, clear", for the chip on Today. Nil when it is old or from another city.
+    public func words(at date: Date, for place: WeatherPlace?) -> String? {
+        place.flatMap { GreetingWeather(self, at: date, for: $0) }.map { "\($0.text), \(WeatherCondition(code: now(at: date).code).name.lowercased())" }
     }
 }
 

@@ -53,6 +53,21 @@ public struct GitHubActivity: Codable, Equatable, Sendable {
 
     public var total: Int { days.reduce(0) { $0 + $1.contributions } }
 
+    /// Days in a row with a contribution. A new day does not end it before it is over. Commits would not do,
+    /// because they are only known for the last two weeks.
+    public func streak(on today: Day) -> Int {
+        let active = Set(days.lazy.filter { $0.contributions > 0 }.map(\.day))
+        var day = active.contains(today) ? today : today.adding(-1), count = 0
+        while active.contains(day) {
+            count += 1
+            day = day.adding(-1)
+        }
+        return count
+    }
+
+    /// A streak as long as this may have begun earlier.
+    public var knownDays: Int { Set(days.map(\.day)).count }
+
     public func progress(_ goal: GitHubGoal, on today: Day,
                          firstWeekday: Int = Calendar.current.firstWeekday) -> GitHubProgress {
         let counts = Dictionary(days.map { ($0.day, goal.measure == .commits ? $0.commits : $0.contributions) },

@@ -8,15 +8,20 @@ import WidgetKit
 final class WeatherService {
     private(set) var weather: Weather?
     /// Why the last try failed. The last weather stays.
-    private(set) var problem: String?
+    private(set) var problem: WeatherProblem?
+    private(set) var isLoading = false
+    /// Counts the requests. Only the newest one says when loading is over.
+    @ObservationIgnored private var newest = 0
     @ObservationIgnored private let model: AppModel
     @ObservationIgnored private let store: Store
     @ObservationIgnored private let transport: Network.Transport
     @ObservationIgnored private let now: @MainActor () -> Date
+    @ObservationIgnored private let sleep: @MainActor (Duration) async -> Void
     @ObservationIgnored private let reloadWidgets: @MainActor () -> Void
 
     init(model: AppModel, store: Store = Store(), transport: @escaping Network.Transport = Network.live,
          now: @escaping @MainActor () -> Date = { .now },
+         sleep: @escaping @MainActor (Duration) async -> Void = { try? await Task.sleep(for: $0) },
          reloadWidgets: @escaping @MainActor () -> Void = {
              for kind in StudioKind.allCases where kind.usesWeather { WidgetCenter.shared.reloadTimelines(ofKind: kind.rawValue) }
          }) {
@@ -24,6 +29,7 @@ final class WeatherService {
         self.store = store
         self.transport = transport
         self.now = now
+        self.sleep = sleep
         self.reloadWidgets = reloadWidgets
         weather = store.loadWeather()
     }
@@ -32,15 +38,23 @@ final class WeatherService {
     func start() {
         Task { [weak self] in
             while let self {
-                await refresh()
+                await look()
                 try? await Task.sleep(for: .seconds(15 * 60))
             }
         }
         Task { [weak self] in
             for await _ in NSWorkspace.shared.notificationCenter.notifications(named: NSWorkspace.didWakeNotification).map({ _ in }) {
-                await self?.refresh()
+                await self?.look()
             }
         }
+    }
+
+    /// Without a connection, once more after half a minute: right after waking up, the network is often not there yet.
+    func look() async {
+        await refresh()
+        guard problem == .offline else { return }
+        await sleep(.seconds(30))
+        await refresh()
     }
 
     func search(_ text: String) async throws -> [WeatherPlace] {
@@ -56,21 +70,26 @@ final class WeatherService {
     }
 
     func choose(_ place: WeatherPlace) async {
-        model.update { $0.weather.place = place }
+        guard model.update({ $0.weather.place = place }) else { return }
+        problem = nil
         await refresh(force: true)
     }
 
+    /// The kept weather is worked out in the new unit. Nothing is sent for it.
     func setUnit(_ unit: TemperatureUnit) async {
-        model.update { $0.weather.unit = unit }
-        await refresh(force: true)
+        guard unit != model.data.weather.unit, model.update({ $0.weather.unit = unit }) else { return }
+        // An answer on its way is converted when it comes.
+        if let weather { keep(weather.converted(to: unit)) } else if !isLoading { await refresh() }
     }
 
     /// Also deletes the weather that was kept.
     func forget() {
-        model.update { $0.weather.place = nil }
+        guard model.update({ $0.weather.place = nil }) else { return }
         try? store.deleteWeather()
         weather = nil
         problem = nil
+        newest += 1
+        isLoading = false
         reloadWidgets()
     }
 
@@ -88,23 +107,35 @@ final class WeatherService {
             URLQueryItem(name: "timezone", value: "auto"), URLQueryItem(name: "forecast_days", value: "4"),
             URLQueryItem(name: "timeformat", value: "unixtime"), URLQueryItem(name: "temperature_unit", value: unit.rawValue),
         ]
+        newest += 1
+        let number = newest
+        isLoading = true
+        let answer: Result<Weather, any Error>
         do {
             let (data, response) = try await transport(request(address))
             guard response.statusCode == 200 else { throw WeatherProblem.service(Self.reason(data) ?? "HTTP \(response.statusCode)") }
-            // The city or the unit may have changed, or the city was removed, while the answer was on its way.
-            guard model.data.weather.place == place, model.data.weather.unit == unit else { return }
-            let new = try Weather(forecast: data, place: place, unit: unit, fetchedAt: now())
-            try store.saveWeather(new)
-            weather = new
-            problem = nil
-            reloadWidgets()
-        } catch WeatherProblem.service(let reason) {
-            problem = "Open-Meteo answered: \(reason)"
-        } catch let error as URLError {
-            problem = "The weather could not be loaded. \(error.localizedDescription)"
+            answer = .success(try Weather(forecast: data, place: place, unit: unit, fetchedAt: now()))
         } catch {
-            problem = "The weather could not be read. It is tried again later."
+            answer = .failure(error)
         }
+        if number == newest { isLoading = false }
+        // The city may have changed or gone while the answer was on its way. Then neither the answer nor its trouble counts.
+        guard model.data.weather.place == place else { return }
+        switch answer {
+        case .success(let new):
+            problem = nil
+            keep(new.converted(to: model.data.weather.unit))   // The unit may have changed as well.
+        case .failure(let error): problem = WeatherProblem(error)
+        }
+    }
+
+    /// The window shows it in any case; the widgets need the file.
+    private func keep(_ new: Weather) {
+        weather = new
+        do {
+            try store.saveWeather(new)
+            reloadWidgets()
+        } catch { problem = .unsaved }
     }
 
     private func request(_ address: URLComponents) -> URLRequest {

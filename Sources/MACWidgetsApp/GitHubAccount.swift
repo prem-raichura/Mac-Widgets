@@ -21,8 +21,14 @@ final class GitHubAccount {
     private var connection = Connection.off
     private var code: DeviceCode?
     private(set) var activity: GitHubActivity?
-    /// What went wrong last, in words for the panel. Nothing in the background shows an alert.
+    /// What went wrong with the last counts, in words. Nothing in the background shows an alert.
     private(set) var problem: String?
+    /// What went wrong when the person last connected, allowed access or disconnected.
+    private(set) var signInProblem: String?
+    /// While macOS shows its question about the saved sign-in.
+    private(set) var isAskingMac = false
+    /// Goes up with every new sign-in.
+    private(set) var signIns = 0
     private(set) var attempt: Task<Void, Never>?
     private var running: Task<Void, Never>?
     private var token: GitHubToken?
@@ -127,11 +133,13 @@ final class GitHubAccount {
         let includePrivate = includePrivate || includesPrivate
         cancel()
         problem = nil
+        signInProblem = nil
         attempt = Task {
             do {
                 let token = try await signIn(includePrivate: includePrivate)
                 try Task.checkCancellation()
                 attempt = nil
+                signIns += 1
                 await use(token)
             } catch is CancellationError {
                 // cancel() has already cleaned up, and another attempt may be running.
@@ -139,7 +147,7 @@ final class GitHubAccount {
                 guard !Task.isCancelled else { return }
                 attempt = nil
                 code = nil
-                problem = text(for: error)
+                signInProblem = Self.signInText(for: error)
             }
         }
     }
@@ -186,17 +194,21 @@ final class GitHubAccount {
 
     /// Shows the macOS question about the saved sign-in. Called from a button only.
     func allowAccess() async {
-        problem = nil
-        do {
-            let vault = vault
-            guard let saved = try await Task.detached(operation: { try vault.read(asking: true) }).value else {
-                connection = activity != nil ? .needsReconnect : .off
-                return
-            }
-            guard connection == .needsAccess else { return }
+        guard !isAskingMac else { return }
+        signInProblem = nil
+        isAskingMac = true
+        let vault = vault
+        let answer = await Task.detached { Result { try vault.read(asking: true) } }.value
+        isAskingMac = false
+        // The question can stay open for long. Whoever connected again or disconnected meanwhile has decided already.
+        guard connection == .needsAccess else { return }
+        switch answer {
+        case .success(let saved?):
+            cancel()   // Nobody needs a code any more.
+            signIns += 1
             await use(saved)
-        } catch {
-            problem = "macOS did not allow it. Try again and enter your Mac password, or connect again."
+        case .success(nil): connection = activity != nil ? .needsReconnect : .off
+        case .failure: signInProblem = "macOS did not allow it. Try again and enter your Mac password, or connect again."
         }
     }
 
@@ -207,15 +219,17 @@ final class GitHubAccount {
         connection = .off
         activity = nil
         problem = nil
+        signInProblem = nil
         do {
             try vault.delete()
         } catch {
-            problem = "The sign-in could not be removed. Open Keychain Access and delete “\(KeychainVault.service)”."
+            signInProblem = "The sign-in could not be removed. Open Keychain Access and delete “\(KeychainVault.service)”."
         }
         do {
             try store.deleteGitHub()
         } catch {
-            problem = "The saved counts could not be removed. \(error.localizedDescription)"
+            // The sign-in matters more, so its words stay.
+            signInProblem = signInProblem ?? "The saved counts could not be removed. \(error.localizedDescription)"
         }
         reload()
     }
@@ -329,9 +343,21 @@ final class GitHubAccount {
 
     private static let notSaved = "The sign-in could not be saved in the Keychain. It works until you quit the app."
 
+    /// A sign-in is not repeated by itself, so its words say what to do.
+    private static func signInText(for error: any Error) -> String {
+        switch error as? GitHubError {
+        case .offline: "No connection to GitHub. Try again when you are online."
+        case .denied: "The request was declined on GitHub. Connect again to get a new code."
+        case .codeExpired: "The code was not used in time. Connect again to get a new one."
+        case .limited(let date): "GitHub asks to wait until \(date.formatted(date: .omitted, time: .shortened))."
+        case .unavailable: "GitHub has a problem at the moment. Try again later."
+        case .signInEnded, .unexpected, nil: "GitHub did not answer as expected. Try again later."
+        }
+    }
+
     private func text(for error: any Error) -> String {
         switch error as? GitHubError {
-        case .offline: "No connection to GitHub. The last counts stay until it is back."
+        case .offline: activity == nil ? "No connection to GitHub." : "No connection to GitHub. The last counts stay until it is back."
         case .signInEnded: "The sign-in has ended. Connect again to keep counting."
         case .denied: "The request was declined on GitHub."
         case .codeExpired: "The code was not used in time. Connect again to get a new one."
