@@ -11,7 +11,8 @@ public enum NoticeTiming {
 public extension View {
     /// A floating glass sheet over this view (D-018). Esc or a click outside closes it and runs `onCancel`, as its Cancel
     /// button would; `closesOutside` is false while a click outside would throw away what was typed. The keyboard then
-    /// goes back to `returnFocus`, the button that opened it. Content with fields of its own takes the focus itself.
+    /// goes back to `returnFocus`, the button that opened it. Content with fields of its own takes the focus itself. What may
+    /// be higher than a small window goes into a `SheetBody`.
     func glassSheet<Content: View>(isPresented: Binding<Bool>, title: String, returnFocus: FocusState<Bool>.Binding? = nil,
                                    takesFocus: Bool = true, closesOutside: Bool = true, onCancel: @escaping () -> Void = {},
                                    @ViewBuilder content: @escaping () -> Content) -> some View {
@@ -54,11 +55,7 @@ private struct GlassSheetModifier<SheetContent: View>: ViewModifier {
                     VStack(alignment: .leading, spacing: 16) {
                         Text(title).designType(.headline).foregroundStyle(Color.token(.textPrimary, dark: appearance.dark))
                             .accessibilityAddTraits(.isHeader)
-                        HugHeight {
-                            // The room around it is for the rings of what has the keyboard, which scrolling would cut off.
-                            ScrollView { sheetContent().frame(maxWidth: .infinity, alignment: .leading).padding(6) }.scrollBounceBehavior(.basedOnSize)
-                        }
-                        .padding(-6)
+                        sheetContent()
                     }
                     .padding(24)
                     .frame(minWidth: 420, maxWidth: 560)
@@ -84,6 +81,26 @@ private struct GlassSheetModifier<SheetContent: View>: ViewModifier {
         guard isPresented else { return }
         onCancel()
         isPresented = false
+    }
+}
+
+/// What a sheet holds: it scrolls where the window is too low for it, and its buttons stay in sight below.
+public struct SheetBody<Content: View, Foot: View>: View {
+    private let content: Content, foot: Foot
+
+    public init(@ViewBuilder content: () -> Content, @ViewBuilder foot: () -> Foot = { EmptyView() }) {
+        self.content = content(); self.foot = foot()
+    }
+
+    public var body: some View {
+        VStack(alignment: .leading, spacing: 16) {
+            HugHeight {
+                // The room around it is for the rings of what has the keyboard, which scrolling would cut off.
+                ScrollView { content.frame(maxWidth: .infinity, alignment: .leading).padding(6) }.scrollBounceBehavior(.basedOnSize)
+            }
+            .padding(-6)
+            foot
+        }
     }
 }
 

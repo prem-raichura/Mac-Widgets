@@ -53,15 +53,17 @@ private struct Dot: View {
     @State private var hovering = false
     @FocusState private var focused: Bool
     @Environment(\.designAppearance) private var appearance
+    @Environment(\.accessibilityDifferentiateWithoutColor) private var withoutColour
 
     var body: some View {
-        let blue = Color.token(.brandBlue, in: appearance)
+        let blue = Color.token(.brandBlue, in: appearance), grey = Color.token(.textSecondary, in: appearance)
+        // Pale or full. Hollow or full for those who need more than the colour.
+        let isHollow = !isDone && (withoutColour || appearance.increaseContrast || appearance.highContrastGlass)
         Button(action: toggle) {
-            // Filled or hollow, so that it does not depend on the colour alone.
-            Circle().fill(isDone ? blue : blue.opacity(hovering ? 0.25 : 0))
-                .overlay { Circle().strokeBorder(isDone ? blue : Color.token(.textSecondary, in: appearance), lineWidth: 1.5) }
+            Circle().fill(isDone ? blue : hovering ? blue.opacity(0.4) : isHollow ? .clear : grey.opacity(0.28))
+                .overlay { if isHollow { Circle().strokeBorder(grey, lineWidth: 1.5) } }
                 .frame(width: 10, height: 10)
-                .overlay { if isToday { Circle().inset(by: -3).stroke(blue, lineWidth: 1.5) } }
+                .overlay { if isToday { Circle().inset(by: -2.5).stroke(blue, lineWidth: 1) } }
                 .overlay { if focused { Circle().inset(by: -6).stroke(Color(ButtonLook.focusRing(dark: appearance.dark).color), lineWidth: 3) } }
                 .frame(width: 28, height: 28)
                 .contentShape(Rectangle())
@@ -78,6 +80,8 @@ private struct MarkButton: View {
     let isDone: Bool
     let title: String
     let toggle: () -> Void
+    @Environment(\.designAppearance) private var appearance
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         Button(action: toggle) {
@@ -88,6 +92,10 @@ private struct MarkButton: View {
             }
         }
         .crystalButton(isDone ? .primary : .secondary, small: true)
+        // It springs full (D-038).
+        .phaseAnimator([1, 0.82], trigger: isDone) { button, scale in
+            button.scaleEffect(reduceMotion ? 1 : scale)
+        } animation: { $0 == 1 ? .token(.pop, lowPower: appearance.lowPower) : .linear(duration: 0.04) }
         .accessibilityLabel(isDone ? "\(title), done today" : "Mark \(title) done today")
         .help(isDone ? "Mark not done today" : "Mark done today")
     }

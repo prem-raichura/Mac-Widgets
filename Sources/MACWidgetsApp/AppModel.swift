@@ -460,6 +460,8 @@ extension AppModel {
         guard let removal, update({ $0.restore(removal) }) else { return }
         self.removal = nil
         clearNotices(.undo)
+        // What came in the meantime is news. That something is back can be seen as well.
+        if notices.quick == nil { say(Notice(text: "\(Notice.name(removal.title)) is back.")) }
     }
 
     /// Moves an item up or down in its list, as far as the list goes.

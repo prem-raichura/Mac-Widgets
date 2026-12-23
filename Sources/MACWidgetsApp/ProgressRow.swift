@@ -138,7 +138,7 @@ struct ProgressList<Item: Identifiable, Extra: View, Trailing: View>: View where
     private func heading(_ item: Item, _ index: Int) -> some View {
         let id = item.id
         return VStack(alignment: .leading, spacing: 0) {
-            Text(title(item)).designType(.headline).foregroundStyle(Color.token(.textPrimary, in: appearance)).lineLimit(1)
+            Text(title(item)).designType(.button).foregroundStyle(Color.token(.textPrimary, in: appearance)).lineLimit(1)
             if let detail = detail(item) { Text(detail).designType(.callout).foregroundStyle(Color.token(.textSecondary, in: appearance)).lineLimit(1) }
         }
         .frame(maxWidth: .infinity, minHeight: 28, alignment: .leading)

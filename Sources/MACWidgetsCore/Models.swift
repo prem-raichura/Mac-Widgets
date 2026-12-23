@@ -67,6 +67,17 @@ extension [DateGoal] {
         let past = filter { $0.target < today }.sorted { $0.target > $1.target }
         return upcoming + past
     }
+
+    /// Puts a new date, or one whose day has changed, in front of the first that comes after it. The others keep the order
+    /// that somebody gave them.
+    public mutating func place(_ goal: DateGoal, on today: Day) {
+        removeAll { $0.id == goal.id }
+        let next = firstIndex { other in
+            if (goal.target >= today) != (other.target >= today) { return goal.target >= today }
+            return goal.target >= today ? goal.target < other.target : goal.target > other.target
+        }
+        insert(goal, at: next ?? count)
+    }
 }
 
 extension Double {

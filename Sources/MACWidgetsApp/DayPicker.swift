@@ -11,6 +11,7 @@ struct DayPicker: View {
     let close: () -> Void
     @State private var month: Day?
     @FocusState private var focused: Bool
+    @Environment(\.designTextSize) private var textSize
 
     var body: some View {
         VStack(spacing: 12) {
@@ -51,7 +52,7 @@ struct DayPicker: View {
             }
         }
         .padding(16)
-        .frame(width: 292)
+        .frame(width: 292 * textSize.rawValue)
         .onAppear { focused = true }
     }
 
@@ -75,18 +76,19 @@ struct MonthCalendar: View {
     let pick: (Day) -> Void
 
     private static let columns = Array(repeating: GridItem(.flexible(), spacing: 0), count: 7)
-    private static let rowHeight: CGFloat = 32
+    @Environment(\.designTextSize) private var textSize
+    private var rowHeight: Double { 32 * textSize.rawValue }
 
     var body: some View {
-        let grid = MonthGrid(on: month)
+        let grid = MonthGrid(on: month), labels = 20 * textSize.rawValue
         VStack(spacing: 10) {
             header(grid)
             LazyVGrid(columns: Self.columns, spacing: 2) {
                 ForEach(0..<7, id: \.self) { column in
-                    Text(grid.weekdayLabels[column]).font(.system(size: 11, weight: .medium))
-                        .foregroundStyle(.quiet).frame(height: 20).accessibilityHidden(true)
+                    Text(grid.weekdayLabels[column]).designType(.caption)
+                        .foregroundStyle(.quiet).frame(height: labels).accessibilityHidden(true)
                 }
-                ForEach(0..<grid.leadingSpaces, id: \.self) { _ in Color.clear.frame(height: Self.rowHeight) }
+                ForEach(0..<grid.leadingSpaces, id: \.self) { _ in Color.clear.frame(height: rowHeight) }
                 ForEach(grid.days, id: \.self) { day in
                     Button(String(day.day)) { pick(day) }
                         .buttonStyle(DayButtonStyle(isFilled: isFilled(day), isToday: day == today))
@@ -97,7 +99,7 @@ struct MonthCalendar: View {
                 }
             }
             // Room for six weeks, so the buttons stay in place from month to month.
-            .frame(height: 20 + 6 * (Self.rowHeight + 2), alignment: .top)
+            .frame(height: labels + 6 * (rowHeight + 2), alignment: .top)
         }
     }
 
@@ -168,12 +170,13 @@ private struct DayButtonStyle: ButtonStyle {
     @State private var hovering = false
     @Environment(\.isEnabled) private var isEnabled
     @Environment(\.designAppearance) private var appearance
+    @Environment(\.designTextSize) private var textSize
 
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
-            .font(.system(size: 13, weight: isFilled || isToday ? .semibold : .regular)).monospacedDigit()
+            .designType(isFilled || isToday ? .button : .body).monospacedDigit()
             .foregroundStyle(isFilled ? AnyShapeStyle(Color.token(.onAccent, in: appearance)) : isToday ? AnyShapeStyle(Color.token(.brandBlue, in: appearance)) : AnyShapeStyle(.primary))
-            .frame(width: 32, height: 32)
+            .frame(width: 32 * textSize.rawValue, height: 32 * textSize.rawValue)
             .background {
                 if isFilled {
                     Circle().fill(Color.token(.brandBlue, in: appearance))
@@ -196,7 +199,7 @@ private struct HeaderButtonStyle: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
             .labelStyle(.iconOnly)
-            .font(.system(size: 14, weight: .semibold)).monospacedDigit()
+            .designType(.headline).monospacedDigit()
             .padding(.horizontal, 7)
             .frame(minWidth: 28, minHeight: 28)
             .background(.primary.opacity(isEnabled && (hovering || configuration.isPressed) ? 0.08 : 0),
@@ -213,7 +216,7 @@ private struct ChoiceButtonStyle: ButtonStyle {
 
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
-            .font(.system(size: 12, weight: .medium)).lineLimit(1)
+            .designType(.chip).lineLimit(1)
             .foregroundStyle(isSelected ? AnyShapeStyle(Color.token(.onAccent, in: appearance)) : AnyShapeStyle(.primary))
             .frame(maxWidth: .infinity, minHeight: 26)
             .background(isSelected ? AnyShapeStyle(Color.token(.brandBlue, in: appearance))

@@ -237,7 +237,9 @@ struct ItemDraft {
             goal.title = title
             goal.target = target
             goal.start = min(start, target)
+            let saved = data.dateGoals.first { $0.id == goal.id }?.target
             guard Self.put(goal, isNew: isNew, into: &data.dateGoals, merging: { _ in goal }) else { return }
+            if saved != target { data.dateGoals.place(goal, on: openedOn) }
             if keepsOnToday {
                 data.studio.pin(goal.id, for: .heatmap)
             } else if data.studio.pin(for: .heatmap) == goal.id {

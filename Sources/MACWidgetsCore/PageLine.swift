@@ -24,7 +24,6 @@ public struct ItemChip: Equatable, Sendable {
             let (text, tone): (String, ChipTone) = switch days {
             case ...urgentDays: (count(days, "day"), .urgent)
             case ...100: (count(days, "day"), .accent)
-            case ...180: (count(Int((Double(days) / 7).rounded()), "week"), .peach)
             case ..<730: (count(Int((Double(days) / 30.4).rounded()), "month"), .peach)
             default: (count(Int((Double(days) / 365.25).rounded()), "year"), .peach)
             }

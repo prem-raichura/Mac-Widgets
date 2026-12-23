@@ -18,8 +18,8 @@ struct ItemSheetHost: ViewModifier {
                         takesFocus: false, closesOutside: !isChanged) {
                 switch editor {
                 case nil: EmptyView()
-                case .focusGoal: FocusGoalList(model: model)
-                case .city: CitySheet(model: model, service: weather).id(model.openings)
+                case .focusGoal: SheetBody { FocusGoalList(model: model) }
+                case .city: SheetBody { CitySheet(model: model, service: weather).id(model.openings) }
                 case .disconnectGitHub:
                     ConfirmationContent(question: "The sign-in and the saved counts are removed from this Mac. Your targets stay.", actionTitle: "Disconnect GitHub",
                                         onConfirm: { model.closeEditor(); gitHub.disconnect() }, onCancel: { model.closeEditor() })
@@ -28,8 +28,8 @@ struct ItemSheetHost: ViewModifier {
                                         detail: "The app then learns how many private contributions you made each day, but no repository names and no code.",
                                         actionTitle: "Continue to GitHub", isDestructive: false,
                                         onConfirm: { model.closeEditor(); gitHub.connect(includePrivate: true) }, onCancel: { model.closeEditor() })
-                case .themeOptions(let theme): ThemeOptions(model: model, shown: theme).id(model.openings)
-                case .lockWidgets: LockWidgets(model: model).id(model.openings)
+                case .themeOptions(let theme): SheetBody { ThemeOptions(model: model, shown: theme).id(model.openings) }
+                case .lockWidgets: SheetBody { LockWidgets(model: model).id(model.openings) }
                 case .unsavedStyle: UnsavedStyle(model: model)
                 case .date, .number, .habit, .milestone:
                     if let editor { ItemForm(model: model, editor: editor, isChanged: $isChanged).id(model.openings) }
@@ -52,6 +52,7 @@ private struct ItemForm: View {
     @State private var month: Day?
     @FocusState private var field: ItemDraft.Field?
     @Environment(\.designAppearance) private var appearance
+    @Environment(\.designTextSize) private var textSize
 
     init(model: AppModel, editor: ItemEditor, isChanged: Binding<Bool>) {
         self.model = model
@@ -61,20 +62,21 @@ private struct ItemForm: View {
 
     var body: some View {
         let errors = hasTried ? draft.errors(today: model.today) : [:]
-        VStack(alignment: .leading, spacing: 14) {
-            CrystalField("Title", text: $draft.title, error: errors[.title], prompt: example).focused($field, equals: .title)
-            switch draft.editor {
-            case .date: dateFields(errors)
-            case .number: numberFields(errors)
-            case .habit(_, let isNew): if !isNew { checkIns }
-            case .milestone:
-                DayEntry(label: "Since", text: $draft.day, error: errors[.day], prompt: "3 Nov", today: draft.openedOn, past: true,
-                         limits: Day.earliest...model.today, choices: [("Today", model.today), ("1 week ago", model.today.adding(-7)), ("1 month ago", model.today.addingMonths(-1))])
-                    .focused($field, equals: .day)
-            case .focusGoal, .city, .disconnectGitHub, .privateTotals, .themeOptions, .lockWidgets, .unsavedStyle: EmptyView()
+        SheetBody {
+            VStack(alignment: .leading, spacing: 14) {
+                CrystalField("Title", text: $draft.title, error: errors[.title], prompt: example).focused($field, equals: .title)
+                switch draft.editor {
+                case .date: dateFields(errors)
+                case .number: numberFields(errors)
+                case .habit(_, let isNew): if !isNew { checkIns }
+                case .milestone:
+                    DayEntry(label: "Since", text: $draft.day, error: errors[.day], prompt: "3 Nov", today: draft.openedOn, past: true,
+                             limits: Day.earliest...model.today, choices: [("Today", model.today), ("1 week ago", model.today.adding(-7)), ("1 month ago", model.today.addingMonths(-1))])
+                        .focused($field, equals: .day)
+                case .focusGoal, .city, .disconnectGitHub, .privateTotals, .themeOptions, .lockWidgets, .unsavedStyle: EmptyView()
+                }
             }
-            buttons
-        }
+        } foot: { buttons }
         .onAppear { field = .title }
         .onChange(of: draft.isChanged) { isChanged = draft.isChanged }
     }
@@ -94,9 +96,12 @@ private struct ItemForm: View {
         DayEntry(label: "Date", text: $draft.day, error: errors[.day], prompt: "7 Feb", today: today, past: false,
                  limits: Day.earliest...Day.latest, choices: Self.later(today))
             .focused($field, equals: .day)
-        DayEntry(label: "Counting from", text: $draft.start, error: errors[.start], prompt: "1 Dec", today: today, past: true,
-                 limits: Day.earliest...(draft.parsedDay ?? Day.latest), choices: [("Today", today), ("1 month ago", today.addingMonths(-1))])
-            .focused($field, equals: .start)
+        // A new date counts from today.
+        if !draft.editor.isNew {
+            DayEntry(label: "Counting from", text: $draft.start, error: errors[.start], prompt: "1 Dec", today: today, past: true,
+                     limits: Day.earliest...(draft.parsedDay ?? Day.latest), choices: [("Today", today), ("1 month ago", today.addingMonths(-1))])
+                .focused($field, equals: .start)
+        }
         Toggle("Keep on Today", isOn: $draft.keepsOnToday).toggleStyle(CrystalToggleStyle())
             .help("Today and the \(StudioKind.heatmap.name) widget show this date even when another one is closer")
     }
@@ -122,7 +127,7 @@ private struct ItemForm: View {
                 month: Binding(get: { month ?? model.today }, set: { month = $0 }), today: model.today,
                 limits: Day.earliest...model.today, isFilled: draft.doneDays.contains, filledValue: "Done"
             ) { draft.doneDays.formSymmetricDifference([$0]) }
-                .frame(maxWidth: 300)
+                .frame(maxWidth: 300 * textSize.rawValue)
             Text("\(draft.doneDays.count) \(draft.doneDays.count == 1 ? "day" : "days") done").designType(.callout)
                 .foregroundStyle(Color.token(.textSecondary, in: appearance)).monospacedDigit()
         }
@@ -138,7 +143,6 @@ private struct ItemForm: View {
             Button("Cancel") { model.closeEditor() }.crystalButton(.secondary).keyboardShortcut(.cancelAction)
             Button(draft.editor.isNew ? draft.editor.title : "Save", action: save).crystalButton(.primary).keyboardShortcut(.defaultAction)
         }
-        .padding(.top, 4)
     }
 
     private func save() {
