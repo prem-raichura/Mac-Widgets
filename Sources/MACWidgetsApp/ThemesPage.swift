@@ -107,16 +107,18 @@ private struct ThemePreview: View {
 
     var body: some View {
         let vibe = model.data.studio.vibe
+        // The desktop follows the Mac, whatever the app itself was told to be.
+        let isLight = DesktopColours.scheme(model.data.appearance.scheme, own: scheme, macIsDark: MacColours.shared.isDark) == .light
         ZStack(alignment: .topLeading) {
             if theme == .none {
                 Wallpaper(file: Wallpaper.current)
             } else {
                 // Drawn as for a whole screen and made small: in the size of a widget the pictures are darker and simpler.
                 GeometryReader { box in
-                    ThemeArt(theme, scene: vibe.scene, day: day, showsFlakes: isResting, inDaylight: scheme == .light).frame(width: 1320, height: 600)
+                    ThemeArt(theme, scene: vibe.scene, day: day, showsFlakes: isResting, inDaylight: isLight).frame(width: 1320, height: 600)
                         .scaleEffect(box.size.width / 1320, anchor: .topLeading)
                 }
-                SceneView(theme: theme, intensity: vibe.intensity, isPaused: isResting || !isSeen, tracksVisibility: true, inDaylight: scheme == .light).id(theme)
+                SceneView(theme: theme, intensity: vibe.intensity, isPaused: isResting || !isSeen, tracksVisibility: true, inDaylight: isLight).id(theme)
             }
             widget.scaleEffect(0.9, anchor: .topLeading).padding(20)
         }

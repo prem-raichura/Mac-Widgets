@@ -54,7 +54,7 @@ public struct LockTile: Equatable, Identifiable, Sendable {
             return data.deadlines(from: today).first.map { tile($0.title, value(in: today.days(to: $0.date))) }
         case .number:
             guard let goal = data.numberGoals.leading(data.studio.pin(for: .number)).first else { return nil }
-            return tile(goal.title, "\(goal.current.short) of \(goal.target.short)")
+            return tile(goal.title, "\(goal.progressText)")
         case .year: return tile(String(today.year), "\(YearProgress(on: today).yearFraction.wholePercent)%")
         case .commits:
             guard let github else { return nil }
@@ -236,7 +236,7 @@ public struct LockSentence: Equatable, Sendable {
         case .today: return habits + next(data.deadlines(from: today).first)
         case .number:
             guard let goal = data.numberGoals.leading(data.studio.pin(for: .number)).first else { return [] }
-            let unit = goal.unit.trimmingCharacters(in: .whitespaces), chip = Sentence.Part.chip("\(goal.current.short) of \(goal.target.short)")
+            let unit = goal.unit.trimmingCharacters(in: .whitespaces), chip = Sentence.Part.chip("\(goal.progressText)")
             return [[.words("\(goal.title) is at"), chip] + (unit.isEmpty ? [] : [.words(unit)])]
         case .year: return [[.chip("\(YearProgress(on: today).yearFraction.wholePercent)%"), .words("of \(today.year) is gone")]]
         case .commits:

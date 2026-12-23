@@ -32,13 +32,13 @@ private struct Counter: View {
     var body: some View {
         HStack(spacing: 8) {
             Button { add(-1) } label: { Image(systemName: "minus") }
-                .crystalButton(.icon).disabled(goal.current <= 0).accessibilityLabel("Subtract \(goal.countsBy.short) from \(goal.title)")
+                .crystalButton(.icon).disabled(goal.current <= 0).accessibilityLabel("Subtract \(goal.text(goal.countsBy)) from \(goal.title)")
                 .onTapGesture {}   // At 0 a click would go through to the row and open it.
             // As wide as at the target, so that the buttons stay where they are.
-            CrystalChip(chip.text, tone: chip.tone, widest: "\(goal.target.short) of \(goal.target.short)").accessibilityHidden(true)
+            CrystalChip(chip.text, tone: chip.tone, widest: "\(goal.text(goal.target)) of \(goal.text(goal.target))").accessibilityHidden(true)
                 .contentTransition(reduceMotion ? .opacity : .numericText(value: goal.current))
                 .animation(.token(.pop, lowPower: appearance.lowPower, reduceMotion: reduceMotion), value: goal.current)
-            Button { add(1) } label: { Image(systemName: "plus") }.crystalButton(.icon).accessibilityLabel("Add \(goal.countsBy.short) to \(goal.title)")
+            Button { add(1) } label: { Image(systemName: "plus") }.crystalButton(.icon).accessibilityLabel("Add \(goal.text(goal.countsBy)) to \(goal.title)")
         }
     }
 }

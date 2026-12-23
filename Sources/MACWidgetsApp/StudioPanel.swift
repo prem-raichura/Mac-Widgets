@@ -76,11 +76,13 @@ struct StudioPanel: View {
         }
     }
 
-    /// A photo is always dark enough for white words. The others are by themselves, and can only get darker.
+    /// A photo is always dark enough for white words. The others are readable by themselves, and get calmer.
     @ViewBuilder private var dim: some View {
         if draft.look.background == .photo { slider("Dim", look(\.dim), WidgetLook.dimmingRange) } else { slider("Dim", look(\.shade), WidgetLook.shadeRange) }
         // The stage shows crystal then, which does not change.
-        if draft.look.background == .theme, draft.settings.vibe.theme(on: model.today) == .none { QuietText("No theme shows today. You see this when one does.") }
+        let theme = draft.settings.vibe.theme(on: model.today)
+        if draft.look.background == .theme, theme == .none { QuietText("No theme shows today. You see this when one does.") }
+        if draft.look.background == .theme, theme.daylight != nil { QuietText("In light mode this makes the picture lighter, because its words are dark.") }
         if draft.look.background == .cover { QuietText("You see this while a song is there.") }
     }
 

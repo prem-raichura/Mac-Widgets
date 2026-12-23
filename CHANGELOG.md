@@ -14,7 +14,7 @@ All notable changes to MAC Widgets. Versions follow [Semantic Versioning](https:
 - A floating timer while you focus, and an evening reminder on days without a mood. Both are off until you turn them on.
 - Three layouts for the lock screen: Calm clock, Sentence and Corner. Your widgets are small glass tiles or one sentence, and the music is a slim pill with the buttons you choose. Click a tile or the music in the preview to change it. The full widgets are still there under Show widgets as. The screen saver now shows the same widgets.
 - Settings for light or dark colours, text size and high-contrast glass.
-- On the Widgets page: the margin of every widget, and how dark a colour, theme or cover behind it is.
+- On the Widgets page: the margin of every widget, and how much a colour, theme or cover behind it is dimmed.
 
 ### Changed
 
@@ -31,7 +31,7 @@ All notable changes to MAC Widgets. Versions follow [Semantic Versioning](https:
 
 ### Removed
 
-- Today no longer has the squares of your main date, buttons for your numbers, the list of the next dates and how much of the year is gone. The Date heatmap widget, Numbers, Dates and the Year and month widget show them. The cards for music, weather, focus, moods and GitHub are on their own pages, as widgets and in the menu bar panel.
+- Today no longer has the squares of your main date, buttons for your numbers, the list of the next dates and how much of the year is gone. The Date heatmap widget, Numbers, Dates and the Year and month widget show them. The cards for music, weather, focus, moods and GitHub are on their own pages and as widgets.
 
 ## 2.21.0 (2026-12-22)
 

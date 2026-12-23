@@ -311,8 +311,8 @@ private struct NumberTile: View {
                 step(-1, "minus").disabled(goal.current <= 0)
                 // A long number without its target rather than cut off.
                 ViewThatFits(in: .horizontal) {
-                    Text("\(goal.current.short) of \(goal.target.short)")
-                    Text(goal.current.short).minimumScaleFactor(0.7)
+                    Text("\(goal.progressText)")
+                    Text(goal.text(goal.current)).minimumScaleFactor(0.7)
                 }
                 .designType(.callout).monospacedDigit().lineLimit(1)
                 step(1, "plus")
@@ -329,7 +329,7 @@ private struct NumberTile: View {
         .accessibilityElement(children: .ignore)
         .accessibilityAddTraits(.isButton)   // macOS gives the value of an element without a role to nobody.
         .accessibilityLabel(goal.title)
-        .accessibilityValue("\(goal.current.short) of \(goal.target.short)")
+        .accessibilityValue("\(goal.progressText)")
         .accessibilityAction { _ = add(1) }
         .accessibilityAdjustableAction { direction in
             switch direction {
@@ -341,7 +341,7 @@ private struct NumberTile: View {
     }
 
     private func step(_ times: Double, _ symbol: String) -> some View {
-        TileButton(name: "\(times < 0 ? "Subtract" : "Add") \(goal.countsBy.short)", symbol: symbol) { _ = add(times) }
+        TileButton(name: "\(times < 0 ? "Subtract" : "Add") \(goal.text(goal.countsBy))", symbol: symbol) { _ = add(times) }
             .padding(-3)   // Without a taller tile.
     }
 

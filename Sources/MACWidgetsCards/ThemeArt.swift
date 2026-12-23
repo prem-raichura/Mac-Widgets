@@ -85,6 +85,8 @@ private struct Landscape: View {
                 let side = isFree ? (1.6 + flake.size * 3) * min(scale, 2) : 1.1 + flake.size * 0.8
                 let opacity = isFree ? flake.opacity * 0.8 : 0.1 + flake.size * 0.2
                 let spot = CGRect(x: centre.x - side / 2, y: centre.y - side / 2, width: side, height: side)
+                // White on a light sky needs an edge.
+                if light != nil, isFree { context.fill(Path(ellipseIn: spot.insetBy(dx: -side / 4, dy: -side / 4)), with: .color(Color(red: 0.62, green: 0.72, blue: 0.88).opacity(opacity))) }
                 context.fill(Path(ellipseIn: spot), with: .color(.white.opacity(light == nil ? opacity : min(1, opacity * 1.3))))
             }
         }
@@ -110,6 +112,10 @@ private struct Landscape: View {
         for (level, h) in [70.0, 51, 35].enumerated() {
             let ridge = hill(in: size, height: h * unit, rise: unit * (12 - Double(level) * 2), shift: 0.11 + Double(level) * 0.35)
             context.fill(ridge, with: .color(shades[3 + level % 2].opacity(0.5 + Double(level) * 0.22)))
+        }
+        // By day only its firs tell the Forest from Dusk. In a widget they would stand behind the words.
+        if light != nil, scene == .forest, large {
+            for (x, tall) in firs { fir(at: CGPoint(x: size.width * x, y: size.height - (rain ? 30 : 8) * unit), height: tall * unit, hasSnow: false, in: &context) }
         }
         if rain {
             let lake = CGRect(x: 0, y: size.height - 32 * unit, width: size.width, height: 32 * unit)
@@ -250,7 +256,7 @@ private struct Landscape: View {
         }
     }
 
-    private func fir(at foot: CGPoint, height: Double, in context: inout GraphicsContext) {
+    private func fir(at foot: CGPoint, height: Double, hasSnow: Bool = true, in context: inout GraphicsContext) {
         for level in 0..<3 {
             let top = foot.y - height + height * 0.24 * Double(level)
             let half = height * (0.15 + 0.075 * Double(level))
@@ -262,6 +268,7 @@ private struct Landscape: View {
                 path.closeSubpath()
             }
             context.fill(branch, with: .color(wood))
+            guard hasSnow else { continue }
             let snow = Path { path in
                 path.move(to: CGPoint(x: foot.x, y: top))
                 path.addLine(to: CGPoint(x: foot.x - half * 0.62, y: top + (bottom - top) * 0.62))

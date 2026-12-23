@@ -12,7 +12,7 @@
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="Support/AppDark.png">
-  <img src="Support/AppLight.png" width="800" alt="The Today page: a greeting, the days left to a trip, today’s habits and live widgets">
+  <img src="Support/AppLight.png" width="800" alt="The Today page: a greeting, the days left to a trip, today’s habits, Start focus and the weather">
 </picture>
 
 </div>
@@ -78,7 +78,7 @@ Open **Themes**, choose a picture in the strip and click **Use**. **Sky** has tw
 
 In light mode the seasons show by day, in dark mode by night. The lock screen, the screen saver and all other themes are always dark.
 
-**Retro** offers Vinyl, Cassette and Pixel; while one shows, the Now playing cover matches it: a record label, a cassette label or big pixels.
+**Retro** offers Vinyl, Cassette and Pixel; while one shows, the cover of the song matches it on the **Music** page and in the menu bar panel, and in the Now playing widget with **On widgets** turned on: a record label, a cassette label or big pixels.
 
 **Festivals** (off until you turn them on or press **Automatic**, and then on until you turn them off in **Options**) shows Christmas, New Year, Diwali, Holi, Ganesh Chaturthi, Navratri and Raksha Bandhan on their days, then returns to your own theme. Choose one in the strip and click **Show on its days**, or turn them on together with **Options › Festivals on their days**. Dates that move every year are built in to 2035, for New Delhi.
 

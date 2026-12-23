@@ -50,7 +50,7 @@ public struct TodayPage: Equatable, Sendable {
     }
 
     private static func aboutNumbers(_ goals: [NumberGoal]) -> [PageLine.Part]? {
-        goals.first.map { [.words("\(PageLine.shortened($0.title)) is at"), .chip("\($0.current.short) of \($0.target.short)", .accent, after: ".")] }
+        goals.first.map { [.words("\(PageLine.shortened($0.title)) is at"), .chip("\($0.progressText)", .accent, after: ".")] }
     }
 
     private static func deadlines(_ data: AppData, except main: UUID?, on today: Day) -> [PageLine] {

@@ -122,6 +122,14 @@ public struct NumberGoal: Codable, Equatable, Identifiable, Sendable {
 
     public var countsBy: Double { step.flatMap { $0 > 0 && $0.isFinite ? $0 : nil } ?? 1 }
 
+    /// With one decimal at most, or as many as it counts by.
+    public func text(_ value: Double) -> String {
+        let places = (1...3).first { let part = countsBy * pow(10, Double($0)); return abs(part - part.rounded()) < 1e-6 } ?? 3
+        return value.formatted(.number.precision(.fractionLength(0...places)))
+    }
+
+    public var progressText: String { "\(text(current)) of \(text(target))" }
+
     /// What it is after + (1) or − (-1). Without the crumbs of adding tenths, which its sheet would show.
     public func counted(_ times: Double) -> Double {
         let sum = max(0, current + times * countsBy)

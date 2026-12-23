@@ -115,7 +115,7 @@ public enum Sentences {
         case .number:
             guard let goal = data.numberGoals.leading(data.studio.pin(for: .number)).first else { return nil }
             let unit = goal.unit.trimmingCharacters(in: .whitespaces)
-            return Sentence([.chip("\(goal.current.short) of \(goal.target.short)"),
+            return Sentence([.chip("\(goal.progressText)"),
                              .words(unit.isEmpty ? "for \(goal.title)" : "\(unit) for \(goal.title)")])
         case .weekly:
             guard let habit = data.selectedHabits(for: .weekly).first else { return nil }

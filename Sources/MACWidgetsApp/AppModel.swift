@@ -327,9 +327,13 @@ final class AppModel {
 
 /// What the app tells, and who tells it (D-035).
 extension AppModel {
-    /// The one that shows now.
-    var notice: Notice? { notices.shown }
-    var noticePlace: NoticePlace? { notice.map { .of($0, nimbusSpeaks: nimbusSays($0), windowIsSeen: windowIsSeen) } }
+    /// The one that shows now. Quick news that only the menu bar has holds nothing back that Nimbus can say.
+    var notice: Notice? {
+        if let quick = notices.quick, let first = notices.waiting.first, place(quick) == .menuBar, place(first) == .nimbus { return first }
+        return notices.shown
+    }
+    var noticePlace: NoticePlace? { notice.map(place) }
+    private func place(_ notice: Notice) -> NoticePlace { .of(notice, nimbusSpeaks: nimbusSays(notice), windowIsSeen: windowIsSeen) }
     /// Whether Nimbus can, and is meant to. What it keeps to itself shows in the window or the menu bar.
     func nimbusSays(_ notice: Notice) -> Bool { nimbus.speaks && (notice.action != nil || data.pet.chattiness == .everything) }
     /// Whether somebody who looks can read it now. A sheet covers those of the window.

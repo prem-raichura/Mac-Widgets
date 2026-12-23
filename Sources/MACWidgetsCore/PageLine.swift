@@ -32,7 +32,7 @@ public struct ItemChip: Equatable, Sendable {
     }
 
     public static func number(_ goal: NumberGoal, on today: Day) -> ItemChip {
-        let text = "\(goal.current.short) of \(goal.target.short)"
+        let text = "\(goal.progressText)"
         let unit = goal.unit.trimmingCharacters(in: .whitespaces)
         let spoken = unit.isEmpty ? text : "\(text) \(unit)"
         if goal.current >= goal.target { return ItemChip(text: text, tone: .accent, spoken: "\(spoken), done") }
@@ -93,9 +93,9 @@ extension NumberGoal {
     /// The second line of its row: what is left to do, or the target. The unit is only here, the chip has no room for it.
     public func rowDetail(on today: Day, locale: Locale = .current) -> String {
         let unit = unit.trimmingCharacters(in: .whitespaces)
-        let goal = "Target \(target.short)\(unit.isEmpty ? "" : " \(unit)")"
+        let goal = "Target \(text(target))\(unit.isEmpty ? "" : " \(unit)")"
         guard let deadline, current < target else { return goal }
-        let whole = unit.isEmpty ? "" : "\(target.short) \(unit), "
+        let whole = unit.isEmpty ? "" : "\(text(target)) \(unit), "
         if deadline < today { return "\(whole.isEmpty ? "Was" : "\(whole)was") due \(deadline.short(today: today, locale: locale))" }
         if deadline == today { return "\(whole)\((target - current).short) left, due today" }
         let pace = note(on: today)

@@ -34,7 +34,7 @@ private struct NumberCard: View {
     let today: Day
 
     private var target: some View {
-        Caption("of \(goal.target.short) \(goal.unit)")
+        Caption("of \(goal.text(goal.target)) \(goal.unit)")
     }
 
     var body: some View {
@@ -44,11 +44,11 @@ private struct NumberCard: View {
             // Long numbers do not fit beside their target, so they get a line of their own.
             ViewThatFits(in: .horizontal) {
                 HStack(alignment: .firstTextBaseline, spacing: 4) {
-                    Figure(text: goal.current.short)
+                    Figure(text: goal.text(goal.current))
                     target
                 }
                 VStack(alignment: .leading, spacing: 0) {
-                    Figure(text: goal.current.short, size: 36)
+                    Figure(text: goal.text(goal.current), size: 36)
                     target
                 }
             }
@@ -71,7 +71,7 @@ private struct NumberLine: View {
                 Text(goal.title).cardFont(14, emphasis: true).lineLimit(1)
                 Spacer(minLength: 0)
                 Caption(goal.note(on: today))
-                let total = "\(goal.current.short) of \(goal.target.short)"
+                let total = "\(goal.progressText)"
                 Text(total).cardFont(13).monospacedDigit().numberMotion(total)
                     .lineLimit(1).minimumScaleFactor(0.7).layoutPriority(1)
             }
@@ -84,6 +84,6 @@ private struct NumberLine: View {
 
 extension NumberGoal {
     fileprivate func spokenSummary(on today: Day) -> String {
-        "\(title), \(current.short) of \(target.short) \(unit), \(note(on: today))"
+        "\(title), \(progressText) \(unit), \(note(on: today))"
     }
 }

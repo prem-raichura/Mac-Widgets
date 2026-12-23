@@ -64,7 +64,7 @@ final class FocusController {
         // Only what was saved happened. Otherwise the same end would be told again and again.
         let saved = model.update(quietly: true) { events = $0.settleFocus(at: date) }
         // A goal reached or a finished round has just been celebrated. That says that the session is over.
-        let toldWin = model.notices.quick.map { $0.id != before } == true && model.noticeIsSeen
+        let toldWin = model.notices.quick.map { $0.id != before && $0.id == model.notice?.id } == true && model.noticeIsSeen
         if saved { events.forEach { notify($0, model.data.focusSettings, toldWin) } }
         schedule(isRetry: !saved)
     }
