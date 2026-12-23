@@ -152,7 +152,7 @@ struct LockScreenPage: View {
 
     private var widgets: some View {
         let count = settings.widgets.count
-        return SettingRow("Widgets", note: count == 0 ? nil : "Everybody near your Mac can read them while it is locked.") {
+        return SettingRow("Widgets", note: count == 0 ? nil : "Everybody near your Mac can read them, also on the screen saver.") {
             Button(count == 0 ? "Choose" : "\(count) chosen") { model.ask(.lockWidgets, from: .lockWidgets) }
                 .crystalButton(.secondary, small: true)
                 .takesFocusBack(model, as: .lockWidgets)
@@ -207,10 +207,11 @@ struct LockScreenPage: View {
     // MARK: Screen saver
 
     static func saverDescription(_ settings: LockScreenSettings, vibe: VibeSettings, on day: Day) -> String {
+        let widgets = settings.isOn && !settings.items.isEmpty ? " Your widgets show on it in this layout." : ""
         if vibe.shows(.saver, on: day) {
-            return "The screen saver follows your \(vibe.theme(on: day).name) theme. To change it, open Themes."
+            return "The screen saver follows your \(vibe.theme(on: day).name) theme. To change it, open Themes." + widgets
         }
-        return "The screen saver uses \(settings.scene.name) and the Snow setting. To use a seasonal scene, open Themes."
+        return "The screen saver uses \(settings.scene.name) and the Snow setting. To use a seasonal scene, open Themes." + widgets
     }
 
     @ViewBuilder private var screenSaver: some View {

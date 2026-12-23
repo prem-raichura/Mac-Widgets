@@ -63,24 +63,24 @@ private struct SkyCanvas {
     func landscape(_ c: inout GraphicsContext, day: Day) {
         guard let palette = theme.skyPalette else { return }
         var rng = SeededNumbers(seed: UInt64(Day.earliest.days(to: day)))
-        let indigo = Color(red: 0.12, green: 0.16, blue: 0.39)
-        let peach = Color(red: 1, green: 0.58, blue: 0.31)
+        let indigo = Color(hex: 0x24314C)
+        let peach = Color(hex: 0xE59A74)
         let sky: [Color] = switch theme {
-        case .sunset: [palette.colors[0], Color(red: 0.43, green: 0.22, blue: 0.48),
-                       Color(red: 0.91, green: 0.36, blue: 0.37), peach, Color(red: 1, green: 0.83, blue: 0.52)]
-        case .aurora: [palette.colors[0], Color(red: 0.04, green: 0.13, blue: 0.24),
-                       Color(red: 0.09, green: 0.33, blue: 0.40), Color(red: 0.47, green: 0.62, blue: 0.66)]
-        default: [palette.colors[0], indigo, Color(red: 0.32, green: 0.31, blue: 0.61),
-                  Color(red: 0.79, green: 0.51, blue: 0.67)]
+        case .sunset: [palette.colors[0], Color(hex: 0x4F4364),
+                       Color(hex: 0xB56A68), peach, Color(hex: 0xF5D0A6)]
+        case .aurora: [palette.colors[0], Color(hex: 0x122131),
+                       Color(hex: 0x284E5E), Color(hex: 0x819AA5)]
+        default: [palette.colors[0], indigo, Color(hex: 0x506290),
+                  Color(hex: 0xBD8C92)]
         }
         c.fill(Path(CGRect(origin: .zero, size: size)),
                with: .linearGradient(Gradient(colors: sky), startPoint: .zero, endPoint: p(0, horizon)))
 
         if isSunset {
             let sun = p(0.64, 0.55)
-            glow(&c, at: sun, unit * 0.39, Color.orange.opacity(0.74))
-            glow(&c, at: sun, unit * 0.21, Color.yellow.opacity(0.56))
-            c.fill(circle(sun, unit * 0.084), with: .color(Color(red: 1, green: 0.95, blue: 0.72)))
+            glow(&c, at: sun, unit * 0.39, Color(hex: 0xEE9A6C).opacity(0.74))
+            glow(&c, at: sun, unit * 0.21, Color(hex: 0xF7CB8E).opacity(0.56))
+            c.fill(circle(sun, unit * 0.084), with: .color(Color(hex: 0xFDEFCF)))
         } else {
             // A quiet scatter across the whole sky and a denser band across the stars scene.
             let compact = size.height <= 400
@@ -99,9 +99,9 @@ private struct SkyCanvas {
             }
             if !isAurora {
                 let moon = p(0.77, 0.25), r = unit * 0.059
-                glow(&c, at: moon, r * 3.8, Color(red: 0.72, green: 0.79, blue: 1).opacity(0.24))
+                glow(&c, at: moon, r * 3.8, Color(hex: 0xB9CBEC).opacity(0.24))
                 c.drawLayer { layer in
-                    layer.fill(circle(moon, r), with: .color(Color(red: 0.95, green: 0.97, blue: 1)))
+                    layer.fill(circle(moon, r), with: .color(Color(hex: 0xF1F4FA)))
                     layer.blendMode = .destinationOut
                     layer.fill(circle(CGPoint(x: moon.x + r * 0.42, y: moon.y - r * 0.30), r * 0.93), with: .color(.black))
                 }
@@ -109,7 +109,7 @@ private struct SkyCanvas {
         }
 
         let ink = palette.colors[0]
-        let ridge = isSunset ? Color(red: 0.45, green: 0.16, blue: 0.33) : (isAurora ? palette.colors[1] : indigo)
+        let ridge = isSunset ? Color(hex: 0x543447) : (isAurora ? palette.colors[1] : indigo)
         for i in 0..<3 {
             var mountain = Path()
             mountain.move(to: p(0, 1))
@@ -128,8 +128,8 @@ private struct SkyCanvas {
         }
 
         let water = Path(CGRect(origin: p(0, horizon), size: CGSize(width: size.width, height: (1 - horizon) * size.height)))
-        let surface = isSunset ? Color(red: 0.94, green: 0.45, blue: 0.39)
-            : (isAurora ? Color(red: 0.08, green: 0.51, blue: 0.54) : Color(red: 0.40, green: 0.40, blue: 0.69))
+        let surface = isSunset ? Color(hex: 0xCB7B67)
+            : (isAurora ? Color(hex: 0x3A7480) : Color(hex: 0x5D709C))
         c.fill(water, with: .linearGradient(Gradient(colors: [surface, ridge, ink]), startPoint: p(0, horizon), endPoint: p(0, 1)))
         // Broken reflections widen towards the viewer.
         for i in 0..<(size.height > 400 ? 184 : 36) {
@@ -139,7 +139,7 @@ private struct SkyCanvas {
             let spread = (0.025 + t * 0.135) * (isAurora ? 2.7 : 1)
             let x = reflected ? centre + Double.random(in: -spread...spread, using: &rng) : Double.random(in: 0...1, using: &rng)
             let length = Double.random(in: 0.003...0.052, using: &rng) * (0.25 + t)
-            let color: Color = isSunset ? Color(red: 1, green: 0.86, blue: 0.53) : (isAurora ? .mint : .white)
+            let color: Color = isSunset ? Color(hex: 0xF9DDB4) : (isAurora ? Color(hex: 0x8FD6BF) : .white)
             var line = Path()
             line.move(to: p(x - length / 2, y))
             line.addLine(to: p(x + length / 2, y))
@@ -186,7 +186,7 @@ private struct SkyCanvas {
                 guard hypot(x - 0.77, y - 0.25) > 0.085, x > 0.01, x < 0.99, y > 0.02 else { continue }
                 let centre = p(x, y)
                 let r = unit * (i.isMultiple(of: 5) ? 0.0031 : 0.0016)
-                glow(&c, at: centre, r * 6, .cyan.opacity(0.36))
+                glow(&c, at: centre, r * 6, Color(hex: 0x9DB9E8).opacity(0.36))
                 c.fill(circle(centre, r * 0.7), with: .color(.white))
                 if i.isMultiple(of: 5) {
                     var star = Path()
@@ -202,7 +202,7 @@ private struct SkyCanvas {
             }
         case .aurora:
             // Each curtain has a bright, folded lower edge and fades towards the upper sky.
-            let color: Color = band == 0 ? .cyan : (band == 1 ? Color(red: 0.50, green: 0.37, blue: 1) : .mint)
+            let color: Color = Color(hex: [0x74AFD0, 0x8C80D6, 0x7CCDB2][band])
             let steps = min(780, max(120, Int(size.width / 1.6)))
             let phase = Double(band) * 1.65
             for i in -(steps / 16)...steps {
@@ -237,8 +237,8 @@ private struct SkyCanvas {
                                control1: p(x + length * 0.28, y), control2: p(x + length * 0.43, y - height * 2.1))
                 cloud.addQuadCurve(to: p(x + length, y), control: p(x + length * 0.71, y - height * 1.3))
                 cloud.addQuadCurve(to: p(x, y), control: p(x + length * 0.48, y + height * 0.48))
-                let tint = Color(red: 1, green: 0.72, blue: 0.53)
-                let gradient = Gradient(colors: [.purple.opacity(0.05), .pink.opacity(0.23), tint.opacity(0.86)])
+                let tint = Color(hex: 0xF3B592)
+                let gradient = Gradient(colors: [Color(hex: 0x6E5C8C).opacity(0.05), Color(hex: 0xCF7F86).opacity(0.23), tint.opacity(0.86)])
                 c.fill(cloud, with: .linearGradient(gradient, startPoint: p(x, y - height * 1.6), endPoint: p(x, y + height * 0.23)))
             }
         default: break

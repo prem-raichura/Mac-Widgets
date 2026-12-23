@@ -87,9 +87,9 @@ private struct Landscape: View {
     private func seasonalLandscape(in context: inout GraphicsContext, size: CGSize, scale: Double, large: Bool) {
         let rain = theme == .rain
         let tint: Color = switch theme {
-        case .blossoms: Color(red: 0.95, green: 0.38, blue: 0.64)
-        case .leaves: Color(red: 1, green: 0.5, blue: 0.14)
-        default: Color(red: 0.21, green: 0.76, blue: 0.85)
+        case .blossoms: Color(hex: 0xDB8496)
+        case .leaves: Color(hex: 0xE0916B)
+        default: Color(hex: 0x7FA0D2)
         }
         let bottom = CGPoint(x: 0, y: size.height)
         let sky = Path(CGRect(origin: .zero, size: size))
@@ -188,16 +188,16 @@ private struct Landscape: View {
             }
             guard isLarge else { return }
             let moon = CGPoint(x: size.width * 0.82, y: size.height * 0.2), radius = 17 * scale
-            glow(at: moon, radius: radius * 5, color: Color(red: 0.75, green: 0.82, blue: 1).opacity(0.22), in: &context)
+            glow(at: moon, radius: radius * 5, color: Color(hex: 0xB9CBEC).opacity(0.22), in: &context)
             context.fill(Path(ellipseIn: CGRect(x: moon.x - radius, y: moon.y - radius, width: radius * 2, height: radius * 2)),
-                         with: .color(Color(red: 0.93, green: 0.95, blue: 1)))
+                         with: .color(Color(hex: 0xEDF1F8)))
         case .dawn:
             glow(at: CGPoint(x: size.width * 0.68, y: size.height * 0.9), radius: size.width * (isLarge ? 0.62 : 0.5),
-                 color: Color(red: 1, green: 0.58, blue: 0.42).opacity(isLarge ? 0.5 : 0.16), in: &context)
+                 color: Color(hex: 0xF0A582).opacity(isLarge ? 0.5 : 0.16), in: &context)
         case .aurora:
             let ribbons: [(Double, Double, Color)] = [
-                (0.24, 0.0, Color(red: 0.25, green: 0.95, blue: 0.65)), (0.36, 0.37, Color(red: 0.2, green: 0.8, blue: 0.85)),
-                (0.17, 0.68, Color(red: 0.55, green: 0.45, blue: 0.95)),
+                (0.24, 0.0, Color(hex: 0x7CCDB2)), (0.36, 0.37, Color(hex: 0x74AFD0)),
+                (0.17, 0.68, Color(hex: 0x9489D2)),
             ]
             for (height, shift, color) in ribbons {
                 let ribbon = Path { path in
@@ -268,7 +268,7 @@ public enum SeasonalMark {
         context.setAlpha(opacity)
         switch theme {
         case .rain:
-            context.setStrokeColor(red: 0.67, green: 0.88, blue: 1, alpha: 0.84)
+            context.setStrokeColor(red: 0.73, green: 0.83, blue: 0.96, alpha: 0.84)
             context.setLineWidth(0.115)
             context.setLineCap(.round)
             context.move(to: CGPoint(x: 0, y: -0.9))
@@ -276,24 +276,26 @@ public enum SeasonalMark {
             context.strokePath()
         case .blossoms:
             // A folded petal with a notch at the wide end.
-            context.setFillColor(red: 1, green: variant.isMultiple(of: 2) ? 0.76 : 0.88, blue: 0.9, alpha: 1)
+            context.setFillColor(red: 0.98, green: variant.isMultiple(of: 2) ? 0.78 : 0.88, blue: variant.isMultiple(of: 2) ? 0.8 : 0.87, alpha: 1)
             context.move(to: CGPoint(x: 0, y: 0.94))
             context.addCurve(to: CGPoint(x: -0.2, y: -0.92), control1: CGPoint(x: -0.8, y: 0.34), control2: CGPoint(x: -0.8, y: -0.76))
             context.addLine(to: CGPoint(x: 0, y: -0.66))
             context.addLine(to: CGPoint(x: 0.2, y: -0.92))
             context.addCurve(to: CGPoint(x: 0, y: 0.94), control1: CGPoint(x: 0.72, y: -0.81), control2: CGPoint(x: 0.78, y: 0.21))
             context.fillPath()
-            context.setFillColor(red: 0.96, green: 0.36, blue: 0.58, alpha: 0.46)
+            context.setFillColor(red: 0.85, green: 0.48, blue: 0.54, alpha: 0.46)
             context.fillEllipse(in: CGRect(x: -0.2, y: -0.25, width: 0.38, height: 1.02))
         case .leaves:
-            context.setFillColor(red: 1, green: [0.46, 0.71, 0.32][abs(variant % 3)], blue: 0.18, alpha: 1)
+            // Peach, honey and rust.
+            let leaf = [RGBA(hex: 0xE0916B), RGBA(hex: 0xE6B26C), RGBA(hex: 0xC76C52)][abs(variant % 3)]
+            context.setFillColor(red: leaf.red, green: leaf.green, blue: leaf.blue, alpha: 1)
             context.move(to: CGPoint(x: 0, y: 0.56))
             for (x, y) in [(-0.74, 0.28), (-0.49, 0.17), (-0.86, -0.39), (-0.28, -0.22), (0, -0.96),
                            (0.28, -0.22), (0.86, -0.39), (0.49, 0.17), (0.74, 0.28)] {
                 context.addLine(to: CGPoint(x: x, y: y))
             }
             context.fillPath()
-            context.setStrokeColor(red: 0.62, green: 0.22, blue: 0.09, alpha: 0.88)
+            context.setStrokeColor(red: 0.54, green: 0.29, blue: 0.22, alpha: 0.88)
             context.setLineWidth(0.09)
             context.move(to: CGPoint(x: 0, y: 0.97))
             context.addLine(to: CGPoint(x: 0, y: -0.66))
@@ -305,12 +307,12 @@ public enum SeasonalMark {
             // Confetti.
             let colours: [(CGFloat, CGFloat, CGFloat)] = [(1, 0.35, 0.45), (1, 0.82, 0.25), (0.35, 0.75, 1), (0.55, 0.9, 0.45), (0.85, 0.5, 1)]
             let c = colours[abs(variant % colours.count)]
-            context.setFillColor(red: c.0, green: c.1, blue: c.2, alpha: 1)
+            context.setCalmFill(c.0, c.1, c.2)
             context.fill(CGRect(x: -0.55, y: -0.28, width: 1.1, height: 0.56))
         case .diwali, .rakshaBandhan:
             // A golden spark (Diwali) or a glint of gold and pink (Raksha Bandhan).
             let pink = theme == .rakshaBandhan && variant.isMultiple(of: 3)
-            context.setFillColor(red: 1, green: pink ? 0.5 : 0.82, blue: pink ? 0.7 : 0.35, alpha: 1)
+            context.setCalmFill(1, pink ? 0.5 : 0.82, pink ? 0.7 : 0.35)
             context.move(to: CGPoint(x: 0, y: -1))
             for (x, y) in [(0.22, -0.22), (1, 0), (0.22, 0.22), (0, 1), (-0.22, 0.22), (-1, 0), (-0.22, -0.22)] {
                 context.addLine(to: CGPoint(x: x, y: y))
@@ -321,37 +323,37 @@ public enum SeasonalMark {
             let colours: [(CGFloat, CGFloat, CGFloat)] = [(1, 0.3, 0.6), (1, 0.82, 0.2), (0.25, 0.8, 0.45), (0.3, 0.55, 1), (0.7, 0.35, 0.95), (1, 0.5, 0.2)]
             let c = colours[abs(variant % colours.count)]
             for (r, a) in [(1.0, 0.25), (0.7, 0.45), (0.42, 0.8)] as [(CGFloat, CGFloat)] {
-                context.setFillColor(red: c.0, green: c.1, blue: c.2, alpha: a)
+                context.setCalmFill(c.0, c.1, c.2, alpha: a)
                 context.fillEllipse(in: CGRect(x: -r, y: -r, width: r * 2, height: r * 2))
             }
         case .ganeshChaturthi:
             // A marigold petal.
-            context.setFillColor(red: 1, green: variant.isMultiple(of: 2) ? 0.55 : 0.76, blue: 0.08, alpha: 1)
+            context.setCalmFill(1, variant.isMultiple(of: 2) ? 0.55 : 0.76, 0.08)
             context.move(to: CGPoint(x: 0, y: 0.94))
             context.addCurve(to: CGPoint(x: 0, y: -0.94), control1: CGPoint(x: -0.9, y: 0.4), control2: CGPoint(x: -0.7, y: -0.8))
             context.addCurve(to: CGPoint(x: 0, y: 0.94), control1: CGPoint(x: 0.7, y: -0.8), control2: CGPoint(x: 0.9, y: 0.4))
             context.fillPath()
         case .navratri:
             let c = Festival.navratriColour(night: abs(variant % 9) + 1)
-            context.setFillColor(red: c[0], green: c[1], blue: c[2], alpha: 1)
+            context.setCalmFill(c[0], c[1], c[2])
             context.fillEllipse(in: CGRect(x: -0.55, y: -0.55, width: 1.1, height: 1.1))
         case .vinyl:
             // A music note.
-            context.setFillColor(red: 1, green: 0.86, blue: 0.62, alpha: 1)
+            context.setCalmFill(1, 0.86, 0.62)
             context.fillEllipse(in: CGRect(x: -0.75, y: 0.2, width: 0.62, height: 0.46))
             context.fill(CGRect(x: -0.2, y: -0.85, width: 0.13, height: 1.3))
             context.fill(CGRect(x: -0.2, y: -0.85, width: 0.6, height: 0.16))
         case .cassette:
             // A neon spark, pink or blue.
             let blue = variant.isMultiple(of: 2)
-            context.setFillColor(red: blue ? 0.35 : 1, green: blue ? 0.85 : 0.35, blue: blue ? 1 : 0.85, alpha: 1)
+            context.setCalmFill(blue ? 0.35 : 1, blue ? 0.85 : 0.35, blue ? 1 : 0.85)
             context.move(to: CGPoint(x: 0, y: -1)); context.addLine(to: CGPoint(x: 0.3, y: 0)); context.addLine(to: CGPoint(x: 0, y: 1))
             context.addLine(to: CGPoint(x: -0.3, y: 0)); context.closePath(); context.fillPath()
         case .pixel:
             // A square pixel in one of five colours.
             let colours: [(CGFloat, CGFloat, CGFloat)] = [(1, 0.95, 0.7), (0.55, 0.85, 1), (1, 0.55, 0.65), (0.6, 1, 0.6), (1, 0.8, 0.35)]
             let c = colours[abs(variant % colours.count)]
-            context.setFillColor(red: c.0, green: c.1, blue: c.2, alpha: 1)
+            context.setCalmFill(c.0, c.1, c.2)
             context.fill(CGRect(x: -0.6, y: -0.6, width: 1.2, height: 1.2))
         case .none, .snow, .automatic, .stars, .aurora, .sunset: break
         }

@@ -74,14 +74,14 @@ public enum SnowScene: String, Codable, CaseIterable, Identifiable, Sendable {
     }
 
     /// Three for the sky from top to bottom, then the hill behind and the hill in front. Text can be on any
-    /// of them, so they are dark in light mode too.
+    /// of them, so they are dark in light mode too. Night mist, with a breath of dusk blue, peach, teal or fir (D-032).
     public var shades: [UInt32] {
         switch self {
-        case .dusk: [0x0E1430, 0x1B2547, 0x2A3560, 0x263157, 0x323F6B]
-        case .night: [0x05070F, 0x0B1024, 0x141C3A, 0x111830, 0x1C2648]
-        case .dawn: [0x1E1633, 0x3B2250, 0x5A2E55, 0x3A2A52, 0x4A3560]
-        case .aurora: [0x06121F, 0x0B2233, 0x123A45, 0x10303A, 0x1A4450]
-        case .forest: [0x0C1A1E, 0x15292D, 0x20393A, 0x172E30, 0x274645]
+        case .dusk: [0x111621, 0x1C2739, 0x2A3751, 0x26334B, 0x33415D]
+        case .night: [0x06070C, 0x0D111B, 0x161E2C, 0x131926, 0x1E283A]
+        case .dawn: [0x181A28, 0x312A3D, 0x523545, 0x342E42, 0x443A4E]
+        case .aurora: [0x09121A, 0x10222D, 0x1A3943, 0x162F39, 0x23434D]
+        case .forest: [0x0E191E, 0x17282C, 0x233836, 0x1A2D2E, 0x2D4543]
         }
     }
 }

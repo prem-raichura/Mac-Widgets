@@ -14,37 +14,6 @@ extension CardSize {
     }
 }
 
-/// The cells of the lock screen on one display. They fill it, whatever its shape, and the cards stay in proportion.
-struct LockScreenGrid {
-    let size: CGSize
-
-    /// macOS shows the battery and Wi-Fi here.
-    private var top: Double { size.height * 0.032 }
-
-    var cell: CGSize {
-        CGSize(width: size.width / Double(LockScreenSettings.columns), height: (size.height - top) / Double(LockScreenSettings.rows))
-    }
-
-    /// Two cells hold a small card of 164 points and the gap around it.
-    var scale: Double { min(cell.width, cell.height) * 2 / 182 }
-
-    /// How far the cards wander at most, so that nothing stays in one spot for hours.
-    var drift: Double { min(size.width, size.height) / 956 * 4 }
-
-    func frame(of item: LockScreenSettings.Item) -> CGRect { frame(item.size, column: item.column, row: item.row) }
-
-    func frame(_ card: CardSize, column: Int, row: Int) -> CGRect {
-        let area = frame(of: LockScreenSettings.Area(card, column: column, row: row)), own = card.points
-        return CGRect(x: area.midX - own.width * scale / 2, y: area.midY - own.height * scale / 2,
-                      width: own.width * scale, height: own.height * scale)
-    }
-
-    func frame(of area: LockScreenSettings.Area) -> CGRect {
-        CGRect(x: Double(area.columns.lowerBound) * cell.width, y: top + Double(area.rows.lowerBound) * cell.height,
-               width: Double(area.columns.count) * cell.width, height: Double(area.rows.count) * cell.height)
-    }
-}
-
 /// The sentence on the lock screen and in its preview. It says the time of day and how many days are left, so it is made
 /// again every minute.
 struct LiveSentence: View {
@@ -302,8 +271,8 @@ final class LockScreen: NSObject {
             try? await Task.sleep(for: .seconds(60))
             guard !Task.isCancelled else { return }
             minute += 1
-            let x = (sin(minute * 0.7) * 4).rounded(), y = (cos(minute * 0.9) * 4).rounded()
-            for card in cards { card.window.setFrameOrigin(NSPoint(x: card.home.x + x, y: card.home.y + y)) }
+            let by = LockScreenGrid.wander(minute: minute)
+            for card in cards { card.window.setFrameOrigin(NSPoint(x: card.home.x + by.width, y: card.home.y + by.height)) }
         }
     }
 

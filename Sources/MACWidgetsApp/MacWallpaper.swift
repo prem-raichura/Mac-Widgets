@@ -27,9 +27,10 @@ struct MacWallpaper {
 
     init(folder: URL = Store.defaultDirectory.appending(path: "Wallpapers")) { self.folder = folder }
 
-    /// A name for each size, because macOS keeps showing an old picture when only the file changes.
+    /// A name for each size and for these colours (the third set), because macOS keeps showing an old picture when only
+    /// the file changes.
     func file(for scene: SnowScene, size: CGSize) -> URL {
-        folder.appending(path: "\(scene.rawValue)-\(Int(size.width))x\(Int(size.height)).png")
+        folder.appending(path: "\(scene.rawValue)-3-\(Int(size.width))x\(Int(size.height)).png")
     }
 
     /// Nil for any other wallpaper.

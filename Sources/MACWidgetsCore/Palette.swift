@@ -13,16 +13,20 @@ public extension EnvironmentValues {
 }
 
 public extension WidgetLook.Accent {
-    func color(dark: Bool) -> Color {
+    func color(dark: Bool) -> Color { Color(hex: hex(dark: dark)) }
+
+    /// Dusk blue first, and the others as calm as it (D-009, D-032). Text in the light ones reads on the frost, and text in
+    /// the dark ones on Night mist, on every sky and on the lock screen, each with at least 4.5:1.
+    func hex(dark: Bool) -> UInt32 {
         let pair: (UInt32, UInt32) = switch self {
-        case .blue: (0x4453E0, 0x9EABFF)
-        case .teal: (0x006D64, 0x6DE4C9)
-        case .amber: (0xA0440C, 0xFFC27D)
-        case .rose: (0xAF2555, 0xFFA2BF)
-        case .violet: (0x7535C4, 0xD4ADFF)
-        case .graphite: (0x373944, 0xECECF4)
+        case .blue: (0x4A6A9A, 0xA3BAE6)
+        case .teal: (0x236A67, 0x8AD2C6)
+        case .amber: (0x9A4D2A, 0xF2B48E)
+        case .rose: (0x9E3F5B, 0xF0AABB)
+        case .violet: (0x6A4F9C, 0xCBB9EC)
+        case .graphite: (0x37404D, 0xE6EBF3)
         }
-        return Color(hex: dark ? pair.1 : pair.0)
+        return dark ? pair.1 : pair.0
     }
 }
 public extension SnowScene {
@@ -75,9 +79,9 @@ extension ShapeStyle where Self == PlannerStyle {
 
 extension Color {
     /// A background that white text stays readable on, in light and dark mode.
-    public static let plannerFill = Color(hex: 0x4453E0)
+    public static let plannerFill = Color(hex: 0x4A6A9A)
 
-    fileprivate init(hex: UInt32) {
+    package init(hex: UInt32) {
         self.init(
             red: Double(hex >> 16 & 0xFF) / 255, green: Double(hex >> 8 & 0xFF) / 255, blue: Double(hex & 0xFF) / 255)
     }

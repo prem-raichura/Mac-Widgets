@@ -27,7 +27,7 @@ private struct FestivalCanvas {
     private var unit: Double { min(size.width, size.height) }
     private func p(_ x: Double, _ y: Double) -> CGPoint { CGPoint(x: x * size.width, y: y * size.height) }
     private func circle(_ c: CGPoint, _ r: Double) -> Path { Path(ellipseIn: CGRect(x: c.x - r, y: c.y - r, width: r * 2, height: r * 2)) }
-    private func rgb(_ v: [Double], _ a: Double = 1) -> Color { Color(red: v[0], green: v[1], blue: v[2]).opacity(a) }
+    private func rgb(_ v: [Double], _ a: Double = 1) -> Color { Color(calm: v[0], v[1], v[2]).opacity(a) }
 
     private func glow(_ c: inout GraphicsContext, _ centre: CGPoint, _ radius: Double, _ color: Color) {
         c.fill(circle(centre, radius), with: .radialGradient(Gradient(colors: [color, color.opacity(0)]), center: centre, startRadius: 0, endRadius: radius))
@@ -90,9 +90,9 @@ private struct FestivalCanvas {
             var layer = Path()
             layer.move(to: CGPoint(x: foot.x, y: top))
             layer.addLine(to: CGPoint(x: foot.x + half, y: bottom)); layer.addLine(to: CGPoint(x: foot.x - half, y: bottom)); layer.closeSubpath()
-            c.fill(layer, with: .color(Color(red: 0.06, green: 0.36 - Double(tier) * 0.03, blue: 0.2)))
+            c.fill(layer, with: .color(Color(calm: 0.06, 0.36 - Double(tier) * 0.03, 0.2)))
         }
-        c.fill(Path(CGRect(x: foot.x - w * 0.05, y: foot.y - h * 0.08, width: w * 0.1, height: h * 0.1)), with: .color(Color(red: 0.36, green: 0.2, blue: 0.1)))
+        c.fill(Path(CGRect(x: foot.x - w * 0.05, y: foot.y - h * 0.08, width: w * 0.1, height: h * 0.1)), with: .color(Color(calm: 0.36, 0.2, 0.1)))
         let bulbs: [[Double]] = [[1, 0.25, 0.25], [1, 0.82, 0.2], [0.3, 0.7, 1], [1, 0.45, 0.8]]
         for i in 0..<26 {
             let t = Double.random(in: 0.12...0.95, using: &rng)
@@ -102,8 +102,8 @@ private struct FestivalCanvas {
             c.fill(circle(point, unit * 0.006), with: .color(rgb(bulbs[i % 4])))
         }
         let star = CGPoint(x: foot.x, y: foot.y - h - unit * 0.01)
-        glow(&c, star, unit * 0.07, Color(red: 1, green: 0.88, blue: 0.4).opacity(0.8))
-        c.fill(starPath(star, unit * 0.035, points: 5), with: .color(Color(red: 1, green: 0.9, blue: 0.45)))
+        glow(&c, star, unit * 0.07, Color(calm: 1, 0.88, 0.4).opacity(0.8))
+        c.fill(starPath(star, unit * 0.035, points: 5), with: .color(Color(calm: 1, 0.9, 0.45)))
     }
 
     private func newYear(_ c: inout GraphicsContext, rng: inout SeededNumbers) {
@@ -115,11 +115,11 @@ private struct FestivalCanvas {
             skyline.addLine(to: p(x, top)); skyline.addLine(to: p(x + width, top)); x += width
         }
         skyline.addLine(to: p(1, 0.86)); skyline.addLine(to: p(1, 1)); skyline.addLine(to: p(0, 1)); skyline.closeSubpath()
-        c.fill(skyline, with: .color(Color(red: 0.04, green: 0.05, blue: 0.12)))
+        c.fill(skyline, with: .color(Color(calm: 0.04, 0.05, 0.12)))
         for _ in 0..<60 {
             let window = p(Double.random(in: 0...1, using: &rng), Double.random(in: 0.66...0.9, using: &rng))
             c.fill(Path(CGRect(x: window.x, y: window.y, width: unit * 0.006, height: unit * 0.008)),
-                   with: .color(Color(red: 1, green: 0.85, blue: 0.5).opacity(0.7)))
+                   with: .color(Color(calm: 1, 0.85, 0.5).opacity(0.7)))
         }
         let bursts: [([Double], CGPoint)] = [([1, 0.4, 0.5], p(0.24, 0.25)), ([0.4, 0.8, 1], p(0.55, 0.16)), ([1, 0.85, 0.35], p(0.8, 0.3))]
         for (color, centre) in bursts {
@@ -144,8 +144,8 @@ private struct FestivalCanvas {
         for i in 0...24 {
             let t = Double(i) / 24, y = 0.06 + 0.16 * 4 * t * (1 - t) * 0.5
             let bulb = p(t, y + 0.015)
-            glow(&c, bulb, unit * 0.025, Color(red: 1, green: 0.75, blue: 0.3).opacity(0.7))
-            c.fill(circle(bulb, unit * 0.006), with: .color(Color(red: 1, green: 0.85, blue: 0.45)))
+            glow(&c, bulb, unit * 0.025, Color(calm: 1, 0.75, 0.3).opacity(0.7))
+            c.fill(circle(bulb, unit * 0.006), with: .color(Color(calm: 1, 0.85, 0.45)))
         }
         // A rangoli at the front.
         let centre = p(0.5, 0.9), petals: [[Double]] = [[0.95, 0.25, 0.45], [1, 0.7, 0.15], [0.2, 0.7, 0.55], [0.55, 0.3, 0.85]]
@@ -164,11 +164,11 @@ private struct FestivalCanvas {
             bowl.move(to: CGPoint(x: base.x - unit * 0.03, y: base.y))
             bowl.addQuadCurve(to: CGPoint(x: base.x + unit * 0.03, y: base.y), control: CGPoint(x: base.x, y: base.y + unit * 0.035))
             bowl.closeSubpath()
-            c.fill(bowl, with: .color(Color(red: 0.72, green: 0.33, blue: 0.14)))
+            c.fill(bowl, with: .color(Color(calm: 0.72, 0.33, 0.14)))
             let flame = CGPoint(x: base.x, y: base.y - unit * 0.02)
-            glow(&c, flame, unit * 0.05, Color(red: 1, green: 0.6, blue: 0.15).opacity(0.75))
+            glow(&c, flame, unit * 0.05, Color(calm: 1, 0.6, 0.15).opacity(0.75))
             c.fill(Path(ellipseIn: CGRect(x: flame.x - unit * 0.007, y: flame.y - unit * 0.016, width: unit * 0.014, height: unit * 0.026)),
-                   with: .color(Color(red: 1, green: 0.88, blue: 0.45)))
+                   with: .color(Color(calm: 1, 0.88, 0.45)))
         }
     }
 
@@ -189,7 +189,7 @@ private struct FestivalCanvas {
         // Two rows of marigold garlands across the top, with leaves, and marigolds on the ground.
         for _ in 0..<40 {
             let flower = p(Double.random(in: 0.02...0.98, using: &rng), Double.random(in: 0.83...0.97, using: &rng))
-            c.fill(circle(flower, unit * Double.random(in: 0.012...0.02, using: &rng)), with: .color(Color(red: 1, green: Double.random(in: 0.5...0.8, using: &rng), blue: 0.08)))
+            c.fill(circle(flower, unit * Double.random(in: 0.012...0.02, using: &rng)), with: .color(Color(calm: 1, Double.random(in: 0.5...0.8, using: &rng), 0.08)))
         }
         for (row, depth) in [(0, 0.05), (1, 0.2)] {
             for i in 0...30 {
@@ -205,18 +205,18 @@ private struct FestivalCanvas {
     private func garland(_ c: inout GraphicsContext, at flower: CGPoint, index i: Int) {
         do {
             c.fill(circle(flower, unit * 0.022),
-                   with: .color(i.isMultiple(of: 2) ? Color(red: 1, green: 0.55, blue: 0.05) : Color(red: 1, green: 0.78, blue: 0.1)))
-            c.fill(circle(flower, unit * 0.009), with: .color(Color(red: 0.85, green: 0.35, blue: 0.02)))
+                   with: .color(i.isMultiple(of: 2) ? Color(calm: 1, 0.55, 0.05) : Color(calm: 1, 0.78, 0.1)))
+            c.fill(circle(flower, unit * 0.009), with: .color(Color(calm: 0.85, 0.35, 0.02)))
             if i.isMultiple(of: 3) {
                 c.fill(Path(ellipseIn: CGRect(x: flower.x - unit * 0.008, y: flower.y + unit * 0.02, width: unit * 0.016, height: unit * 0.04)),
-                       with: .color(Color(red: 0.15, green: 0.55, blue: 0.2)))
+                       with: .color(Color(calm: 0.15, 0.55, 0.2)))
             }
         }
     }
 
     private func modaks(_ c: inout GraphicsContext, on plate: CGPoint) {
         c.fill(Path(ellipseIn: CGRect(x: plate.x - unit * 0.16, y: plate.y - unit * 0.02, width: unit * 0.32, height: unit * 0.05)),
-               with: .color(Color(red: 0.8, green: 0.62, blue: 0.25)))
+               with: .color(Color(calm: 0.8, 0.62, 0.25)))
         for k in 0..<5 {
             let x = plate.x + Double(k - 2) * unit * 0.05, top = plate.y - unit * (k == 2 ? 0.09 : 0.065)
             var modak = Path()
@@ -224,13 +224,13 @@ private struct FestivalCanvas {
             modak.addQuadCurve(to: CGPoint(x: x + unit * 0.025, y: plate.y - unit * 0.005), control: CGPoint(x: x + unit * 0.03, y: top + unit * 0.02))
             modak.addLine(to: CGPoint(x: x - unit * 0.025, y: plate.y - unit * 0.005))
             modak.addQuadCurve(to: CGPoint(x: x, y: top), control: CGPoint(x: x - unit * 0.03, y: top + unit * 0.02))
-            c.fill(modak, with: .color(Color(red: 0.98, green: 0.92, blue: 0.78)))
+            c.fill(modak, with: .color(Color(calm: 0.98, 0.92, 0.78)))
         }
         for side in [-1.0, 1.0] {
             let lamp = CGPoint(x: plate.x + side * unit * 0.25, y: plate.y - unit * 0.02)
-            glow(&c, lamp, unit * 0.06, Color(red: 1, green: 0.6, blue: 0.15).opacity(0.7))
+            glow(&c, lamp, unit * 0.06, Color(calm: 1, 0.6, 0.15).opacity(0.7))
             c.fill(Path(ellipseIn: CGRect(x: lamp.x - unit * 0.008, y: lamp.y - unit * 0.02, width: unit * 0.016, height: unit * 0.03)),
-                   with: .color(Color(red: 1, green: 0.88, blue: 0.45)))
+                   with: .color(Color(calm: 1, 0.88, 0.45)))
         }
     }
 
@@ -245,7 +245,7 @@ private struct FestivalCanvas {
             for k in 0..<(12 + ring * 6) {
                 let angle = Double(k) / Double(12 + ring * 6) * 2 * .pi
                 let dot = CGPoint(x: centre.x + cos(angle) * r * 1.6, y: centre.y + sin(angle) * r * 0.4)
-                c.fill(circle(dot, unit * 0.007), with: .color(ring.isMultiple(of: 2) ? rgb(colour) : Color(red: 1, green: 0.85, blue: 0.4)))
+                c.fill(circle(dot, unit * 0.007), with: .color(ring.isMultiple(of: 2) ? rgb(colour) : Color(calm: 1, 0.85, 0.4)))
             }
         }
         // A pair of dandiya sticks.
@@ -254,7 +254,7 @@ private struct FestivalCanvas {
             stick.move(to: CGPoint(x: centre.x - side * unit * 0.09, y: centre.y - unit * 0.18))
             stick.addLine(to: CGPoint(x: centre.x + side * unit * 0.09, y: centre.y - unit * 0.02))
             c.stroke(stick, with: .color(rgb(colour)), style: StrokeStyle(lineWidth: unit * 0.012, lineCap: .round))
-            c.stroke(stick, with: .color(Color(red: 1, green: 0.85, blue: 0.4).opacity(0.8)),
+            c.stroke(stick, with: .color(Color(calm: 1, 0.85, 0.4).opacity(0.8)),
                      style: StrokeStyle(lineWidth: unit * 0.004, lineCap: .round, dash: [unit * 0.01, unit * 0.01]))
         }
     }
@@ -263,18 +263,18 @@ private struct FestivalCanvas {
         // The thread across the picture, with the rakhi's flower in the middle.
         var thread = Path()
         thread.move(to: p(0, 0.6)); thread.addCurve(to: p(1, 0.58), control1: p(0.3, 0.72), control2: p(0.7, 0.44))
-        c.stroke(thread, with: .color(Color(red: 0.95, green: 0.3, blue: 0.4)), style: StrokeStyle(lineWidth: unit * 0.014, lineCap: .round))
-        c.stroke(thread, with: .color(Color(red: 1, green: 0.82, blue: 0.35)),
+        c.stroke(thread, with: .color(Color(calm: 0.95, 0.3, 0.4)), style: StrokeStyle(lineWidth: unit * 0.014, lineCap: .round))
+        c.stroke(thread, with: .color(Color(calm: 1, 0.82, 0.35)),
                  style: StrokeStyle(lineWidth: unit * 0.005, lineCap: .round, dash: [unit * 0.015, unit * 0.012]))
         let centre = p(0.5, 0.585)
-        glow(&c, centre, unit * 0.2, Color(red: 1, green: 0.7, blue: 0.4).opacity(0.5))
+        glow(&c, centre, unit * 0.2, Color(calm: 1, 0.7, 0.4).opacity(0.5))
         for k in 0..<12 {
             let angle = Double(k) / 12 * 2 * .pi
             let petal = CGPoint(x: centre.x + cos(angle) * unit * 0.07, y: centre.y + sin(angle) * unit * 0.07)
-            c.fill(circle(petal, unit * 0.04), with: .color(k.isMultiple(of: 2) ? Color(red: 1, green: 0.55, blue: 0.2) : Color(red: 0.95, green: 0.3, blue: 0.5)))
+            c.fill(circle(petal, unit * 0.04), with: .color(k.isMultiple(of: 2) ? Color(calm: 1, 0.55, 0.2) : Color(calm: 0.95, 0.3, 0.5)))
         }
-        c.fill(circle(centre, unit * 0.06), with: .color(Color(red: 1, green: 0.8, blue: 0.3)))
-        c.fill(circle(centre, unit * 0.03), with: .color(Color(red: 0.2, green: 0.45, blue: 0.85)))
+        c.fill(circle(centre, unit * 0.06), with: .color(Color(calm: 1, 0.8, 0.3)))
+        c.fill(circle(centre, unit * 0.03), with: .color(Color(calm: 0.2, 0.45, 0.85)))
         glow(&c, CGPoint(x: centre.x - unit * 0.01, y: centre.y - unit * 0.01), unit * 0.02, .white.opacity(0.8))
     }
 

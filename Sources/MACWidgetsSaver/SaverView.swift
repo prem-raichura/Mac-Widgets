@@ -24,6 +24,7 @@ final class SaverView: ScreenSaverView {
         var body: some View {
             ZStack {
                 SaverPicture(data: model.data, rules: motion.rules)
+                SaverWidgets(model: model, isLocked: motion.rules.isLocked)
                 if model.data.pet.sleepsOnSaver { SleepingNimbus().allowsHitTesting(false) }
             }
         }

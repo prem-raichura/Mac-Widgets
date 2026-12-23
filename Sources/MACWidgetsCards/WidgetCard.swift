@@ -122,15 +122,18 @@ extension View {
 struct Frost: View {
     /// In the app the card has its own corners; on the desktop macOS gives them.
     let isPreview: Bool
+    /// On the lock screen and the screen saver, where the theme or the wallpaper may shine through a little.
+    var isOnPicture = false
     @Environment(\.colorScheme) private var scheme
 
-
     var body: some View {
-        let dark = scheme == .dark
-        let top = dark ? Color(RGBA(hex: 0x2B3648)) : Color(RGBA(hex: 0xF8FAFD)), bottom = dark ? Color(RGBA(hex: 0x1D2635)) : Color(RGBA(hex: 0xE6EDF6))
-        LinearGradient(colors: [top, bottom], startPoint: .top, endPoint: .bottom)
+        let dark = scheme == .dark || isOnPicture
+        // Over a picture, Night mist that is dark enough for grey text, also in front of white.
+        let shades = isOnPicture ? [RGBA(hex: 0x121722, alpha: 0.84), RGBA(hex: 0x121722, alpha: 0.84)]
+            : dark ? [RGBA(hex: 0x2B3648), RGBA(hex: 0x1D2635)] : [RGBA(hex: 0xF8FAFD), RGBA(hex: 0xE6EDF6)]
+        LinearGradient(colors: shades.map { Color($0) }, startPoint: .top, endPoint: .bottom)
             .overlay {
-                let rim = Color.white.opacity(dark ? 0.14 : 0.85)
+                let rim = Color.white.opacity(isOnPicture ? 0.2 : dark ? 0.14 : 0.85)
                 if isPreview { RoundedRectangle(cornerRadius: 24, style: .continuous).strokeBorder(rim) } else { ContainerRelativeShape().strokeBorder(rim) }
             }
             .overlay(alignment: .top) {
@@ -204,12 +207,7 @@ public struct WidgetCard: View {
         // A theme background on a day without a theme (festivals only): the plain one.
         switch style.background == .theme && theme == .none ? .plain : style.background {
         case .plain:
-            if isOnPicture {
-                // Dark enough for grey text, also in front of white.
-                Color(white: 0.07).opacity(0.84).overlay { RoundedRectangle(cornerRadius: 24).strokeBorder(.white.opacity(0.14)) }
-            } else {
-                Frost(isPreview: preview)
-            }
+            Frost(isPreview: preview, isOnPicture: isOnPicture)
         case .gradient:
             let tint = style.accent.color(dark: false)
             LinearGradient(colors: [tint.opacity(0.85), tint.opacity(0.32), .black.opacity(0.96)],
