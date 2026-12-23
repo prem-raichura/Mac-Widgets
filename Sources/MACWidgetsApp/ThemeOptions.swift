@@ -85,7 +85,7 @@ struct ThemeOptions: View {
             HStack(alignment: .top, spacing: 10) {
                 ForEach(SnowScene.allCases) { scene in
                     PictureTile(name: scene.name, isChosen: scene == vibe.scene) { model.update { $0.studio.vibe.scene = scene } } art: {
-                        ThemeArt(shown, scene: scene, day: day)
+                        ThemeArt(shown, scene: scene, day: day, inDaylight: !appearance.dark)
                     }
                 }
             }
@@ -103,7 +103,7 @@ struct ThemeOptions: View {
     private func savePicture() {
         problem = nil
         let screen = NSScreen.main, size = screen?.frame.size ?? CGSize(width: 1920, height: 1200)
-        let renderer = ImageRenderer(content: ThemeArt(shown, scene: vibe.scene, day: day).frame(width: size.width, height: size.height))
+        let renderer = ImageRenderer(content: ThemeArt(shown, scene: vibe.scene, day: day, inDaylight: !appearance.dark).frame(width: size.width, height: size.height))
         renderer.scale = screen?.backingScaleFactor ?? 2
         FilePanel.save(as: shown.skyPalette != nil ? "\(shown.name).png" : "\(shown.name) \(vibe.scene.name).png", [.png]) { url in
             do {

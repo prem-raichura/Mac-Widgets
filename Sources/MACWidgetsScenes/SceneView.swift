@@ -14,8 +14,11 @@ public struct SceneView: NSViewRepresentable {
     private let tracksVisibility: Bool
     /// The still picture is drawn under it: only then do the record and reels turn over it.
     private let hasPicture: Bool
+    /// Over a season by day.
+    private let inDaylight: Bool
 
-    public init(theme: VibeTheme, intensity: Double, isPaused: Bool, tracksVisibility: Bool = false, hasPicture: Bool = true) {
+    public init(theme: VibeTheme, intensity: Double, isPaused: Bool, tracksVisibility: Bool = false, hasPicture: Bool = true, inDaylight: Bool = false) {
+        self.inDaylight = inDaylight
         self.tracksVisibility = tracksVisibility
         self.hasPicture = hasPicture
         self.theme = theme
@@ -27,7 +30,7 @@ public struct SceneView: NSViewRepresentable {
 
     public func updateNSView(_ view: SceneLayerView, context: Context) {
         view.tracksVisibility = tracksVisibility
-        view.show(theme, intensity: intensity, isPaused: isPaused, hasPicture: hasPicture)
+        view.show(theme, intensity: intensity, isPaused: isPaused, hasPicture: hasPicture, inDaylight: inDaylight)
     }
 }
 
@@ -37,6 +40,7 @@ public final class SceneLayerView: NSView {
         var intensity = 0.0
         var isPaused = true
         var hasPicture = true
+        var light: Daylight?
     }
 
     // Only editor windows follow occlusion. The desktop and saver have their own lifecycles.
@@ -75,8 +79,8 @@ public final class SceneLayerView: NSView {
         refresh()
     }
 
-    public func show(_ theme: VibeTheme, intensity: Double, isPaused: Bool, hasPicture: Bool = true) {
-        scene = Scene(theme: theme, intensity: intensity, isPaused: isPaused, hasPicture: hasPicture)
+    public func show(_ theme: VibeTheme, intensity: Double, isPaused: Bool, hasPicture: Bool = true, inDaylight: Bool = false) {
+        scene = Scene(theme: theme, intensity: intensity, isPaused: isPaused, hasPicture: hasPicture, light: inDaylight ? theme.daylight : nil)
         refresh()
     }
 
@@ -96,7 +100,7 @@ public final class SceneLayerView: NSView {
             lights = (0..<SkyLight.count).map { skyLight(band: $0, scene: next) }
             lights.forEach { layer?.addSublayer($0) }
         } else {
-            sheets = SeasonSheet.Depth.allCases.map { SeasonSheet($0, theme: next.theme, intensity: next.intensity) }
+            sheets = SeasonSheet.Depth.allCases.map { SeasonSheet($0, theme: next.theme, intensity: next.intensity, light: next.light) }
             sheets.forEach { layer?.addSublayer($0) }
             // The record spins and the reels turn, exactly over the still picture's.
             if next.hasPicture, next.theme == .vinyl || next.theme == .cassette {
@@ -226,9 +230,9 @@ final class SeasonSheet: CALayer {
     private let glide = CALayer()
     private let picture: CGImage
 
-    init(_ depth: Depth, theme: VibeTheme = .snow, intensity: Double) {
+    init(_ depth: Depth, theme: VibeTheme = .snow, intensity: Double, light: Daylight? = nil) {
         self.depth = depth
-        picture = Self.draw(depth, theme: theme, intensity: intensity)
+        picture = Self.draw(depth, theme: theme, intensity: intensity, light: light)
         super.init()
         addSublayer(glide)
         let fall = CABasicAnimation(keyPath: "transform.translation.y")
@@ -303,7 +307,7 @@ final class SeasonSheet: CALayer {
     }
 
     /// A flake at the top goes on at the bottom of the next tile, so that no seam shows. None touches the sides.
-    private static func draw(_ depth: Depth, theme: VibeTheme, intensity: Double) -> CGImage {
+    private static func draw(_ depth: Depth, theme: VibeTheme, intensity: Double, light: Daylight?) -> CGImage {
         let tile = depth.tile
         let space = CGColorSpace(name: CGColorSpace.sRGB)!
         let context = CGContext(data: nil, width: Int(tile.width * depth.scale), height: Int(tile.height * depth.scale), bitsPerComponent: 8, bytesPerRow: 0,
@@ -333,13 +337,15 @@ final class SeasonSheet: CALayer {
                 let angle = theme == .rain ? 0.0 : Double.random(in: 0...(2 * .pi), using: &numbers)
                 for y0 in [y, y - tile.height, y + tile.height] where (-radius...(tile.height + radius)).contains(y0) {
                     SeasonalMark.draw(theme, in: context, at: CGPoint(x: x, y: y0), radius: radius,
-                                      angle: angle, variant: i, opacity: theme == .rain ? alpha * 0.62 : alpha)
+                                      angle: angle, variant: i, opacity: theme == .rain ? alpha * 0.62 : alpha, light: light)
                 }
                 continue
             }
-            let colors = [CGColor(red: 1, green: 1, blue: 1, alpha: alpha), CGColor(red: 1, green: 1, blue: 1, alpha: alpha * 0.8),
-                          CGColor(red: 1, green: 1, blue: 1, alpha: 0)]
-            let gradient = CGGradient(colorsSpace: space, colors: colors as CFArray, locations: [0, 0.4, 1])!
+            // By day a flake has a breath of blue around it, or nobody would see it against the light.
+            let colors = [CGColor(red: 1, green: 1, blue: 1, alpha: alpha), CGColor(red: 1, green: 1, blue: 1, alpha: alpha * (light == nil ? 0.8 : 1)),
+                          light == nil ? CGColor(red: 1, green: 1, blue: 1, alpha: alpha * 0.4) : CGColor(red: 0.62, green: 0.72, blue: 0.88, alpha: alpha * 0.55),
+                          light == nil ? CGColor(red: 1, green: 1, blue: 1, alpha: 0) : CGColor(red: 0.62, green: 0.72, blue: 0.88, alpha: 0)]
+            let gradient = CGGradient(colorsSpace: space, colors: colors as CFArray, locations: [0, 0.4, 0.7, 1])!
             for turn in [-tile.height, 0, tile.height] where (-radius...(tile.height + radius)).contains(y + turn) {
                 let centre = CGPoint(x: x, y: y + turn)
                 context.drawRadialGradient(gradient, startCenter: centre, startRadius: 0, endCenter: centre,

@@ -30,6 +30,7 @@ final class DesktopScene {
     private var vibe = VibeSettings()
     private var rules = MotionRules()
     private var today = Day(.now)
+    private var isLight = false
 
     init() {
         Task { [weak self] in
@@ -38,7 +39,8 @@ final class DesktopScene {
         }
     }
 
-    func update(_ vibe: VibeSettings, rules: MotionRules, today: Day) {
+    func update(_ vibe: VibeSettings, rules: MotionRules, today: Day, isLight: Bool) {
+        self.isLight = isLight
         self.vibe = vibe
         self.rules = rules
         self.today = today
@@ -60,8 +62,8 @@ final class DesktopScene {
         layer.picture.isHidden = !plan.picture
         let theme = vibe.theme(on: today)
         layer.picture.rootView = plan.picture
-            ? AnyView(ThemeArt(theme, scene: vibe.scene, day: today, showsFlakes: !plan.moves)) : AnyView(EmptyView())
-        layer.movement.show(theme, intensity: vibe.intensity, isPaused: !plan.moves, hasPicture: plan.picture)
+            ? AnyView(ThemeArt(theme, scene: vibe.scene, day: today, showsFlakes: !plan.moves, inDaylight: isLight)) : AnyView(EmptyView())
+        layer.movement.show(theme, intensity: vibe.intensity, isPaused: !plan.moves, hasPicture: plan.picture, inDaylight: isLight && plan.picture)
     }
 
     private func makeLayer(on screen: NSScreen) -> Layer {

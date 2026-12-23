@@ -53,9 +53,15 @@ public extension VibeSettings {
         return shown == .none ? [] : (shown.skyPalette ?? scene).colors
     }
 
-    /// The brightest thing that can pass behind glass over the theme's picture on `day`, or nil without a theme.
+    /// What of the theme's picture on `day` makes words behind glass hardest to read: the brightest thing in it, and by
+    /// day the darkest. Nil without a theme.
     /// Flakes, petals, leaves and drops can be white; the skies and festivals lie under a black veil of 75%.
-    func brightestBackdrop(on day: Day) -> RGBA? {
+    func backdrop(on day: Day, dark: Bool) -> RGBA? {
+        if !dark, let light = theme(on: day).daylight { return light.darkest }
+        return brightestBackdrop(on: day)
+    }
+
+    private func brightestBackdrop(on day: Day) -> RGBA? {
         let shown = theme(on: day)
         return shown == .none ? nil : RGBA(hex: shown.skyPalette == nil ? 0xFFFFFF : 0x404040)
     }
@@ -69,10 +75,12 @@ public struct PlannerStyle: ShapeStyle {
         // The system colours faded and tinted widgets itself.
         guard environment.widgetRenderingMode == .fullColor else { return role == .quiet ? .secondary : .primary }
         let dark = environment.colorScheme == .dark
+        // In light mode the only picture behind a widget is a season by day, whose mist was made for these words.
+        let isOnFrost = environment.widgetLook.background == .plain, words = ColorToken.textPrimary.value(dark: dark)
         return switch role {
         case .accent: environment.widgetLook.accentColor(dark: dark)
-        case .ink: environment.widgetLook.background == .plain ? Color(hex: ColorToken.textPrimary.value(dark: dark).hex) : .primary
-        case .quiet: environment.widgetLook.background == .plain ? Color(hex: dark ? 0xADB0B9 : 0x62646C) : .white.opacity(0.92)
+        case .ink: isOnFrost || !dark ? Color(hex: words.hex) : .primary
+        case .quiet: isOnFrost ? Color(hex: dark ? 0xADB0B9 : 0x62646C) : dark ? .white.opacity(0.92) : Color(hex: words.hex).opacity(0.72)
         }
     }
 }

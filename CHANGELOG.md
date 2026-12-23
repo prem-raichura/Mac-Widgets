@@ -9,6 +9,8 @@ All notable changes to MAC Widgets. Versions follow [Semantic Versioning](https:
 - A new window with a page for everything in its sidebar: Today, Dates, Numbers, Habits, Milestones, Focus, Music, Weather, Moods, GitHub, Themes, Widgets, Lock screen, Nimbus and Settings.
 - Nimbus tells you news in a speech bubble. While it is hidden, asleep or in Quiet mode, the window or the menu bar panel does.
 - Undo after you delete a date, number, habit or milestone.
+- **Count by** for a number: + and − then change it by 5, 10 or whatever you choose.
+- On the Nimbus page: how much Nimbus says, and whether it hops for big wins.
 - A floating timer while you focus, and an evening reminder on days without a mood. Both are off until you turn them on.
 - Three layouts for the lock screen: Calm clock, Sentence and Corner. Your widgets are small glass tiles or one sentence, and the music is a slim pill with the buttons you choose. Click a tile or the music in the preview to change it. The full widgets are still there under Show widgets as. The screen saver now shows the same widgets.
 - Settings for light or dark colours, text size and high-contrast glass.
@@ -22,13 +24,14 @@ All notable changes to MAC Widgets. Versions follow [Semantic Versioning](https:
 - Now playing starts as crystal glass too, and says whether the song is playing or paused. For the colour of the cover, choose **Cover** under **Background** on the Widgets page.
 - **Automatic** in Themes also shows the festivals on their days. Choose which ones in the strip, or turn them all off in **Options**.
 - A new date goes to its place by day. Widgets that show the first dates follow; **Study days** keeps the date it had.
-- The pictures of the themes and the colours of the widgets are calmer.
+- The pictures of the themes and the colours of the widgets are calmer. In light mode Snow, Blossoms, Rain and Leaves now show by day.
+- Widgets stay crystal glass while a theme is on. To have its picture there again, turn on **On widgets** in Themes › **Options**.
 - Widgets have clearer names: Goal 1 is now Date 1, Goal Heatmap is Date heatmap, Goal list is Date list, Number goal is Number and Weekly Deadlines is Next 7 days. Widgets on your desktop stay as they are.
 - The menu bar panel has tiles for up to six habits and numbers, Focus, the theme and the song. Its other switches moved: Run in background is in Settings, and where a theme shows is in Themes › Options.
 
 ### Removed
 
-- Today no longer has the squares of your main date, buttons for your numbers, the list of the next dates and how much of the year is gone. The Date heatmap widget, Numbers, Dates and the Year and month widget show them.
+- Today no longer has the squares of your main date, buttons for your numbers, the list of the next dates and how much of the year is gone. The Date heatmap widget, Numbers, Dates and the Year and month widget show them. The cards for music, weather, focus, moods and GitHub are on their own pages, as widgets and in the menu bar panel.
 
 ## 2.21.0 (2026-12-22)
 

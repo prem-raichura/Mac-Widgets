@@ -47,10 +47,12 @@ struct EditorView: View {
         return EditorWindow(content: content, fog: fog, frameName: frameName)
     }
 
+    @Environment(\.colorScheme) private var scheme
+
     var body: some View {
         let vibe = model.data.studio.vibe
         let rules = motion.rules.allowing(battery: vibe.movesOnBattery)
-        let isThemed = model.page.showsTheme && vibe.shows(.app, on: model.today)
+        let isThemed = model.page.showsTheme && vibe.shows(.app, on: model.today), hasDay = vibe.theme(on: model.today).daylight != nil
         HStack(spacing: 0) {
             Sidebar(page: model.page, folded: SidebarLayout.isFolded(windowWidth: width, textSize: model.data.appearance.textSize),
                     isSettled: fog.phase == .clear) { model.show($0) }
@@ -60,10 +62,10 @@ struct EditorView: View {
         .modifier(ItemSheetHost(model: model, gitHub: gitHub))
         .modifier(NoticeHost(model: model))
         // The theme's picture is behind the page: glass gets just thick enough there to stay readable.
-        .environment(\.designBackdrop, isThemed ? vibe.brightestBackdrop(on: model.today) : nil)
+        .environment(\.designBackdrop, isThemed ? vibe.backdrop(on: model.today, dark: scheme == .dark) : nil)
         .modifier(FogModifier(fog: fog))
         .background { WindowGlass() }
-        .background { WindowLook(isDark: isThemed) }
+        .background { WindowLook(isDark: isThemed && !hasDay) }
         .ignoresSafeArea()
         .environment(\.designLowPower, motion.rules.lowPower)
         .modifier(AppLook(model: model))

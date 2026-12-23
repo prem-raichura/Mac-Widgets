@@ -163,7 +163,7 @@ private struct PageFrame: View {
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         // The pictures of the themes are dark in light mode too.
-        .environment(\.colorScheme, themed ? .dark : scheme)
+        .environment(\.colorScheme, themed && vibe.theme(on: model.today).daylight == nil ? .dark : scheme)
     }
 
     private var content: some View {

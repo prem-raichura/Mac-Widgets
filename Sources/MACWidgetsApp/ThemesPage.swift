@@ -100,6 +100,7 @@ private struct ThemePreview: View {
     let model: AppModel
     let isResting: Bool
     @Environment(\.designIsSeen) private var isSeen
+    @Environment(\.colorScheme) private var scheme
 
     /// On a festival's own day, because some of its pictures differ from night to night.
     private var day: Day { theme.festival.map { Festival.previewDay($0, from: model.today) } ?? model.today }
@@ -112,10 +113,10 @@ private struct ThemePreview: View {
             } else {
                 // Drawn as for a whole screen and made small: in the size of a widget the pictures are darker and simpler.
                 GeometryReader { box in
-                    ThemeArt(theme, scene: vibe.scene, day: day, showsFlakes: isResting).frame(width: 1320, height: 600)
+                    ThemeArt(theme, scene: vibe.scene, day: day, showsFlakes: isResting, inDaylight: scheme == .light).frame(width: 1320, height: 600)
                         .scaleEffect(box.size.width / 1320, anchor: .topLeading)
                 }
-                SceneView(theme: theme, intensity: vibe.intensity, isPaused: isResting || !isSeen, tracksVisibility: true).id(theme)
+                SceneView(theme: theme, intensity: vibe.intensity, isPaused: isResting || !isSeen, tracksVisibility: true, inDaylight: scheme == .light).id(theme)
             }
             widget.scaleEffect(0.9, anchor: .topLeading).padding(20)
         }
@@ -214,7 +215,7 @@ private struct ThemeStrip: View {
                         .frame(maxWidth: .infinity, maxHeight: .infinity).background(Color.token(.brandBlue, in: appearance).opacity(0.10))
                 } else {
                     // Drawn as for a whole screen and made small, so that the hills in the distance are in it.
-                    ThemeArt(theme, scene: vibe.scene, day: today).frame(width: 960, height: 600).scaleEffect(Self.size.width / 960, anchor: .topLeading)
+                    ThemeArt(theme, scene: vibe.scene, day: today, inDaylight: !appearance.dark).frame(width: 960, height: 600).scaleEffect(Self.size.width / 960, anchor: .topLeading)
                         .frame(width: Self.size.width, height: Self.size.height, alignment: .topLeading)
                 }
             }

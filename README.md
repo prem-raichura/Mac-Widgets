@@ -72,15 +72,17 @@ Weather, GitHub, music and the lock screen need the app to run. Turn on **Settin
 
 ## Themes
 
-Open **Themes**, choose a picture in the strip and click **Use**. **Sky** has twinkling Stars, moving Northern lights and a Sunset with drifting clouds. **Options** sets how bright they are, or how much falls in the other themes. Widgets show a still picture. Nothing moves with Reduce Motion or in Low Power Mode, and on battery only if you turn on **Move on battery too**.
+Open **Themes**, choose a picture in the strip and click **Use**. **Sky** has twinkling Stars, moving Northern lights and a Sunset with drifting clouds. **Options** sets how bright they are, or how much falls in the other themes. Nothing moves with Reduce Motion or in Low Power Mode, and on battery only if you turn on **Move on battery too**.
 
 **Automatic** follows the season and the festivals. In the north, blossoms start in March, rain in June, leaves in September and snow in December. **Options › Hemisphere › South** shifts them by six months. Turning Automatic off keeps the picture of the season, and using another theme also turns it off. The app uses the month and your choice, never your location.
+
+In light mode the seasons show by day, in dark mode by night. The lock screen, the screen saver and all other themes are always dark.
 
 **Retro** offers Vinyl, Cassette and Pixel; while one shows, the Now playing cover matches it: a record label, a cassette label or big pixels.
 
 **Festivals** (off until you turn them on or press **Automatic**, and then on until you turn them off in **Options**) shows Christmas, New Year, Diwali, Holi, Ganesh Chaturthi, Navratri and Raksha Bandhan on their days, then returns to your own theme. Choose one in the strip and click **Show on its days**, or turn them on together with **Options › Festivals on their days**. Dates that move every year are built in to 2035, for New Delhi.
 
-**Options › Show it** sets where the theme appears. Widgets with a style of their own keep it. The screen saver shows the last picture chosen on the **Lock screen** page, at first Starry night. Turn on **In the screen saver** to see your theme there instead. Your lock screen widgets show on the screen saver too. **As wallpaper** covers your wallpaper while the app runs and leaves the original in place.
+**Options › Show it** sets where the theme appears. Widgets stay crystal glass until you turn on **On widgets**; they then show a still picture, except those with a style of their own. The screen saver shows the last picture chosen on the **Lock screen** page, at first Starry night. Turn on **In the screen saver** to see your theme there instead. Your lock screen widgets show on the screen saver too. **As wallpaper** covers your wallpaper while the app runs and leaves the original in place.
 
 A picture chosen on the **Lock screen** page is different: it becomes the wallpaper of every desktop. To get your old one back, choose it in **System Settings › Wallpaper**.
 

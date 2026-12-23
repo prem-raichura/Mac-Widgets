@@ -154,7 +154,9 @@ struct StudioDock: View {
     /// What of the stage can lie under the glass, when it is not as light or as dark as the window. The glass is then thick
     /// enough for its words.
     private var backdrop: RGBA? {
-        let isPicture = model.style.look.background != .plain, isDark = isPicture || DesktopColours.scheme(model.data.appearance.scheme, own: appearance.dark ? .dark : .light, macIsDark: MacColours.shared.isDark) == .dark
+        let surface = model.style.look.background, isDay = surface == .theme && model.style.settings.vibe.theme(on: model.today).daylight != nil
+        let desktop = DesktopColours.scheme(model.data.appearance.scheme, own: appearance.dark ? .dark : .light, macIsDark: MacColours.shared.isDark)
+        let isDark = surface == .plain || isDay ? desktop == .dark : true
         return isDark == appearance.dark ? nil : RGBA(hex: isDark ? 0x000000 : 0xFFFFFF)
     }
 

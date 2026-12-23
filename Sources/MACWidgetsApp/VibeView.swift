@@ -52,7 +52,7 @@ struct PageContent: View {
     }
 }
 
-/// The theme's pictures are dark in light mode too, so the window follows them while one is shown.
+/// Most pictures are dark in light mode too, so the window follows them while one is shown.
 struct WindowLook: NSViewRepresentable {
     let isDark: Bool
 
@@ -75,13 +75,15 @@ struct VibeBackdrop: View {
     let vibe: VibeSettings
     let today: Day
     let rules: MotionRules
+    @Environment(\.colorScheme) private var scheme
 
     var body: some View {
         if vibe.shows(.app, on: today) {
-            let theme = vibe.theme(on: today)
+            let theme = vibe.theme(on: today), light = scheme == .light ? theme.daylight : nil
             ZStack {
-                ThemeArt(theme, scene: vibe.scene, day: today, showsFlakes: rules.isPaused)
-                SceneView(theme: theme, intensity: vibe.intensity, isPaused: rules.isPaused, tracksVisibility: true)
+                ThemeArt(theme, scene: vibe.scene, day: today, showsFlakes: rules.isPaused, inDaylight: light != nil)
+                if let light { Color(light.mist) }
+                SceneView(theme: theme, intensity: vibe.intensity, isPaused: rules.isPaused, tracksVisibility: true, inDaylight: light != nil)
                 // Scrolling can place a label over the sun or a moving light.
                 if theme.skyPalette != nil { Color.black.opacity(0.75) }   // Skies and festivals.
             }

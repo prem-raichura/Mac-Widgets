@@ -8,12 +8,15 @@ public struct ThemeArt: View {
     private let scene: SnowScene
     private let day: Day
     private let showsFlakes: Bool
+    private let inDaylight: Bool
 
-    public init(_ theme: VibeTheme, scene: SnowScene, day: Day, showsFlakes: Bool = true) {
+    /// `inDaylight` is for light mode. Only the seasons have a day; everything else stays as it is.
+    public init(_ theme: VibeTheme, scene: SnowScene, day: Day, showsFlakes: Bool = true, inDaylight: Bool = false) {
         self.theme = theme
         self.scene = scene
         self.day = day
         self.showsFlakes = showsFlakes
+        self.inDaylight = inDaylight
     }
 
     public var body: some View {
@@ -24,7 +27,7 @@ public struct ThemeArt: View {
             case .christmas, .newYear, .diwali, .holi, .ganeshChaturthi, .navratri, .rakshaBandhan:
                 FestivalArt(festival: theme.festival!, day: day, still: showsFlakes)
             case .vinyl, .cassette, .pixel: RetroArt(theme: theme, day: day, still: showsFlakes)
-            default: Landscape(theme: theme, scene: scene, day: day, showsFlakes: showsFlakes)
+            default: Landscape(theme: theme, scene: scene, day: day, showsFlakes: showsFlakes, light: inDaylight ? theme.daylight : nil)
             }
         }
         .clipped()   // The light of a sky can reach further than the picture.
@@ -38,8 +41,11 @@ private struct Landscape: View {
     let scene: SnowScene
     let day: Day
     let showsFlakes: Bool
+    /// By day the season gives the sky its colour, and the landscape what stands in it.
+    let light: Daylight?
 
-    private var shades: [Color] { scene.colors }
+    private var shades: [Color] { light?.shades.map { Color(hex: $0) } ?? scene.colors }
+    private var wood: Color { light.map { Color(hex: $0.wood) } ?? shades[0] }
 
     var body: some View {
         Canvas { context, size in
@@ -66,7 +72,7 @@ private struct Landscape: View {
                 fir(at: CGPoint(x: size.width * x, y: size.height - 8 * scale), height: tall * scale, in: &context)
             }
             context.fill(front, with: .color(shades[4]))
-            context.stroke(front, with: .color(.white.opacity(0.28)), lineWidth: 1.2 * scale)
+            context.stroke(front, with: .color(.white.opacity(light == nil ? 0.28 : 0.9)), lineWidth: 1.2 * scale)
 
             guard showsFlakes else { return }
             let count = min(isLarge ? 170 : 90, Int(size.width * size.height / 900))
@@ -79,7 +85,7 @@ private struct Landscape: View {
                 let side = isFree ? (1.6 + flake.size * 3) * min(scale, 2) : 1.1 + flake.size * 0.8
                 let opacity = isFree ? flake.opacity * 0.8 : 0.1 + flake.size * 0.2
                 let spot = CGRect(x: centre.x - side / 2, y: centre.y - side / 2, width: side, height: side)
-                context.fill(Path(ellipseIn: spot), with: .color(.white.opacity(opacity)))
+                context.fill(Path(ellipseIn: spot), with: .color(.white.opacity(light == nil ? opacity : min(1, opacity * 1.3))))
             }
         }
     }
@@ -94,8 +100,10 @@ private struct Landscape: View {
         }
         let bottom = CGPoint(x: 0, y: size.height)
         let sky = Path(CGRect(origin: .zero, size: size))
-        let colors = [Color.clear, tint.opacity(large ? 0.18 : 0.06), tint.opacity(large ? 0.62 : 0.16)]
-        context.fill(sky, with: .linearGradient(Gradient(colors: colors), startPoint: .zero, endPoint: bottom))
+        if light == nil {   // By day the sky has the colour already.
+            let colors = [Color.clear, tint.opacity(large ? 0.18 : 0.06), tint.opacity(large ? 0.62 : 0.16)]
+            context.fill(sky, with: .linearGradient(Gradient(colors: colors), startPoint: .zero, endPoint: bottom))
+        }
 
         // Layer distant ridges behind a flowering grove or the banks of a lake.
         let unit = large ? size.height / 300 : min(1, size.height / 180)
@@ -132,7 +140,7 @@ private struct Landscape: View {
                 SeasonalMark.draw(theme, in: cg, at: CGPoint(x: x, y: y),
                                   radius: radius * (large ? min(scale, 2) : 0.86),
                                   angle: rain ? 0.17 : spot.x * 27, variant: i,
-                                  opacity: spot.opacity * (large || edge ? 0.93 : 0.12))
+                                  opacity: spot.opacity * (large || edge ? 0.93 : 0.12), light: light)
             }
         }
     }
@@ -140,20 +148,20 @@ private struct Landscape: View {
     private func tree(at foot: CGPoint, height: Double, tint: Color, in context: inout GraphicsContext, large: Bool) {
         func p(_ x: Double, _ y: Double) -> CGPoint { CGPoint(x: foot.x + x * height, y: foot.y - y * height) }
         let branches = [(-0.28, 0.64), (0.26, 0.68), (-0.12, 0.80), (0.12, 0.86), (-0.01, 0.62)]
-        var wood = Path()
+        var twigs = Path()
         for (x, y) in branches {
             let point = p(x, y)
             let r = height * 0.21
             let crown = Path(ellipseIn: CGRect(x: point.x - r, y: point.y - r, width: 2 * r, height: 1.83 * r))
             context.fill(crown, with: .color(tint.opacity(large ? 0.50 : 0.15)))
-            wood.move(to: p(0, 0.23))
-            wood.addQuadCurve(to: point, control: p(x * 0.22, y * 0.78))
+            twigs.move(to: p(0, 0.23))
+            twigs.addQuadCurve(to: point, control: p(x * 0.22, y * 0.78))
         }
-        context.stroke(wood, with: .color(shades[0]), lineWidth: height * 0.022)
+        context.stroke(twigs, with: .color(wood), lineWidth: height * 0.022)
         var trunk = Path()
         trunk.move(to: foot)
         trunk.addQuadCurve(to: p(0.02, 0.75), control: p(-0.06, 0.38))
-        context.stroke(trunk, with: .color(shades[0]), lineWidth: height * 0.053)
+        context.stroke(trunk, with: .color(wood), lineWidth: height * 0.053)
         guard large else { return }
         context.withCGContext { cg in
             for (i, (x, y)) in branches.enumerated() {
@@ -161,7 +169,7 @@ private struct Landscape: View {
                     let angle = Double(j) * 2.4, r = 0.048 * sqrt(Double(j))
                     let point = p(x + r * cos(angle), y + r * sin(angle))
                     SeasonalMark.draw(theme, in: cg, at: point, radius: height * 0.049, angle: angle + x,
-                                      variant: i + j, opacity: 0.6 + 0.1 * Double(j % 4))
+                                      variant: i + j, opacity: 0.6 + 0.1 * Double(j % 4), light: light)
                 }
             }
         }
@@ -179,6 +187,12 @@ private struct Landscape: View {
     private func drawSky(in context: inout GraphicsContext, size: CGSize, scale: Double, isLarge: Bool) {
         switch scene {
         case .dusk, .forest: break
+        case .night where light != nil:
+            // The moon can be seen by day as well.
+            guard isLarge else { return }
+            let radius = 17 * scale
+            context.fill(Path(ellipseIn: CGRect(x: size.width * 0.82 - radius, y: size.height * 0.2 - radius, width: radius * 2, height: radius * 2)),
+                         with: .color(.white.opacity(0.6)))
         case .night:
             var numbers = SeededNumbers(seed: 3)
             for _ in 0..<min(260, Int(size.width * size.height / 2600)) {
@@ -194,7 +208,7 @@ private struct Landscape: View {
                          with: .color(Color(hex: 0xEDF1F8)))
         case .dawn:
             glow(at: CGPoint(x: size.width * 0.68, y: size.height * 0.9), radius: size.width * (isLarge ? 0.62 : 0.5),
-                 color: Color(hex: 0xF0A582).opacity(isLarge ? 0.5 : 0.16), in: &context)
+                 color: Color(hex: light == nil ? 0xF0A582 : 0xFBD9C2).opacity(light != nil ? 0.8 : isLarge ? 0.5 : 0.16), in: &context)
         case .aurora:
             let ribbons: [(Double, Double, Color)] = [
                 (0.24, 0.0, Color(hex: 0x7CCDB2)), (0.36, 0.37, Color(hex: 0x74AFD0)),
@@ -211,7 +225,7 @@ private struct Landscape: View {
                 }
                 context.drawLayer { layer in
                     layer.addFilter(.blur(radius: size.height * 0.045))
-                    layer.stroke(ribbon, with: .color(color.opacity(isLarge ? 0.5 : 0.15)), lineWidth: size.height * 0.11)
+                    layer.stroke(ribbon, with: .color(color.opacity(light != nil ? 0.28 : isLarge ? 0.5 : 0.15)), lineWidth: size.height * 0.11)
                 }
             }
         }
@@ -247,12 +261,12 @@ private struct Landscape: View {
                 path.addLine(to: CGPoint(x: foot.x - half, y: bottom))
                 path.closeSubpath()
             }
-            context.fill(branch, with: .color(shades[0]))
+            context.fill(branch, with: .color(wood))
             let snow = Path { path in
                 path.move(to: CGPoint(x: foot.x, y: top))
                 path.addLine(to: CGPoint(x: foot.x - half * 0.62, y: top + (bottom - top) * 0.62))
             }
-            context.stroke(snow, with: .color(.white.opacity(0.2)), style: StrokeStyle(lineWidth: height * 0.035, lineCap: .round))
+            context.stroke(snow, with: .color(.white.opacity(light == nil ? 0.2 : 0.8)), style: StrokeStyle(lineWidth: height * 0.035, lineCap: .round))
         }
     }
 }
@@ -260,16 +274,18 @@ private struct Landscape: View {
 /// A shared drawing for the still artwork and the moving sheets. Local coordinates run from -1 to 1.
 public enum SeasonalMark {
     public static func draw(_ theme: VibeTheme, in context: CGContext, at point: CGPoint, radius: CGFloat,
-                            angle: CGFloat, variant: Int, opacity: CGFloat) {
+                            angle: CGFloat, variant: Int, opacity: CGFloat, light: Daylight? = nil) {
         context.saveGState()
         defer { context.restoreGState() }
         context.translateBy(x: point.x, y: point.y)
         context.rotate(by: angle)
         context.scaleBy(x: radius, y: radius)
         context.setAlpha(opacity)
+        let mark = light.map { RGBA(hex: $0.marks[abs(variant % $0.marks.count)]) }
         switch theme {
         case .rain:
-            context.setStrokeColor(red: 0.73, green: 0.83, blue: 0.96, alpha: 0.84)
+            let drop = mark ?? RGBA(red: 0.73, green: 0.83, blue: 0.96, alpha: 0.84)
+            context.setStrokeColor(red: drop.red, green: drop.green, blue: drop.blue, alpha: drop.alpha)
             context.setLineWidth(0.115)
             context.setLineCap(.round)
             context.move(to: CGPoint(x: 0, y: -0.9))
@@ -277,7 +293,8 @@ public enum SeasonalMark {
             context.strokePath()
         case .blossoms:
             // A folded petal with a notch at the wide end.
-            context.setFillColor(red: 0.98, green: variant.isMultiple(of: 2) ? 0.78 : 0.88, blue: variant.isMultiple(of: 2) ? 0.8 : 0.87, alpha: 1)
+            let petal = mark ?? RGBA(red: 0.98, green: variant.isMultiple(of: 2) ? 0.78 : 0.88, blue: variant.isMultiple(of: 2) ? 0.8 : 0.87, alpha: 1)
+            context.setFillColor(red: petal.red, green: petal.green, blue: petal.blue, alpha: 1)
             context.move(to: CGPoint(x: 0, y: 0.94))
             context.addCurve(to: CGPoint(x: -0.2, y: -0.92), control1: CGPoint(x: -0.8, y: 0.34), control2: CGPoint(x: -0.8, y: -0.76))
             context.addLine(to: CGPoint(x: 0, y: -0.66))
@@ -288,7 +305,7 @@ public enum SeasonalMark {
             context.fillEllipse(in: CGRect(x: -0.2, y: -0.25, width: 0.38, height: 1.02))
         case .leaves:
             // Peach, honey and rust.
-            let leaf = [RGBA(hex: 0xE0916B), RGBA(hex: 0xE6B26C), RGBA(hex: 0xC76C52)][abs(variant % 3)]
+            let leaf = mark ?? [RGBA(hex: 0xE0916B), RGBA(hex: 0xE6B26C), RGBA(hex: 0xC76C52)][abs(variant % 3)]
             context.setFillColor(red: leaf.red, green: leaf.green, blue: leaf.blue, alpha: 1)
             context.move(to: CGPoint(x: 0, y: 0.56))
             for (x, y) in [(-0.74, 0.28), (-0.49, 0.17), (-0.86, -0.39), (-0.28, -0.22), (0, -0.96),

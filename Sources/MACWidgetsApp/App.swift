@@ -140,7 +140,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
     private func followDesktop() {
         withObservationTracking {
             let vibe = model.data.studio.vibe
-            desktop.update(vibe, rules: motion.rules.allowing(battery: vibe.movesOnBattery), today: model.today)
+            desktop.update(vibe, rules: motion.rules.allowing(battery: vibe.movesOnBattery), today: model.today, isLight: !MacColours.shared.isDark)
         } onChange: { [weak self] in
             Task { @MainActor in self?.followDesktop() }
         }

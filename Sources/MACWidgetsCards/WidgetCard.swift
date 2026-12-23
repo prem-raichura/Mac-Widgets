@@ -177,6 +177,9 @@ public struct WidgetCard: View {
 
     private var theme: VibeTheme { entry.data?.studio.vibe.theme(on: entry.today) ?? .none }
 
+    /// The season by day, behind a widget in light mode whose words are then dark.
+    private func light(_ style: WidgetLook) -> Daylight? { style.background == .theme && scheme == .light ? theme.daylight : nil }
+
     var look: WidgetLook {
         var value = entry.data?.studio.look(kind, themed: !isOnPicture) ?? WidgetLook()
         if (!preview && (mode != .fullColor || !showsBackground)) || (value.background == .photo && entry.photo == nil)
@@ -196,7 +199,7 @@ public struct WidgetCard: View {
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .environment(\.widgetLook, style)
             .environment(\.cardIsInApp, preview)
-            .environment(\.colorScheme, style.background == .plain ? scheme : .dark)
+            .environment(\.colorScheme, style.background == .plain || light(style) != nil ? scheme : .dark)
             .transaction { transaction in
                 if reduce || style.motion == .off { transaction.animation = nil; transaction.disablesAnimations = true }
             }
@@ -213,7 +216,10 @@ public struct WidgetCard: View {
     }
 
     private func backdrop(_ style: WidgetLook) -> some View {
-        ground(style).overlay { if [.gradient, .theme, .cover].contains(style.background) { Color.black.opacity(style.shade) } }
+        // Behind dark words a picture gets calmer by becoming lighter.
+        ground(style).overlay {
+            if [.gradient, .theme, .cover].contains(style.background) { Color(light(style) == nil ? .black : .white).opacity(style.shade) }
+        }
     }
 
     @ViewBuilder private func ground(_ style: WidgetLook) -> some View {
@@ -244,7 +250,9 @@ public struct WidgetCard: View {
                     LinearGradient(colors: [.white.opacity(0.04), .black.opacity(0.42)], startPoint: .topLeading, endPoint: .bottomTrailing)
                 }
             }
-        case .theme: ThemeArt(theme, scene: entry.data?.studio.vibe.scene ?? .dusk, day: entry.today)
+        case .theme:
+            ThemeArt(theme, scene: entry.data?.studio.vibe.scene ?? .dusk, day: entry.today, inDaylight: light(style) != nil)
+                .overlay { if let light = light(style) { Color(light.mist) } }
         case .photo:
             if let photo = entry.photo {
                 let anchor: Alignment = style.position == .start ? .topLeading : style.position == .end ? .bottomTrailing : .center
