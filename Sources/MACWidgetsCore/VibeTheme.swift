@@ -84,6 +84,17 @@ public enum SnowScene: String, Codable, CaseIterable, Identifiable, Sendable {
         case .forest: [0x0E191E, 0x17282C, 0x233836, 0x1A2D2E, 0x2D4543]
         }
     }
+
+    /// The brightest place of the picture besides stars and flakes: the moon's and the sun's glow and the northern lights.
+    public var brightest: RGBA {
+        switch self {
+        case .dusk: RGBA(hex: 0x33415D)
+        case .night: RGBA(hex: 0x4A5468)
+        case .dawn: RGBA(hex: 0xB0766A)
+        case .aurora: RGBA(hex: 0x5F8F9A)
+        case .forest: RGBA(hex: 0x2D4543)
+        }
+    }
 }
 
 public struct VibeSettings: Codable, Equatable, Sendable {

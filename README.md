@@ -40,7 +40,7 @@ A free and native macOS app. No account needed, no ads, no tracking.
 | The app with the **Snow** theme | **Widget Studio** styles |
 | <picture><source media="(prefers-color-scheme: dark)" srcset="Support/GitHubDark.png"><img src="Support/GitHubLight.png" alt="GitHub commits with a bar for each day, and GitHub contributions as a heatmap"></picture> | <img src="Support/Wallpapers.png" alt="Five wallpapers: Dusk, Starry night, Dawn, Northern lights and Forest"> |
 | **GitHub** widgets | **Wallpapers** |
-| <img src="Support/LockScreen.png" alt="The lock screen: a date, today, the weather and a music player around the clock"> | <img src="Support/NowPlaying.png" alt="Now playing in three sizes, with covers, titles and buttons"> |
+| <img src="Support/LockScreen.png" alt="The lock screen: three small glass tiles under the clock, and the song that plays in a pill below"> | <img src="Support/NowPlaying.png" alt="Now playing in three sizes, with covers, titles and buttons"> |
 | **Lock screen** | **Now playing** |
 
 ## Install

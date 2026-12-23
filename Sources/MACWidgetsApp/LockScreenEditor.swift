@@ -3,7 +3,8 @@ import MACWidgetsCore
 import MACWidgetsScenes
 import SwiftUI
 
-/// The lock screen in small. Widgets are dragged to their place, or moved with the arrow keys.
+/// The lock screen in small. A click on a tile chooses what is there; full widgets are dragged to their place, or moved with
+/// the arrow keys.
 struct LockScreenEditor: View {
     let model: AppModel
     let gitHub: GitHubAccount
@@ -51,11 +52,12 @@ struct LockScreenEditor: View {
                 Color.clear.contentShape(Rectangle()).onTapGesture { select(nil) }
                 MacOSParts(zoom: zoom).allowsHitTesting(false).accessibilityHidden(true)
                 if let drag { target(of: drag.kind, on: grid) }
-                if !settings.said.isEmpty {
-                    let area = grid.frame(of: LockScreenSettings.sentenceArea)
-                    LiveSentence(kinds: settings.said, model: model, gitHub: gitHub, scale: grid.scale)
-                        .frame(width: area.width, height: area.height).position(x: area.midX, y: area.midY)
-                        .allowsHitTesting(false)
+                if settings.layout == .sentence, !settings.items.isEmpty {
+                    part(LockScreenSettings.sentenceArea, on: grid) { LiveSentence(model: model, gitHub: gitHub, scale: grid.scale) }.allowsHitTesting(false)
+                }
+                if !settings.tiles.isEmpty { part(settings.tilesArea, on: grid) { LiveTiles(model: model, gitHub: gitHub, scale: grid.scale, tile: slot) } }
+                if settings.hasPill {
+                    part(settings.pillArea, on: grid) { LivePill(model: model, songs: songs, scale: grid.scale, wrap: pillMenu) }
                 }
                 ForEach(settings.shown) { card($0, on: grid) }
             }
@@ -78,7 +80,49 @@ struct LockScreenEditor: View {
         focus = kind
     }
 
-    // MARK: Widgets
+    private func part(_ area: LockScreenSettings.Area, on grid: LockScreenGrid, @ViewBuilder _ content: () -> some View) -> some View {
+        let frame = grid.frame(of: area)
+        return content().frame(width: frame.width, height: frame.height).position(x: frame.midX, y: frame.midY)
+    }
+
+    // MARK: Tiles
+
+    /// A tile, with what else could be there behind it (D-026).
+    private func slot(_ tile: LockTile, scale: Double, width: Double?) -> some View {
+        let kind = tile.kind, isColumn = settings.layout == .corner, order = settings.tiles
+        return Menu {
+            Picker("Show here", selection: Binding(get: { kind }, set: { new in change { $0.replace(kind, with: new) } })) {
+                ForEach(LockScreenPage.choices.filter { $0 == kind || ($0 != .song && !settings.widgets.contains($0)) }) { Text($0.name).tag($0) }
+            }
+            .pickerStyle(.inline)
+            Divider()
+            Button(isColumn ? "Move up" : "Move left") { change { $0.reorder(kind, by: -1) } }.disabled(order.first == kind)
+            Button(isColumn ? "Move down" : "Move right") { change { $0.reorder(kind, by: 1) } }.disabled(order.last == kind)
+            Button("Remove") { change { $0.remove(kind) } }
+        } label: {
+            LockTileView(tile, scale: scale, width: width, textSize: model.data.appearance.textSize)
+        }
+        .menuIndicator(.hidden).menuStyle(.button).buttonStyle(TileButtonStyle(cornerRadius: 20 * scale))
+        .accessibilityLabel("\(kind.name): \(tile.label), \(tile.value)")
+        .help("Change, move or remove \(kind.name)")
+    }
+
+    /// The music, with its buttons to choose behind it.
+    private func pillMenu(_ pill: LockPill, scale: Double) -> AnyView {
+        AnyView(Menu {
+            Picker("Buttons", selection: Binding(get: { settings.musicButtons }, set: { new in change { $0.musicButtons = new } })) {
+                ForEach(LockScreenSettings.MusicButtons.allCases, id: \.self) { Text($0.name).tag($0) }
+            }
+            .pickerStyle(.inline)
+            Divider()
+            Button("Remove") { change { $0.remove(.song) } }
+        } label: { pill }
+        .menuIndicator(.hidden).menuStyle(.button).buttonStyle(TileButtonStyle(cornerRadius: 25 * scale))
+        .accessibilityLabel("Music, buttons: \(settings.musicButtons.name)")
+        .help("Choose the buttons, or remove the music"))
+    }
+
+    // MARK: Full widgets
 
     private func card(_ item: LockScreenSettings.Item, on grid: LockScreenGrid) -> some View {
         let frame = grid.frame(of: item), isChosen = selection == item.kind
@@ -169,6 +213,20 @@ struct LockScreenEditor: View {
             change { $0.remove(item.kind) }
         }
         return .handled
+    }
+}
+
+/// A tile that can be clicked: a ring for the pointer and for the keyboard.
+private struct TileButtonStyle: ButtonStyle {
+    let cornerRadius: Double
+    @State private var isHovered = false
+    @Environment(\.isFocused) private var isFocused
+
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .overlay { RoundedRectangle(cornerRadius: cornerRadius + 2, style: .continuous).strokeBorder(.white.opacity(isFocused ? 0.95 : isHovered ? 0.6 : 0), lineWidth: isFocused ? 2 : 1).padding(-2) }
+            .contentShape(RoundedRectangle(cornerRadius: cornerRadius))
+            .onHover { isHovered = $0 }
     }
 }
 

@@ -2,7 +2,8 @@ import Foundation
 
 /// A widget said as one sentence: words, chips that stand out, and the widget's button.
 public struct Sentence: Equatable, Sendable {
-    public enum Tone: Equatable, Sendable { case accent, weather, urgent }
+    /// `warm` is peach: what belongs to today, such as habits done.
+    public enum Tone: Equatable, Sendable { case accent, weather, warm, urgent }
 
     public enum Part: Equatable, Sendable {
         case words(String)
@@ -187,7 +188,7 @@ public enum Sentences {
     /// Close dates stand out in red.
     private static func tone(_ days: Int) -> Sentence.Tone { days <= 7 ? .urgent : .accent }
 
-    private static func countdown(_ title: String, _ status: GoalStatus) -> [Sentence.Part] {
+    static func countdown(_ title: String, _ status: GoalStatus) -> [Sentence.Part] {
         switch status {
         case .upcoming(let left): [.words("\(title) is"), .chip(days(left), tone: tone(left)), .words("away")]
         case .today: [.words("\(title) is"), .chip("today", tone: .urgent)]
@@ -197,55 +198,5 @@ public enum Sentences {
 
     private static func upcoming(_ title: String, in left: Int) -> [Sentence.Part] {
         left <= 0 ? [.words("\(title) is"), .chip("today", tone: .urgent)] : [.words("\(title) in"), .chip(days(left), tone: tone(left))]
-    }
-}
-
-/// The chosen widgets of the lock screen, said in one go (D-031). Everybody near a locked Mac can read it, so it greets
-/// without a name.
-public enum LockSentence {
-    /// More would be a text to read and no longer a glance.
-    public static let most = 4
-
-    /// `crowded` has no room in the sentence, and `silent` has nothing to say yet.
-    public static func make(_ kinds: [StudioKind], data: AppData, at date: Date, today: Day, github: GitHubActivity?, weather: Weather?,
-                            calendar: Calendar = .current) -> (sentence: Sentence, crowded: [StudioKind], silent: [StudioKind]) {
-        var parts = [Sentence.Part.words("Good \(part(of: calendar.component(.hour, from: date))).")], said = 0, crowded: [StudioKind] = [], silent: [StudioKind] = []
-        for kind in kinds {
-            if let sentence = Sentences.make(kind, data: data, at: date, today: today, github: github, song: nil, weather: weather) {
-                if said < most { parts += ended(sentence.parts); said += 1 } else { crowded.append(kind) }
-            } else {
-                silent.append(kind)
-            }
-        }
-        return (Sentence(parts), crowded, silent)
-    }
-
-    /// Which of the chosen widgets are not in the sentence, and why.
-    public static func hint(unsaid: [StudioKind], crowded: [StudioKind], silent: [StudioKind]) -> String {
-        func names(_ kinds: [StudioKind]) -> String { kinds.map(\.name).formatted(.list(type: .and)) }
-        var lines: [String] = []
-        if !unsaid.isEmpty { lines.append("\(names(unsaid)) \(unsaid.count == 1 ? "has no sentence, so it is" : "have no sentence, so they are") not shown.") }
-        if !crowded.isEmpty { lines.append("There is room for \(most) widgets. \(names(crowded)) \(crowded.count == 1 ? "is" : "are") not shown.") }
-        if !silent.isEmpty { lines.append("\(names(silent)) \(silent.count == 1 ? "has" : "have") nothing to say yet.") }
-        return lines.isEmpty ? "Your widgets read as one sentence." : lines.joined(separator: " ")
-    }
-
-    static func part(of hour: Int) -> String {
-        switch hour {
-        case 5..<12: "morning"
-        case 12..<17: "afternoon"
-        default: "evening"
-        }
-    }
-
-    /// Without its buttons, which nobody may press on a locked Mac, and with a full stop.
-    private static func ended(_ parts: [Sentence.Part]) -> [Sentence.Part] {
-        var parts = parts.filter { if case .button = $0 { false } else { true } }
-        switch parts.popLast() {
-        case .words(let words): parts.append(.words(words + "."))
-        case .chip(let label, let symbol, let tone, _): parts.append(.chip(label, symbol: symbol, tone: tone, after: "."))
-        case .button, nil: break
-        }
-        return parts
     }
 }

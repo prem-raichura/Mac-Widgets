@@ -66,7 +66,7 @@ public struct LockScreenSettings: Codable, Equatable, Sendable {
     public enum Layout: String, Codable, CaseIterable, Sendable {
         /// Where the person put them, at first in rows under the clock.
         case calm
-        /// Said in one sentence, with the music under it.
+        /// Said in one sentence, with the music under it in a pill.
         case sentence
         /// In a column on the right, with the music in the bottom left corner.
         case corner
@@ -80,9 +80,43 @@ public struct LockScreenSettings: Codable, Equatable, Sendable {
         }
     }
 
+    /// How Calm clock and Corner show the widgets. A sentence has words instead.
+    public enum Style: String, Codable, CaseIterable, Sendable {
+        /// Small glass tiles with one value each, and the music in a pill.
+        case tiles
+        /// The widgets of the desktop, in Calm clock where the person puts them.
+        case cards
+
+        public var name: String { self == .tiles ? "Tiles" : "Full widgets" }
+    }
+
+    /// Which buttons the music has.
+    public enum MusicButtons: String, CaseIterable, Sendable {
+        case none, pause, all
+
+        public var name: String {
+            switch self {
+            case .none: "None"
+            case .pause: "Pause"
+            case .all: "All three"
+            }
+        }
+
+        public var actions: [SongAction] {
+            switch self {
+            case .none: []
+            case .pause: [.playPause]
+            case .all: [.previous, .playPause, .next]
+            }
+        }
+    }
+
     public var isOn = true
     public var layout = Layout.calm
-    /// Where they stand in the calm layout. The other two keep this for later.
+    public var style = Style.tiles
+    /// "Evening, Prem." and not "Good evening."
+    public var saysName = true
+    /// In the order of the tiles and the sentence. Their places are those of full widgets in Calm clock; everything else keeps them for later.
     public private(set) var items: [Item] = []
     /// Of the screen saver, which the app also starts behind the clock when the Mac is locked, if the person wants that.
     public var scene = SnowScene.night
@@ -90,8 +124,28 @@ public struct LockScreenSettings: Codable, Equatable, Sendable {
     public var hasSnow = false
     /// Everything else can only be read while the Mac is locked.
     public var hasMusicButtons = true
+    /// Previous and next, besides pause.
+    public var hasSkipButtons = false
+
+    public var musicButtons: MusicButtons {
+        get { !hasMusicButtons ? .none : hasSkipButtons ? .all : .pause }
+        set {
+            hasMusicButtons = newValue != .none
+            hasSkipButtons = newValue == .all
+        }
+    }
 
     public var widgets: [StudioKind] { items.map(\.kind) }
+
+    /// The brightest colour that can be behind the glass, which is only as thick as it needs to be for that. White for a picture
+    /// that the app does not know.
+    public func backdrop(_ vibe: VibeSettings, on day: Day, inSaver: Bool) -> RGBA {
+        let white = RGBA(hex: 0xFFFFFF), theme = vibe.theme(on: day)
+        let saver = !vibe.shows(.saver, on: day) ? scene.brightest : theme.isRetro ? white : (theme.skyPalette ?? vibe.scene).brightest
+        guard !inSaver else { return saver }
+        // The screen saver can also run behind the lock screen.
+        return [hasPicture ? scene.brightest : white, saver].max { $0.luminance < $1.luminance } ?? white
+    }
 
     public init() {}
 
@@ -102,6 +156,9 @@ public struct LockScreenSettings: Codable, Equatable, Sendable {
         let standard = LockScreenSettings()
         isOn = values.value(.isOn, or: standard.isOn)
         layout = values.value(.layout, or: standard.layout)
+        style = values.value(.style, or: standard.style)
+        saysName = values.value(.saysName, or: standard.saysName)
+        hasSkipButtons = values.value(.hasSkipButtons, or: standard.hasSkipButtons)
         scene = values.value(.scene, or: standard.scene)
         hasPicture = values.value(.hasPicture, or: standard.hasPicture)
         hasSnow = values.value(.hasSnow, or: standard.hasSnow)
@@ -148,23 +205,29 @@ public struct LockScreenSettings: Codable, Equatable, Sendable {
     // MARK: Layouts
 
     /// The cells of the sentence, under the clock.
-    public static let sentenceArea = Area(columns: 2..<10, rows: 2..<4)
+    public static let sentenceArea = Area(columns: 2..<10, rows: 2..<5)
+    /// The cells of the tiles: rows under the clock, or a column on the right.
+    public var tilesArea: Area { layout == .corner ? Area(columns: 8..<12, rows: 0..<8) : Area(columns: 1..<11, rows: 2..<5) }
+    /// The cells of the music pill: above the person's picture, or in the bottom left corner.
+    public var pillArea: Area { layout == .corner ? Area(columns: 0..<5, rows: 7..<8) : Area(columns: 3..<9, rows: 5..<6) }
 
-    /// The cards of the chosen layout.
+    /// The full widgets of the chosen layout.
     public var shown: [Item] {
-        switch layout {
+        guard style == .cards else { return [] }
+        return switch layout {
         case .calm: items
-        case .sentence: items.filter { $0.kind == .song }.map { Item(kind: .song, size: $0.size, column: (Self.columns - $0.size.columns) / 2, row: 4) }
-            // A large card would reach the person's picture.
-            .map { $0.size == .large ? Item(kind: .song, size: .medium, column: 4, row: 4) : $0 }
+        case .sentence: []
         case .corner: cornered ?? items
         }
     }
 
-    /// What the sentence speaks about, in the order in which the widgets were chosen.
-    public var said: [StudioKind] { layout == .sentence ? widgets.filter { $0.hasSentence && $0 != .song } : [] }
-    /// What cannot be said in a sentence, such as a heatmap.
-    public var unsaid: [StudioKind] { layout == .sentence ? widgets.filter { !$0.hasSentence } : [] }
+    private var others: [StudioKind] { widgets.filter { $0 != .song } }
+    /// What the tiles show, in their order.
+    public var tiles: [StudioKind] { style == .tiles && layout != .sentence ? others : [] }
+    /// What the sentence speaks about, in its order.
+    public var said: [StudioKind] { layout == .sentence ? others : [] }
+    /// The music is a pill, except among full widgets.
+    public var hasPill: Bool { widgets.contains(.song) && (style == .tiles || layout == .sentence) }
 
     /// Nil when there are too many for the two sides.
     private var cornered: [Item]? {
@@ -211,6 +274,30 @@ public struct LockScreenSettings: Codable, Equatable, Sendable {
 
     public mutating func remove(_ kind: StudioKind) { items.removeAll { $0.kind == kind } }
 
+    /// Earlier or later among the tiles or in the sentence. The music has a place of its own there.
+    public mutating func reorder(_ kind: StudioKind, by step: Int) {
+        let order = items.indices.filter { items[$0].kind != .song }
+        guard let from = order.firstIndex(where: { items[$0].kind == kind }), order.indices.contains(from + step) else { return }
+        // Places that nobody chose by hand follow the order.
+        let nobodyMovedAnything = arranged() == items
+        items.swapAt(order[from], order[from + step])
+        if nobodyMovedAnything { items = arranged() ?? items }
+    }
+
+    /// Another widget in the place of this one. False when it is there already or has no room.
+    @discardableResult
+    public mutating func replace(_ kind: StudioKind, with new: StudioKind) -> Bool {
+        guard !widgets.contains(new), let index = items.firstIndex(where: { $0.kind == kind }) else { return false }
+        let old = items[index], nobodyMovedAnything = arranged() == items
+        for size in [old.size].filter(new.cardSizes.contains) + Self.usualSizes(of: new) {
+            guard let spot = nearestSpot(for: size, column: Double(old.column), row: Double(old.row), except: kind) else { continue }
+            items[index] = Item(kind: new, size: size, column: spot.column, row: spot.row)
+            if nobodyMovedAnything { items = arranged() ?? items }
+            return true
+        }
+        return false
+    }
+
     /// To the closest free place.
     @discardableResult
     public mutating func move(_ kind: StudioKind, toColumn column: Double, row: Double) -> Bool {
@@ -252,11 +339,6 @@ public struct LockScreenSettings: Codable, Equatable, Sendable {
         guard let arranged = next.arranged() else { return false }
         items = arranged
         return true
-    }
-
-    /// The sizes that make a difference in this layout.
-    public func sizes(of kind: StudioKind) -> [CardSize] {
-        layout == .sentence && kind == .song ? kind.cardSizes.filter { $0 != .large } : kind.cardSizes
     }
 
     public var canTidyUp: Bool { arranged().map { $0 != items } ?? false }

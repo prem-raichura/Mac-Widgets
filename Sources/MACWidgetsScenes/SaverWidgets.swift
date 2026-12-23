@@ -26,14 +26,37 @@ public struct SaverWidgets: View {
                 TimelineView(.everyMinute) { time in
                     ZStack(alignment: .topLeading) {
                         ForEach(settings.shown) { item in card(item, on: grid, at: time.date) }
-                        if !settings.said.isEmpty { sentence(settings.said, on: grid, at: time.date) }
+                        if !settings.tiles.isEmpty { part(settings.tilesArea, on: grid) { tiles(settings, on: grid, at: time.date) } }
+                        if settings.layout == .sentence { part(LockScreenSettings.sentenceArea, on: grid) { sentence(settings, on: grid, at: time.date) } }
+                        if settings.hasPill, let song = model.song { part(settings.pillArea, on: grid) { pill(song, settings, on: grid, at: time.date) } }
                     }
                     .frame(width: proxy.size.width, height: proxy.size.height, alignment: .topLeading)
                     .offset(LockScreenGrid.wander(minute: (time.date.timeIntervalSinceReferenceDate / 60).rounded(.down)))
                 }
             }
             .environment(\.colorScheme, .dark)
+            .environment(\.designBackdrop, settings.backdrop(model.data.studio.vibe, on: Day(.now), inSaver: true))
+            .environment(\.highContrastGlass, model.data.appearance.highContrastGlass)
         }
+    }
+
+    private func part(_ area: LockScreenSettings.Area, on grid: LockScreenGrid, @ViewBuilder _ content: () -> some View) -> some View {
+        let frame = grid.frame(of: area)
+        return content().frame(width: frame.width, height: frame.height).offset(x: frame.minX, y: frame.minY)
+    }
+
+    private func tiles(_ settings: LockScreenSettings, on grid: LockScreenGrid, at date: Date) -> some View {
+        LockTiles(LockTile.all(settings.tiles, data: model.data, at: date, today: Day(date), github: model.gitHub, weather: model.weather), isColumn: settings.layout == .corner, scale: grid.scale) {
+            LockTileView($0, scale: $1, width: $2, textSize: model.data.appearance.textSize)
+        }
+    }
+
+    private func pill(_ song: Song, _ settings: LockScreenSettings, on grid: LockScreenGrid, at date: Date) -> some View {
+        let isInCorner = settings.layout == .corner
+        return LockPill(song, cover: model.cover, isRecord: SongCover.Style(model.data.studio.vibe, in: .widgets, on: Day(date)) == .vinyl, isPlaying: song.isPlaying(at: date),
+                        isShort: isInCorner, scale: grid.scale, textSize: model.data.appearance.textSize)
+            .padding(isInCorner ? .leading : .horizontal, 20 * grid.scale).padding(.bottom, 12 * grid.scale)
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: isInCorner ? .bottomLeading : .bottom)
     }
 
     private func card(_ item: LockScreenSettings.Item, on grid: LockScreenGrid, at date: Date) -> some View {
@@ -48,11 +71,8 @@ public struct SaverWidgets: View {
             .offset(x: frame.minX, y: frame.minY)
     }
 
-    private func sentence(_ kinds: [StudioKind], on grid: LockScreenGrid, at date: Date) -> some View {
-        let area = grid.frame(of: LockScreenSettings.sentenceArea)
-        let said = LockSentence.make(kinds, data: model.data, at: date, today: Day(date), github: model.gitHub, weather: model.weather).sentence
-        return LockSentenceView(said, scale: grid.scale, textSize: model.data.appearance.textSize)
-            .frame(width: area.width, height: area.height)
-            .offset(x: area.minX, y: area.minY)
+    private func sentence(_ settings: LockScreenSettings, on grid: LockScreenGrid, at date: Date) -> some View {
+        LockSentenceView(LockSentence.make(settings.said, name: settings.saysName ? model.data.studio.greetingName : nil, data: model.data, at: date, today: Day(date), github: model.gitHub, weather: model.weather),
+                         scale: grid.scale, textSize: model.data.appearance.textSize)
     }
 }

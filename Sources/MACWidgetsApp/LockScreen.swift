@@ -14,23 +14,78 @@ extension CardSize {
     }
 }
 
-/// The sentence on the lock screen and in its preview. It says the time of day and how many days are left, so it is made
-/// again every minute.
-struct LiveSentence: View {
+/// Something on the lock screen and in its preview that tells the time of day or how many days are left, so it is made again
+/// every minute.
+private struct EveryMinute<Content: View>: View {
     let kinds: [StudioKind]
     let model: AppModel
-    let gitHub: GitHubAccount
-    let scale: Double
+    @ViewBuilder let content: (Date, Weather?) -> Content
     @State private var kept: Weather?
     @Environment(WeatherService.self) private var service: WeatherService?
 
     var body: some View {
-        TimelineView(.everyMinute) { time in
-            LockSentenceView(LockSentence.make(kinds, data: model.data, at: time.date, today: Day(time.date), github: gitHub.activity, weather: service?.weather ?? kept).sentence,
+        TimelineView(.everyMinute) { content($0.date, service?.weather ?? kept) }
+            // Until the weather service has something, or without one.
+            .task(id: kinds) { if kinds.contains(where: \.usesWeather) { kept = Store().loadWeather() } }
+            .environment(\.designBackdrop, model.data.lockScreen.backdrop(model.data.studio.vibe, on: model.today, inSaver: false))
+            .environment(\.highContrastGlass, model.data.appearance.highContrastGlass)
+            .environment(\.colorScheme, .dark)
+    }
+}
+
+struct LiveSentence: View {
+    let model: AppModel
+    let gitHub: GitHubAccount
+    let scale: Double
+
+    var body: some View {
+        let kinds = model.data.lockScreen.said
+        EveryMinute(kinds: kinds, model: model) { date, weather in
+            LockSentenceView(LockSentence.make(kinds, name: model.data.lockScreen.saysName ? model.data.studio.greetingName : nil, data: model.data, at: date, today: Day(date), github: gitHub.activity, weather: weather),
                              scale: scale, textSize: model.data.appearance.textSize)
         }
-        // Until the weather service has something, or without one.
-        .task(id: kinds) { if kinds.contains(where: \.usesWeather) { kept = Store().loadWeather() } }
+    }
+}
+
+struct LiveTiles<Tile: View>: View {
+    let model: AppModel
+    let gitHub: GitHubAccount
+    let scale: Double
+    @ViewBuilder let tile: (LockTile, Double, Double?) -> Tile
+
+    var body: some View {
+        let settings = model.data.lockScreen
+        EveryMinute(kinds: settings.tiles, model: model) { date, weather in
+            LockTiles(LockTile.all(settings.tiles, data: model.data, at: date, today: Day(date), github: gitHub.activity, weather: weather),
+                      isColumn: settings.layout == .corner, scale: scale, tile: tile)
+        }
+    }
+}
+
+/// The music pill. Without music there is nothing, except in the preview.
+struct LivePill: View {
+    let model: AppModel
+    let songs: SongWatcher
+    let scale: Double
+    /// Puts something around the pill in the preview, where its buttons are only a picture.
+    var wrap: ((LockPill, Double) -> AnyView)?
+    @State private var cover: CGImage?
+
+    /// Says in the preview where the music will be.
+    private static let example = Song(title: "Music shows here while it plays", artist: nil, album: nil, player: nil, isPlaying: true, duration: nil, position: 0, measured: .distantPast, tint: nil)
+
+    var body: some View {
+        let settings = model.data.lockScreen, isInCorner = settings.layout == .corner
+        EveryMinute(kinds: [], model: model) { date, _ in
+            if let song = songs.song ?? (wrap == nil ? nil : Self.example) {
+                let pill = LockPill(song, cover: cover, isRecord: SongCover.Style(model.data.studio.vibe, in: .widgets, on: Day(date)) == .vinyl, isPlaying: song.isPlaying(at: date),
+                         isShort: isInCorner, buttons: settings.musicButtons.actions, scale: scale, textSize: model.data.appearance.textSize, perform: wrap == nil ? { songs.perform($0) } : nil)
+                if let wrap { wrap(pill, scale) } else { pill }
+            }
+        }
+        .padding(isInCorner ? .leading : .horizontal, 20 * scale).padding(.bottom, 12 * scale)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: isInCorner ? .bottomLeading : .bottom)
+        .task(id: songs.song?.cover) { cover = model.cover(songs.song) }
     }
 }
 
@@ -74,8 +129,10 @@ final class LockScreen: NSObject {
     struct Plan: Equatable {
         var items: [LockScreenSettings.Item]
         var hasMusicButtons: Bool
-        /// What the sentence speaks about, if the layout has one.
-        var said: [StudioKind] = []
+        /// Where the tiles, the sentence and the music pill are, or nil without them.
+        var tiles: LockScreenSettings.Area?
+        var sentence: LockScreenSettings.Area?
+        var pill: LockScreenSettings.Area?
         /// How much falls, or nil.
         var snow: Double?
         /// Part of the plan, so that everything is built again when the display wakes up.
@@ -94,7 +151,10 @@ final class LockScreen: NSObject {
         let rests = rules.forLockScreen.allowing(battery: vibe.movesOnBattery).isPaused
         // Widgets only with their own switch on: Nimbus alone shows nothing about the person.
         return Plan(items: settings.isOn ? settings.shown : [], hasMusicButtons: settings.isOn && settings.hasMusicButtons,
-                    said: settings.isOn ? settings.said : [],
+                    tiles: settings.isOn && !settings.tiles.isEmpty ? settings.tilesArea : nil,
+                    // The greeting alone is already a sentence.
+                    sentence: settings.isOn && settings.layout == .sentence && !settings.items.isEmpty ? LockScreenSettings.sentenceArea : nil,
+                    pill: settings.isOn && settings.hasPill ? settings.pillArea : nil,
                     snow: settings.isOn && settings.hasSnow && !rests ? vibe.intensity : nil, isAsleep: rules.isAsleep, hasSleepingPet: sleepingPet)
     }
 
@@ -252,7 +312,10 @@ final class LockScreen: NSObject {
             // In front of the clock. macOS draws the wallpaper and the clock in one window, so there is no place between them.
             if let snow = plan.snow, !saverRuns { windows.append(makeSnow(snow, on: screen.frame)) }
             windows += plan.items.map { makeCard($0, plan, on: screen.frame) }
-            if !plan.said.isEmpty { windows.append(makeSentence(plan.said, on: screen.frame)) }
+            let scale = LockScreenGrid(size: screen.frame.size).scale
+            if let area = plan.tiles { windows.append(makePart(area, on: screen.frame) { LiveTiles(model: model, gitHub: gitHub, scale: scale) { [model] in LockTileView($0, scale: $1, width: $2, textSize: model.data.appearance.textSize) } }) }
+            if let area = plan.sentence { windows.append(makePart(area, on: screen.frame) { LiveSentence(model: model, gitHub: gitHub, scale: scale) }) }
+            if let area = plan.pill { windows.append(makePart(area, on: screen.frame, takesClicks: plan.takesClicks(.song)) { LivePill(model: model, songs: songs, scale: scale) }) }
             if plan.hasSleepingPet && !saverRuns && screen == NSScreen.screens.first { windows.append(makeSleepingPet(on: screen.frame)) }
         }
         for window in windows {
@@ -292,12 +355,12 @@ final class LockScreen: NSObject {
         return panel
     }
 
-    private func makeSentence(_ kinds: [StudioKind], on screen: CGRect) -> NSWindow {
-        let grid = LockScreenGrid(size: screen.size)
-        let panel = prepare(Panel(contentRect: Self.flip(grid.frame(of: LockScreenSettings.sentenceArea), on: screen), styleMask: [.borderless, .nonactivatingPanel],
+    /// The tiles, the sentence or the music pill, in a window of its own.
+    private func makePart(_ area: LockScreenSettings.Area, on screen: CGRect, takesClicks: Bool = false, @ViewBuilder _ content: () -> some View) -> NSWindow {
+        let panel = prepare(Panel(contentRect: Self.flip(LockScreenGrid(size: screen.size).frame(of: area), on: screen), styleMask: [.borderless, .nonactivatingPanel],
                                   backing: .buffered, defer: false))
-        panel.ignoresMouseEvents = true
-        let view = NSHostingView(rootView: LiveSentence(kinds: kinds, model: model, gitHub: gitHub, scale: grid.scale).environment(weather))
+        panel.ignoresMouseEvents = !takesClicks
+        let view = CardView(rootView: AnyView(content().environment(weather)))
         view.sizingOptions = []   // The area is fixed. Asked for its smallest size, a sentence would want one word a line.
         panel.contentView = view
         return panel

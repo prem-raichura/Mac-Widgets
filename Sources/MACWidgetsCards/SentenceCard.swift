@@ -10,10 +10,6 @@ struct SentenceCard: View {
     /// Off in the app's plain previews, where a click opens Widget Studio and pictures cannot draw links.
     let linksWork: Bool
     let isSmall: Bool
-    /// The largest letters to try.
-    var largest: CGFloat?
-    /// Tried last, when the largest ones follow the text size of the app.
-    var smallest: CGFloat?
     @Environment(\.widgetRenderingMode) private var mode
     @Environment(\.widgetLook) private var look
     @Environment(\.colorScheme) private var scheme
@@ -29,7 +25,7 @@ struct SentenceCard: View {
         }
     }
 
-    private var base: CGFloat { largest ?? (isSmall ? 15 : 18) }
+    private var base: CGFloat { isSmall ? 15 : 18 }
 
     var body: some View {
         // The largest text whose lines fit the card: a long sentence steps down instead of being cut off.
@@ -38,7 +34,6 @@ struct SentenceCard: View {
             flow((base * 0.89).rounded())
             flow((base * 0.78).rounded())
             flow((base * 0.67).rounded())
-            if let smallest, smallest < (base * 0.67).rounded() { flow(smallest) }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         // VoiceOver hears the sentence once; the button stays its own element.
@@ -90,41 +85,18 @@ struct SentenceCard: View {
     private func color(_ tone: Sentence.Tone) -> Color {
         switch tone {
         case .accent: look.accent.color(dark: scheme == .dark)
-        case .weather: Color(red: 0.94, green: 0.33, blue: 0.12)
+        case .weather, .warm: Color(red: 0.94, green: 0.33, blue: 0.12)
         case .urgent: Color(red: 0.80, green: 0.10, blue: 0.16)
         }
     }
 }
 
-/// The sentence of the lock screen: white words on the wallpaper, in the size of one that is `scale` times a card's.
-public struct LockSentenceView: View {
-    let sentence: Sentence
-    let scale: Double
-    let textSize: TextSize
-
-    public init(_ sentence: Sentence, scale: Double, textSize: TextSize = .standard) {
-        self.sentence = sentence
-        self.scale = scale
-        self.textSize = textSize
-    }
-
-    public var body: some View {
-        SentenceCard(sentence: sentence, hasButtons: false, linksWork: false, isSmall: false, largest: 27 * scale * textSize.rawValue, smallest: (18 * scale).rounded())
-            .foregroundStyle(.white)
-            .environment(\.colorScheme, .dark)
-            .environment(\.cardIsInApp, true)
-            // One shadow around the words and chips, and none behind the words on a chip.
-            .compositingGroup()
-            // The wallpaper can have any colour, also white.
-            .shadow(color: .black.opacity(0.55), radius: 2.5 * scale, y: 1)
-            .shadow(color: .black.opacity(0.35), radius: 14 * scale)
-    }
-}
-
 /// Lays pieces out in centred lines, breaking only between pieces, as `Sentence.rows` says.
-private struct SentenceFlow: Layout {
+struct SentenceFlow: Layout {
     let spacing: CGFloat
     let lineSpacing: CGFloat
+    /// Words of different faces stand on one line. Otherwise their middles do.
+    var isOnBaseline = false
 
     private func lines(_ sizes: [CGSize], width: CGFloat) -> [[Int]] {
         Sentence.rows(widths: sizes.map { Double($0.width) }, maxWidth: Double(width), spacing: Double(spacing))
@@ -134,24 +106,35 @@ private struct SentenceFlow: Layout {
         subviews.map { $0.sizeThatFits(ProposedViewSize(width: width, height: nil)) }
     }
 
+    /// How much of each piece is above the line on which it stands.
+    private func rises(_ subviews: Subviews, _ sizes: [CGSize]) -> [CGFloat] {
+        subviews.indices.map { isOnBaseline ? subviews[$0].dimensions(in: ProposedViewSize(sizes[$0]))[VerticalAlignment.firstTextBaseline] : sizes[$0].height / 2 }
+    }
+
+    /// The height of a row, and where its line is.
+    private func measure(_ row: [Int], _ sizes: [CGSize], _ rises: [CGFloat]) -> (height: CGFloat, line: CGFloat) {
+        let line = row.map { rises[$0] }.max() ?? 0
+        return (line + (row.map { sizes[$0].height - rises[$0] }.max() ?? 0), line)
+    }
+
     func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
         let width = proposal.width ?? 300
-        let sizes = sizes(subviews, width: width)
+        let sizes = sizes(subviews, width: width), rises = rises(subviews, sizes)
         let rows = lines(sizes, width: width)
-        let height = rows.map { row in row.map { sizes[$0].height }.max() ?? 0 }.reduce(0, +)
+        let height = rows.map { measure($0, sizes, rises).height }.reduce(0, +)
             + lineSpacing * CGFloat(max(0, rows.count - 1))
         return CGSize(width: width, height: height)
     }
 
     func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
-        let sizes = sizes(subviews, width: bounds.width)
+        let sizes = sizes(subviews, width: bounds.width), rises = rises(subviews, sizes)
         var y = bounds.minY
         for row in lines(sizes, width: bounds.width) {
             let rowWidth = row.map { sizes[$0].width }.reduce(0, +) + spacing * CGFloat(row.count - 1)
-            let rowHeight = row.map { sizes[$0].height }.max() ?? 0
+            let (rowHeight, line) = measure(row, sizes, rises)
             var x = bounds.minX + max(0, (bounds.width - rowWidth) / 2)
             for index in row {
-                subviews[index].place(at: CGPoint(x: x, y: y + (rowHeight - sizes[index].height) / 2), proposal: ProposedViewSize(sizes[index]))
+                subviews[index].place(at: CGPoint(x: x, y: y + line - rises[index]), proposal: ProposedViewSize(sizes[index]))
                 x += sizes[index].width + spacing
             }
             y += rowHeight + lineSpacing

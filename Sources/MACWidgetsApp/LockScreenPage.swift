@@ -43,6 +43,7 @@ struct LockScreenPage: View {
             }
             Group {
                 layout
+                if settings.layout == .sentence { name } else { style }
                 widgets
                 music
                 snow
@@ -92,8 +93,8 @@ struct LockScreenPage: View {
             HStack(spacing: 8) {
                 if let item = settings.shown.first(where: { $0.kind == selection }) {
                     Text(item.kind.name).designType(.button).foregroundStyle(Color.token(.textPrimary, in: appearance)).lineLimit(1)
-                    if settings.sizes(of: item.kind).count > 1 {
-                        CrystalSegmented("Size", selection: Binding(get: { item.size }, set: { resize(item.kind, to: $0) }), options: settings.sizes(of: item.kind).map { ($0, $0.name) }).fixedSize()
+                    if item.kind.cardSizes.count > 1 {
+                        CrystalSegmented("Size", selection: Binding(get: { item.size }, set: { resize(item.kind, to: $0) }), options: item.kind.cardSizes.map { ($0, $0.name) }).fixedSize()
                     }
                     if settings.layout == .calm {
                         arrow("arrow.left", "Move left", item.kind, -1, 0)
@@ -106,7 +107,7 @@ struct LockScreenPage: View {
                     QuietText(hint)
                 }
                 Spacer(minLength: 0)
-                if settings.layout == .calm, settings.canTidyUp { Button("Tidy up") { change { $0.tidyUp() } }.crystalButton(.secondary, small: true).help("Line up all widgets in the middle") }
+                if settings.layout == .calm, settings.style == .cards, settings.canTidyUp { Button("Tidy up") { change { $0.tidyUp() } }.crystalButton(.secondary, small: true).help("Line up all widgets in the middle") }
             }
             .frame(minHeight: 32)
             if let note { RowNote(line: LiveLine(note, isProblem: true)) { _ in } }
@@ -116,14 +117,11 @@ struct LockScreenPage: View {
 
     private var hint: String {
         if settings.items.isEmpty { return "Choose your widgets below." }
-        switch settings.layout {
-        case .calm: return "Drag a widget where you want it. Click one to resize or remove it."
-        case .corner: return "Click a widget to resize or remove it."
-        case .sentence:
-            let said = LockSentence.make(settings.said, data: model.data, at: model.date, today: model.today, github: gitHub.activity, weather: weather?.weather)
-            // On its way, the weather only has nothing to say for a moment.
-            let isComing = model.data.weather.place != nil && weather?.problem == nil
-            return LockSentence.hint(unsaid: settings.unsaid, crowded: said.crowded, silent: said.silent.filter { !($0.usesWeather && isComing) })
+        switch (settings.layout, settings.style) {
+        case (.sentence, _): return settings.hasPill ? "Change the sentence in the rows below. Click the music to choose its buttons." : "Change the sentence in the rows below."
+        case (_, .tiles): return settings.hasPill ? "Click a tile or the music to change it." : "Click a tile to change, move or remove it."
+        case (.calm, .cards): return "Drag a widget where you want it. Click one to resize or remove it."
+        case (.corner, .cards): return "Click a widget to resize or remove it."
         }
     }
 
@@ -150,23 +148,73 @@ struct LockScreenPage: View {
         }
     }
 
-    private var widgets: some View {
+    @ViewBuilder private var widgets: some View {
         let count = settings.widgets.count
-        return SettingRow("Widgets", note: count == 0 ? nil : "Anybody near your Mac can read them on the lock screen and the screen saver.") {
+        SettingRow("Widgets", note: count == 0 ? nil : "Anybody near your Mac can read them on the lock screen and the screen saver.") {
             Button(count == 0 ? "Choose" : "\(count) chosen") { model.ask(.lockWidgets, from: .lockWidgets) }
                 .crystalButton(.secondary, small: true)
                 .takesFocusBack(model, as: .lockWidgets)
                 .accessibilityLabel("Widgets, \(count) chosen, choose")
         }
+        let order = settings.tiles + settings.said, lines = lines
+        ForEach(order) { kind in
+            SettingRow(kind.name, note: lines[kind], isSpoken: true) {
+                HStack(spacing: 6) {
+                    step("arrow.up", "Move \(kind.name) up", kind, -1).disabled(order.first == kind)
+                    step("arrow.down", "Move \(kind.name) down", kind, 1).disabled(order.last == kind)
+                    Button("Remove") { change { $0.remove(kind) } }.crystalButton(.secondary, small: true).accessibilityLabel("Remove \(kind.name)")
+                }
+            }
+        }
+    }
+
+    private func step(_ symbol: String, _ label: String, _ kind: StudioKind, _ by: Int) -> some View {
+        Button { change { $0.reorder(kind, by: by) } } label: { Image(systemName: symbol) }.crystalButton(.icon).help(label).accessibilityLabel(label)
+    }
+
+    /// What each widget says on the lock screen, or why it says nothing.
+    private var lines: [StudioKind: String] {
+        let data = model.data, activity = gitHub.activity, forecast = weather?.weather
+        let said = LockSentence.make(settings.said, name: nil, data: data, at: model.date, today: model.today, github: activity, weather: forecast)
+        func line(_ kind: StudioKind) -> String {
+            if said.crowded.contains(kind) { return "Not said: the sentence has room for \(LockSentence.most) widgets." }
+            if said.twice.contains(kind) { return "Not said: another widget says the same." }
+            let text = settings.layout == .sentence ? LockSentence.line(kind, data: data, at: model.date, today: model.today, github: activity, weather: forecast)
+                : LockTile.make(kind, data: data, at: model.date, today: model.today, github: activity, weather: forecast).map { "\($0.label): \($0.value)" }
+            if let text { return text }
+            if kind.usesWeather { return data.weather.place == nil ? "Choose a city on the Weather page." : "The weather is on its way." }
+            if kind.usesGitHub, activity == nil { return "Connect GitHub on the GitHub page." }
+            return "Nothing to show yet."
+        }
+        return Dictionary(uniqueKeysWithValues: (settings.tiles + settings.said).map { ($0, line($0)) })
+    }
+
+    private var style: some View {
+        SettingRow("Show widgets as", note: settings.style == .cards ? "As on your desktop. You change their look on the Widgets page." : nil) {
+            CrystalSegmented("Show widgets as", selection: Binding(get: { settings.style }, set: { new in change { $0.style = new } }),
+                             options: LockScreenSettings.Style.allCases.map { ($0, $0.name) }).fixedSize()
+        }
+    }
+
+    private var name: some View {
+        let name = model.data.studio.greetingName ?? ""
+        return toggle("Your name in the greeting", isOn: \.saysName, note: name.isEmpty ? "Type your name on the Widgets page, in Greeting." : "You change the name \(name) on the Widgets page, in Greeting.")
     }
 
     @ViewBuilder private var music: some View {
         SettingToggle("Music", isOn: Binding(get: { settings.widgets.contains(.song) }, set: { on in
             var fits = true
             change { if on { fits = $0.add(.song) } else { $0.remove(.song) } }
-            if !fits { note = "Your lock screen is full. Make a widget smaller or remove one." }
-        }))
-        if settings.widgets.contains(.song) { toggle("Music buttons", isOn: \.hasMusicButtons, note: "Anybody near your Mac can use them.") }
+            if !fits { note = settings.fullNote }
+        }), note: settings.hasPill ? "The song shows here while something plays." : nil)
+        if settings.hasPill {
+            SettingRow("Music buttons", note: "Anybody near your Mac can use them.") {
+                CrystalSegmented("Music buttons", selection: Binding(get: { settings.musicButtons }, set: { new in change { $0.musicButtons = new } }),
+                                 options: LockScreenSettings.MusicButtons.allCases.map { ($0, $0.name) }).fixedSize()
+            }
+        } else if settings.widgets.contains(.song) {
+            toggle("Music buttons", isOn: \.hasMusicButtons, note: "Anybody near your Mac can use them.")
+        }
     }
 
     @ViewBuilder private var snow: some View {
@@ -238,6 +286,10 @@ struct LockScreenPage: View {
     }
 }
 
+private extension LockScreenSettings {
+    var fullNote: String { style == .cards && layout != .sentence ? "Your lock screen is full. Make a widget smaller or remove one." : "Your lock screen is full. Remove a widget first." }
+}
+
 /// All widgets that the lock screen can show, in the sheet over its page. A click puts one on it or takes it off.
 struct LockWidgets: View {
     let model: AppModel
@@ -254,7 +306,7 @@ struct LockWidgets: View {
                     ChoiceRow(title: kind.name, isChosen: settings.widgets.contains(kind), isMarked: focus == kind) { toggle(kind) }.focused($focus, equals: kind)
                 }
             }
-            if isFull { RowNote(line: LiveLine("Your lock screen is full. Make a widget smaller or remove one.", isProblem: true)) { _ in } }
+            if isFull { RowNote(line: LiveLine(settings.fullNote, isProblem: true)) { _ in } }
             HStack {
                 Spacer(minLength: 0)
                 Button("Done") { model.closeEditor() }.crystalButton(.primary).keyboardShortcut(.defaultAction).focused($onDone)

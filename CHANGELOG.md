@@ -10,7 +10,7 @@ All notable changes to MAC Widgets. Versions follow [Semantic Versioning](https:
 - Nimbus tells you news in a speech bubble. While it is hidden, asleep or in Quiet mode, the window or the menu bar panel does.
 - Undo after you delete a date, number, habit or milestone.
 - A floating timer while you focus, and an evening reminder on days without a mood. Both are off until you turn them on.
-- Three layouts for the lock screen: Calm clock, Sentence and Corner. The screen saver now shows the same widgets.
+- Three layouts for the lock screen: Calm clock, Sentence and Corner. Your widgets are small glass tiles or one sentence, and the music is a slim pill with the buttons you choose. Click a tile or the music in the preview to change it. The full widgets are still there under Show widgets as. The screen saver now shows the same widgets.
 - Settings for light or dark colours, text size and high-contrast glass.
 
 ### Changed
