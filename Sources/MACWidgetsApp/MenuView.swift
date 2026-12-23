@@ -123,7 +123,7 @@ struct MenuView: View {
                 .help("Open Themes")
             } else {
                 let state = vibe.theme == .automatic ? "Automatic, \(now.name)" : vibe.theme == .none ? "No theme" : vibe.theme.name
-                MenuTile(title: "Theme", state: state, isOn: false, spoken: state) { model.update { $0.studio.vibe.theme = ThemeShelf.next(after: vibe.theme) } }
+                MenuTile(title: "Theme", state: state, isOn: false, spoken: state) { model.update { $0.studio.vibe.use(ThemeShelf.next(after: vibe.theme), on: model.today) } }
                     .help("Next theme")
             }
         case .song(let song): SongTile(song: song, songs: songs)

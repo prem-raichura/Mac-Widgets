@@ -2,7 +2,7 @@ import Foundation
 
 /// The buttons under the stage of Widget Studio (D-024). A widget only has those that change something about it.
 public enum StudioTool: String, CaseIterable, Identifiable, Sendable {
-    case content, layout, type, colour, background, dim, spacing, motion
+    case layout, type, background, dim, spacing, content, colour, motion
 
     public var id: String { rawValue }
 
@@ -19,14 +19,12 @@ public enum StudioTool: String, CaseIterable, Identifiable, Sendable {
         }
     }
 
-    public static func tools(for kind: StudioKind, look: WidgetLook) -> [StudioTool] {
+    public static func tools(for kind: StudioKind) -> [StudioTool] {
         allCases.filter { tool in
             switch tool {
             case .content: kind.hasContentChoice
             case .layout: kind.hasSentence
-            case .dim: look.background == .photo
-            case .spacing: [.heatmap, .habitMap, .contributions].contains(kind)
-            case .type, .colour, .background, .motion: true
+            case .type, .background, .dim, .spacing, .colour, .motion: true
             }
         }
     }
@@ -40,6 +38,9 @@ public extension StudioKind {
         case .song, .weather, .moon, .focus, .moods, .today, .list, .deadlines, .year: false
         }
     }
+
+    /// Whether it is drawn in squares, whose distance somebody can choose.
+    var hasCells: Bool { [.heatmap, .habitMap, .contributions].contains(self) }
 
     /// The part of the sidebar a widget belongs to, for the list of all widgets.
     var pillar: Pillar? {

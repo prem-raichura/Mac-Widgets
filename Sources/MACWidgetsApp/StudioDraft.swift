@@ -10,11 +10,16 @@ import WidgetKit
 final class StudioDraft {
     private(set) var opened = StudioSettings()
     var settings = StudioSettings()
-    var kind = StudioKind.heatmap
+    var kind = StudioKind.goal1
     /// What somebody asked for last. A widget without that size shows its first.
     var size = WidgetFamily.systemMedium
     /// Photos that were chosen and are not in the app's folder yet.
     private(set) var imports: [UUID: Data] = [:]
+    /// The open panel over the stage.
+    var tool: StudioTool?
+    /// The photo of the look, once it has been read.
+    var photo: CGImage?
+    var photoProblem: String?
 
     var isChanged: Bool { settings != opened }
     var family: WidgetFamily { kind.sizes.contains(size) ? size : kind.sizes[0] }
@@ -39,6 +44,17 @@ final class StudioDraft {
     func revert() {
         settings = opened
         imports = [:]
+    }
+
+    func choosePhoto() {
+        FilePanel.open([.jpeg, .png, .heic]) { [self] url in
+            do {
+                take(photo: try BackgroundPhoto.prepare(url))
+                photoProblem = nil
+            } catch {
+                photoProblem = "This photo cannot be opened. Choose a JPEG, PNG or HEIC file."
+            }
+        }
     }
 
     func take(photo bytes: Data) {

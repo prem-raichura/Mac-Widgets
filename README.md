@@ -74,11 +74,11 @@ Weather, GitHub, music and the lock screen need the app to run. Turn on **Settin
 
 Open **Themes**, choose a picture in the strip and click **Use**. **Sky** has twinkling Stars, moving Northern lights and a Sunset with drifting clouds. **Options** sets how bright they are, or how much falls in the other themes. Widgets show a still picture. Nothing moves with Reduce Motion or in Low Power Mode, and on battery only if you turn on **Move on battery too**.
 
-**Automatic** follows the seasons. In the north, blossoms start in March, rain in June, leaves in September and snow in December. **Options › Hemisphere › South** shifts them by six months. Turning Automatic off keeps the picture of the season, and using another theme also turns it off. The app uses the month and your choice, never your location.
+**Automatic** follows the season and the festivals. In the north, blossoms start in March, rain in June, leaves in September and snow in December. **Options › Hemisphere › South** shifts them by six months. Turning Automatic off keeps the picture of the season, and using another theme also turns it off. The app uses the month and your choice, never your location.
 
 **Retro** offers Vinyl, Cassette and Pixel; while one shows, the Now playing cover matches it: a record label, a cassette label or big pixels.
 
-**Festivals** (off until you turn them on) shows Christmas, New Year, Diwali, Holi, Ganesh Chaturthi, Navratri and Raksha Bandhan on their days, then returns to your own theme. Choose one in the strip and click **Show on its days**, or turn them on together with **Options › Festivals on their days**. Dates that move every year are built in to 2035, for New Delhi.
+**Festivals** (on with Automatic, otherwise off until you turn them on) shows Christmas, New Year, Diwali, Holi, Ganesh Chaturthi, Navratri and Raksha Bandhan on their days, then returns to your own theme. Choose one in the strip and click **Show on its days**, or turn them on together with **Options › Festivals on their days**. Dates that move every year are built in to 2035, for New Delhi.
 
 **Options › Show it** sets where the theme appears. Widgets with a style of their own keep it. The screen saver shows the last picture chosen on the **Lock screen** page, at first Starry night. Turn on **In the screen saver** to see your theme there instead. Your lock screen widgets show on the screen saver too. **As wallpaper** covers your wallpaper while the app runs and leaves the original in place.
 

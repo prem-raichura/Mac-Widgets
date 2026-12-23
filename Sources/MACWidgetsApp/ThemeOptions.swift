@@ -23,41 +23,44 @@ struct ThemeOptions: View {
     private var isSky: Bool { current.skyPalette != nil && current.festival == nil && !current.isRetro }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            RowCaption("Show it")
-            place(.app, "In this window")
-            place(.widgets, "On widgets", note: "Widgets with a style of their own keep it.")
-            place(.desktop, "Moving on the desktop")
-            place(.saver, "In the screen saver")
-            place(.wallpaper, "As wallpaper", note: "Covers yours while the app runs.")
-            if vibe.theme == .none, !vibe.festivals { QuietText("Nothing shows until you use a theme.").padding(.horizontal, 14) }
-            if shown.skyPalette == nil, shown != .none { scenes }
-            SettingRow("Picture for another Mac", note: shown == .none ? "Choose a theme first." : shown.name, isSpoken: true) {
-                Button("Save picture…", action: savePicture).crystalButton(.secondary, small: true).disabled(shown == .none)
+        SheetBody {
+            VStack(alignment: .leading, spacing: 8) {
+                RowCaption("Show it")
+                place(.app, "In this window")
+                place(.widgets, "On widgets", note: "Widgets with a style of their own keep it.")
+                place(.desktop, "Moving on the desktop")
+                place(.saver, "In the screen saver")
+                place(.wallpaper, "As wallpaper", note: "Covers yours while the app runs.")
+                if vibe.theme == .none, !vibe.festivals { QuietText("Nothing shows until you use a theme.").padding(.horizontal, 14) }
+                RowCaption("Movement")
+                SettingRow(isSky ? "Brightness" : "Amount") {
+                    CrystalSlider(isSky ? "Brightness" : "Amount", value: Binding(get: { intensity ?? vibe.intensity }, set: { intensity = $0 }), in: VibeSettings.intensityRange)
+                        .frame(width: 200)
+                }
+                .task(id: intensity) {
+                    try? await Task.sleep(for: .milliseconds(400))
+                    if !Task.isCancelled { saveIntensity() }
+                }
+                .onDisappear(perform: saveIntensity)
+                toggle("Move on battery too", isOn: \.movesOnBattery, note: "Motion always pauses in Low Power Mode and with Reduce Motion.")
+                if shown.skyPalette == nil, shown != .none { scenes }
+                RowCaption("Seasons and festivals")
+                SettingRow("Hemisphere") {
+                    CrystalSegmented("Hemisphere", selection: binding(\.hemisphere), options: [(.north, "North"), (.south, "South")]).fixedSize()
+                }
+                SettingToggle("Festivals on their days", isOn: Binding(get: { vibe.festivals }, set: { on in model.update { $0.studio.vibe.setAllFestivals(on) } }),
+                              note: "A festival replaces your theme on its days. Choose which ones on the Themes page. Dates that change each year are for New Delhi, up to \(String(Festival.lastKnownYear)).")
+                RowCaption("On another Mac")
+                SettingRow("Picture for another Mac", note: shown == .none ? "Choose a theme first." : shown.name, isSpoken: true) {
+                    Button("Save picture…", action: savePicture).crystalButton(.secondary, small: true).disabled(shown == .none)
+                }
+                if let problem { RowNote(line: LiveLine(problem, isProblem: true)) { _ in } }
             }
-            if let problem { RowNote(line: LiveLine(problem, isProblem: true)) { _ in } }
-            RowCaption("Movement")
-            SettingRow(isSky ? "Brightness" : "Amount") {
-                CrystalSlider(isSky ? "Brightness" : "Amount", value: Binding(get: { intensity ?? vibe.intensity }, set: { intensity = $0 }), in: VibeSettings.intensityRange)
-                    .frame(width: 200)
-            }
-            .task(id: intensity) {
-                try? await Task.sleep(for: .milliseconds(400))
-                if !Task.isCancelled { saveIntensity() }
-            }
-            .onDisappear(perform: saveIntensity)
-            toggle("Move on battery too", isOn: \.movesOnBattery, note: "Motion always pauses in Low Power Mode and with Reduce Motion.")
-            RowCaption("Seasons and festivals")
-            SettingRow("Hemisphere") {
-                CrystalSegmented("Hemisphere", selection: binding(\.hemisphere), options: [(.north, "North"), (.south, "South")]).fixedSize()
-            }
-            SettingToggle("Festivals on their days", isOn: Binding(get: { vibe.festivals }, set: { on in model.update { $0.studio.vibe.setAllFestivals(on) } }),
-                          note: "A festival replaces your theme on its days. Choose which ones on the Themes page. Dates that change each year are for New Delhi, up to \(String(Festival.lastKnownYear)).")
+        } foot: {
             HStack {
                 Spacer(minLength: 0)
                 Button("Done") { model.closeEditor() }.crystalButton(.primary).keyboardShortcut(.defaultAction).focused($onDone)
             }
-            .padding(.top, 8)
         }
         .onAppear { onDone = true }
         .background { Button("Close") { model.closeEditor() }.keyboardShortcut(.cancelAction).focusable(false).opacity(0).accessibilityHidden(true) }

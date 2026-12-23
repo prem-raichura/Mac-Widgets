@@ -10,7 +10,7 @@ public enum ThemeShelf {
 
     public static let groups = [
         Group(title: "Off", themes: [.none]),
-        Group(title: "Seasons", themes: [.blossoms, .rain, .leaves, .snow]),
+        Group(title: "Seasons", themes: [.snow, .blossoms, .rain, .leaves]),
         Group(title: "Sky", themes: [.stars, .aurora, .sunset]),
         Group(title: "Festivals", themes: Festival.allCases.map(\.theme)),
         Group(title: "Retro", themes: [.vinyl, .cassette, .pixel]),
@@ -73,6 +73,9 @@ public struct ThemeHeader: Equatable, Sendable {
             case .hideFestival: "Don’t show"
             }
         }
+
+        /// The page's one leading button, except where it takes something away.
+        public var leads: Bool { if case .hideFestival = self { false } else { true } }
     }
 
     public let title: String
@@ -90,7 +93,7 @@ public struct ThemeHeader: Equatable, Sendable {
             notes.append("\(festival.name) shows today." + (vibe.theme == .none ? "" : " Your theme comes back after it."))
         } else if vibe.theme == .automatic, picked.festival == nil {
             let style = Date.FormatStyle(locale: locale, calendar: calendar, timeZone: calendar.timeZone).month(.wide)
-            notes.append("Automatic follows the seasons. In \(today.startOfDay(calendar: calendar).formatted(style)) that is \(current.name).")
+            notes.append("Automatic follows the season\(vibe.festivals ? " and festivals" : ""). In \(today.startOfDay(calendar: calendar).formatted(style)) that is \(current.name).")
         }
         if picked != .none, let rest { notes.append("Motion is paused \(rest).") }
         return ThemeHeader(title: picked == .none ? "No theme" : picked.name, action: action, notes: notes)

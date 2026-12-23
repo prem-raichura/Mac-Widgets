@@ -28,7 +28,7 @@ struct ItemSheetHost: ViewModifier {
                                         detail: "The app then learns how many private contributions you made each day, but no repository names and no code.",
                                         actionTitle: "Continue to GitHub", isDestructive: false,
                                         onConfirm: { model.closeEditor(); gitHub.connect(includePrivate: true) }, onCancel: { model.closeEditor() })
-                case .themeOptions(let theme): SheetBody { ThemeOptions(model: model, shown: theme).id(model.openings) }
+                case .themeOptions(let theme): ThemeOptions(model: model, shown: theme).id(model.openings)
                 case .lockWidgets: SheetBody { LockWidgets(model: model).id(model.openings) }
                 case .unsavedStyle: UnsavedStyle(model: model)
                 case .date, .number, .habit, .milestone:

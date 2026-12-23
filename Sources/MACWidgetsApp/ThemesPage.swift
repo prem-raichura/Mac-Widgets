@@ -46,13 +46,13 @@ struct ThemesPage: View {
             Text(header.title).designType(.title).foregroundStyle(Color.token(.textPrimary, in: appearance)).lineLimit(1).accessibilityAddTraits(.isHeader)
             Spacer(minLength: 12)
             Button(header.action.title) { act(header.action) }
-                .crystalButton(header.action == .use ? .primary : .secondary, small: true)
+                .crystalButton(header.action.leads ? .primary : .secondary, small: true)
                 .disabled(header.action == .inUse)
                 .focused($focus, equals: .action)
             Button("Automatic") { toggleAutomatic() }
                 .crystalButton(vibe.theme == .automatic ? .primary : .secondary, small: true)
                 .focused($focus, equals: .automatic)
-                .help("Follow the seasons")
+                .help("Follow the season and festivals")
                 .accessibilityAddTraits(vibe.theme == .automatic ? .isSelected : [])
             Button("Options") { model.ask(.themeOptions(shown), from: .themeOptions) }
                 .crystalButton(.secondary, small: true)
@@ -70,6 +70,7 @@ struct ThemesPage: View {
             guard model.update({ $0.studio.vibe.theme = theme }) else { return }
             // "In use" cannot be pressed, and so cannot keep the keyboard.
             if focus == .action { focus = .strip }
+            model.say(Notice(text: "Theme changed."))
         case .inUse: break
         case .showFestival(let festival): model.update { $0.studio.vibe.set(festival, shown: true) }
         case .hideFestival(let festival): model.update { $0.studio.vibe.set(festival, shown: false) }
@@ -99,7 +100,11 @@ private struct ThemePreview: View {
             if theme == .none {
                 Wallpaper(file: Wallpaper.current)
             } else {
-                ThemeArt(theme, scene: vibe.scene, day: day, showsFlakes: isResting)
+                // Drawn as for a whole screen and made small: in the size of a widget the pictures are darker and simpler.
+                GeometryReader { box in
+                    ThemeArt(theme, scene: vibe.scene, day: day, showsFlakes: isResting).frame(width: 1320, height: 600)
+                        .scaleEffect(box.size.width / 1320, anchor: .topLeading)
+                }
                 SceneView(theme: theme, intensity: vibe.intensity, isPaused: isResting || !isSeen, tracksVisibility: true).id(theme)
             }
             widget.scaleEffect(0.9, anchor: .topLeading).padding(20)
@@ -126,9 +131,14 @@ private struct ThemeStrip: View {
     let vibe: VibeSettings
     let today: Day
     let pick: (VibeTheme) -> Void
+    /// Where the strip goes on.
+    @State private var more = Edges(before: false, after: true)
     @FocusState private var focused: Bool
     @Environment(\.designAppearance) private var appearance
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    private struct Edges: Equatable { let before: Bool, after: Bool }
+    private static let size = CGSize(width: 112, height: 70)
 
     var body: some View {
         ScrollViewReader { scroll in
@@ -142,6 +152,16 @@ private struct ThemeStrip: View {
                     }
                 }
                 .padding(6)
+            }
+            .onScrollGeometryChange(for: Edges.self) { place in
+                Edges(before: place.contentOffset.x > 2, after: place.contentOffset.x + place.containerSize.width < place.contentSize.width - 2)
+            } action: { more = $1 }
+            .mask {
+                HStack(spacing: 0) {
+                    LinearGradient(colors: [.black.opacity(more.before ? 0 : 1), .black], startPoint: .leading, endPoint: .trailing).frame(width: 32)
+                    Color.black
+                    LinearGradient(colors: [.black, .black.opacity(more.after ? 0 : 1)], startPoint: .leading, endPoint: .trailing).frame(width: 32)
+                }
             }
             .onChange(of: shown, initial: true) { old, new in
                 withAnimation(reduceMotion || old == new ? nil : .token(.arrive)) { scroll.scrollTo(new, anchor: .center) }
@@ -178,29 +198,31 @@ private struct ThemeStrip: View {
     private func tile(_ theme: VibeTheme) -> some View {
         let isShown = theme == shown, shape = RoundedRectangle(cornerRadius: RadiusToken.control.rawValue, style: .continuous)
         return Button { pick(theme) } label: {
-            VStack(alignment: .leading, spacing: 4) {
-                Group {
-                    if theme == .none {
-                        Image(systemName: "circle.slash").font(.system(size: IconSize.tile.rawValue)).foregroundStyle(Color.token(.textSecondary, in: appearance))
-                            .frame(maxWidth: .infinity, maxHeight: .infinity).background(Color.token(.brandBlue, in: appearance).opacity(0.10))
-                    } else {
-                        // Drawn as for a whole screen and made small, so that the hills in the distance are in it.
-                        ThemeArt(theme, scene: vibe.scene, day: today).frame(width: 960, height: 600).scaleEffect(0.1, anchor: .topLeading)
-                            .frame(width: 96, height: 60, alignment: .topLeading)
-                    }
+            Group {
+                if theme == .none {
+                    Image(systemName: "circle.slash").font(.system(size: IconSize.tile.rawValue)).foregroundStyle(Color.token(.textSecondary, in: appearance)).padding(.bottom, 14)
+                        .frame(maxWidth: .infinity, maxHeight: .infinity).background(Color.token(.brandBlue, in: appearance).opacity(0.10))
+                } else {
+                    // Drawn as for a whole screen and made small, so that the hills in the distance are in it.
+                    ThemeArt(theme, scene: vibe.scene, day: today).frame(width: 960, height: 600).scaleEffect(Self.size.width / 960, anchor: .topLeading)
+                        .frame(width: Self.size.width, height: Self.size.height, alignment: .topLeading)
                 }
-                .frame(width: 96, height: 60)
-                .clipShape(shape)
-                .overlay { shape.strokeBorder(Color.token(.textPrimary, in: appearance).opacity(0.14)) }
-                .overlay { if isShown { shape.inset(by: -3).stroke(Color.token(.brandBlue, in: appearance), lineWidth: 2.5) } }
+            }
+            .frame(width: Self.size.width, height: Self.size.height)
+            .overlay(alignment: .bottomLeading) {
+                // Always dark on white, because the pictures have every colour.
                 HStack(spacing: 3) {
                     if theme == used { Image(systemName: "checkmark").fontWeight(.bold) }
-                    Text(name(theme)).lineLimit(1)
+                    Text(name(theme)).lineLimit(1).minimumScaleFactor(0.8)
                 }
-                .designType(.caption)
-                .foregroundStyle(Color.token(.textPrimary, in: appearance))
-                .frame(width: 96, alignment: .leading)
+                .designType(.caption).foregroundStyle(Color.token(.textPrimary, dark: false))
+                .padding(.horizontal, 7).padding(.vertical, 2)
+                .background(.white.opacity(0.9), in: Capsule())
+                .padding(5)
             }
+            .clipShape(shape)
+            .overlay { shape.strokeBorder(Color.token(.textPrimary, in: appearance).opacity(0.14)) }
+            .overlay { if isShown { shape.inset(by: -3).stroke(Color.token(.brandBlue, in: appearance), lineWidth: 2.5) } }
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)

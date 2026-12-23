@@ -67,7 +67,14 @@ public struct WidgetLook: Codable, Equatable, Sendable {
     public var photo: UUID?
     public var position: Position = .center
     public static let dimmingRange = 0.55...0.90
+    /// How dark a photo is, so that white words read on it.
     public var dim = 0.64
+    public static let shadeRange = 0.0...0.6
+    /// Darker than a colour, a theme or a cover is by itself.
+    public var shade = 0.0
+    public static let marginRange = 8.0...24
+    /// Between the edge of the widget and what is in it.
+    public var margin = 16.0
     public var motion: Motion = .roll
     public var shape: Cell = .squares
     public var spacing = 0.20
@@ -90,6 +97,8 @@ public struct WidgetLook: Codable, Equatable, Sendable {
         motion = values.value(.motion, or: standard.motion)
         shape = values.value(.shape, or: standard.shape)
         spacing = values.value(.spacing, or: standard.spacing)
+        shade = values.value(.shade, or: standard.shade)
+        margin = values.value(.margin, or: standard.margin)
         layout = values.value(.layout, or: standard.layout)
     }
 }
@@ -155,6 +164,8 @@ public struct StudioSettings: Codable, Equatable, Sendable {
         let dimming = WidgetLook.dimmingRange
         value.dim = min(dimming.upperBound, max(dimming.lowerBound, value.dim))
         value.spacing = min(0.35, max(0.06, value.spacing))
+        value.shade = min(WidgetLook.shadeRange.upperBound, max(WidgetLook.shadeRange.lowerBound, value.shade))
+        value.margin = min(WidgetLook.marginRange.upperBound, max(WidgetLook.marginRange.lowerBound, value.margin))
         return value
     }
     public mutating func setLook(_ look: WidgetLook, for kind: StudioKind) {
@@ -220,6 +231,19 @@ public extension AppData {
         guard StudioKind.countdowns.indices.contains(slot) else { return nil }
         let pin = studio.pin(for: StudioKind.countdowns[slot])
         return dateGoals.first { $0.id == pin } ?? (dateGoals.indices.contains(slot) ? dateGoals[slot] : nil)
+    }
+
+    /// What a widget about one thing is about. Nil for a widget about several, or without anything to show yet.
+    func subject(of kind: StudioKind) -> String? {
+        let title: String? = switch kind {
+        case .goal1, .goal2, .goal3: StudioKind.countdowns.firstIndex(of: kind).flatMap(countdown)?.title
+        case .heatmap: mainGoal?.title
+        case .study: studyGoal?.title
+        case .number: numberGoals.leading(studio.pin(for: .number)).first?.title
+        case .milestone: milestones.leading(studio.pin(for: .milestone)).first?.title
+        default: nil
+        }
+        return title.map(Notice.name)
     }
 
     var mainGoal: DateGoal? { dateGoals.leading(studio.pin(for: .heatmap)).first }

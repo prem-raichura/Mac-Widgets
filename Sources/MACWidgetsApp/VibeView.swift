@@ -46,6 +46,7 @@ struct PageContent: View {
                 .reportsRoom()
             }
             .scrollBounceBehavior(.basedOnSize)
+            .safeAreaInset(edge: .bottom, spacing: 0) { if page == .widgets { StudioDock(model: model) } }
             .environment(\.pageScroll, scroll)
         }
     }

@@ -4,14 +4,11 @@ import SwiftUI
 import UniformTypeIdentifiers
 import WidgetKit
 
-/// Widget Studio: one widget on a stage, and a toolbar under it that opens one panel at a time (D-024).
+/// Widget Studio: one widget on a stage (D-024). Its tools are in the `StudioDock` at the bottom of the window.
 struct WidgetsPage: View {
     let model: AppModel
     let gitHub: GitHubAccount
     let songs: SongWatcher
-    @State private var tool: StudioTool?
-    @State private var photo: CGImage?
-    @State private var photoProblem: String?
     @State private var showsSample = false
     @State private var showsTomorrow = false
     @State private var isSaved = false
@@ -22,39 +19,35 @@ struct WidgetsPage: View {
 
     private var draft: StudioDraft { model.style }
     private var motion: Animation? { reduceMotion ? nil : .token(.pop, lowPower: appearance.lowPower) }
-    private var tools: [StudioTool] { StudioTool.tools(for: draft.kind, look: draft.look) }
+    /// What the widgets show with the style that is not saved yet.
+    private var data: AppData { var data = model.data; data.studio = draft.settings; return data }
 
     var body: some View {
         VStack(spacing: 14) {
             top.arrives(0)
             stage.arrives(1)
-            if let tool, tools.contains(tool) {
-                StudioPanel(tool: tool, model: model, photoProblem: photoProblem, hasPhoto: photo != nil, choosePhoto: choosePhoto)
-                    .id("\(tool.rawValue)-\(draft.kind.rawValue)")
-                    .transition(reduceMotion ? .opacity : .scale(scale: 0.94, anchor: .bottom).combined(with: .opacity))
-            }
-            StudioToolbar(tools: tools, open: tool) { pressed in withAnimation(motion) { tool = tool == pressed ? nil : pressed } }.arrives(2)
         }
         .frame(maxWidth: .infinity)
-        // Esc closes the panel, also without keyboard navigation, when no button can have the keyboard.
-        .background { if tool != nil { Button("Close panel") { withAnimation(motion) { tool = nil } }.keyboardShortcut(.cancelAction).focusable(false).opacity(0).accessibilityHidden(true) } }
-        .task(id: draft.look.photo) { photo = draft.look.photo.flatMap { draft.imports[$0] }.flatMap(BackgroundPhoto.decode) ?? model.photo(draft.look.photo) }
-        .onChange(of: draft.kind) { showsTomorrow = false; photoProblem = nil }
+        .task(id: draft.look.photo) { draft.photo = draft.look.photo.flatMap { draft.imports[$0] }.flatMap(BackgroundPhoto.decode) ?? model.photo(draft.look.photo) }
+        .onChange(of: draft.kind) { showsTomorrow = false; draft.photoProblem = nil }
+        .onDisappear { draft.tool = nil }
     }
 
     // MARK: The top
 
     private var top: some View {
-        HStack(spacing: 8) {
+        let subject = data.subject(of: draft.kind)
+        return HStack(spacing: 8) {
             Menu {
                 Section { kinds(nil) }
                 Section(Pillar.progress.label) { kinds(.progress) }
                 Section(Pillar.live.label) { kinds(.live) }
             } label: {
-                Text("\(draft.kind.name) \(Image(systemName: "chevron.down"))")
+                Text("\(subject ?? draft.kind.name) \(Image(systemName: "chevron.down"))")
             }
-            .menuIndicator(.hidden).menuStyle(.button).crystalButton(.secondary).fixedSize()
-            .accessibilityLabel("Widget, \(draft.kind.name)")
+            .menuIndicator(.hidden).menuStyle(.button).crystalButton(.secondary, small: true).fixedSize()
+            .accessibilityLabel((["Widget", draft.kind.name] + [subject].compactMap { $0 }).joined(separator: ", "))
+            .help(draft.kind.name)
             Spacer(minLength: 12)
             more
             Button(draft.changesOthers ? "Revert all" : "Revert") { withAnimation(motion) { draft.revert() }; onSave = true }
@@ -62,7 +55,7 @@ struct WidgetsPage: View {
                 .disabled(!draft.isChanged)
                 .help(draft.changesOthers ? "All widgets go back to what was saved" : "Back to what was saved")
             Button("Save", action: save)
-                .crystalButton(draft.isChanged ? .primary : .secondary, small: true)
+                .crystalButton(.primary, small: true)
                 .buttonFeedback(isSaved ? .success("Saved") : .none)
                 .keyboardShortcut("s", modifiers: .command)
                 .focused($onSave)
@@ -73,7 +66,7 @@ struct WidgetsPage: View {
 
     private func kinds(_ pillar: Pillar?) -> some View {
         ForEach(StudioKind.allCases.filter { $0.pillar == pillar }) { kind in
-            Button(kind.name) { withAnimation(motion) { draft.kind = kind } }
+            Button(([data.subject(of: kind)].compactMap { $0 } + [kind.name]).joined(separator: ", ")) { withAnimation(motion) { draft.kind = kind } }
         }
     }
 
@@ -128,7 +121,8 @@ struct WidgetsPage: View {
                 .transition(.opacity)
                 .accessibilityElement(children: .combine)
                 .accessibilityLabel("Preview of \(kind.name)")
-            Text(showsSample ? "Sample data" : showsTomorrow ? "Tomorrow" : draft.isChanged ? "Save to use your changes on the desktop." : "Every \(kind.name) widget on your desktop looks like this.")
+            // Its line stays free, so that nothing jumps when there is something to say.
+            Text(showsSample ? "Sample data" : showsTomorrow ? "Tomorrow" : draft.isChanged ? "Save to use your changes on the desktop." : " ")
                 .designType(.callout).foregroundStyle(Color.token(.textSecondary, in: appearance))
         }
         .padding(.vertical, 18)
@@ -139,21 +133,38 @@ struct WidgetsPage: View {
         var data = showsSample ? AppData.sample : model.data
         data.studio = draft.settings
         let date = Self.previewDate(kind: kind, today: model.today, tomorrow: showsTomorrow, now: .now)
-        let entry = GoalEntry(date: date, data: data, photo: photo, github: showsSample ? .sample : gitHub.activity,
+        let entry = GoalEntry(date: date, data: data, photo: draft.photo, github: showsSample ? .sample : gitHub.activity,
                               song: showsSample ? .sample : songs.song, cover: showsSample ? nil : model.cover(songs.song),
                               weather: showsSample ? .sample : weather?.weather)
         return WidgetCard(kind: kind, entry: entry, family: family, preview: true)
             .modifier(DesktopColours(model: model))
             .overlay { RoundedRectangle(cornerRadius: 24).strokeBorder(.primary.opacity(0.08)) }
     }
+}
 
-    private func choosePhoto() {
-        FilePanel.open([.jpeg, .png, .heic]) { url in
-            do {
-                draft.take(photo: try BackgroundPhoto.prepare(url))
-                photoProblem = nil
-            } catch {
-                photoProblem = "This photo cannot be opened. Choose a JPEG, PNG or HEIC file."
+/// The tools of the widget on the stage, always in sight at the bottom of the window. The open panel lies over the stage.
+struct StudioDock: View {
+    let model: AppModel
+    @Environment(\.designAppearance) private var appearance
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.pageMargin) private var margin
+
+    var body: some View {
+        let draft = model.style, tools = StudioTool.tools(for: draft.kind), motion: Animation? = reduceMotion ? nil : .token(.pop, lowPower: appearance.lowPower)
+        VStack(spacing: 10) {
+            if let tool = draft.tool, tools.contains(tool) {
+                StudioPanel(tool: tool, model: model, photoProblem: draft.photoProblem, hasPhoto: draft.photo != nil, choosePhoto: draft.choosePhoto)
+                    .id("\(tool.rawValue)-\(draft.kind.rawValue)")
+                    .transition(reduceMotion ? .opacity : .scale(scale: 0.94, anchor: .bottom).combined(with: .opacity))
+            }
+            StudioToolbar(tools: tools, open: draft.tool) { pressed in withAnimation(motion) { draft.tool = draft.tool == pressed ? nil : pressed } }.arrives(2)
+        }
+        .frame(maxWidth: .infinity)
+        .padding(.horizontal, margin).padding(.bottom, 18)
+        // Esc closes the panel, also without keyboard navigation, when no button can have the keyboard.
+        .background {
+            if draft.tool != nil {
+                Button("Close panel") { withAnimation(motion) { draft.tool = nil } }.keyboardShortcut(.cancelAction).focusable(false).opacity(0).accessibilityHidden(true)
             }
         }
     }

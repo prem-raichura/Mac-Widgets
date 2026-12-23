@@ -193,17 +193,22 @@ public struct WidgetCard: View {
                 if reduce || style.motion == .off { transaction.animation = nil; transaction.disablesAnimations = true }
             }
         if preview {
-            card.padding(16)
+            card.padding(style.margin)
                 .frame(width: family == .systemSmall ? 164 : 344, height: family == .systemLarge ? 344 : 164)
                 .background { backdrop(style) }
                 .clipShape(.rect(cornerRadius: 24))
                 .allowsHitTesting(isInteractive)
         } else {
-            card.containerBackground(for: .widget) { backdrop(style) }
+            // macOS has its own margin around it already.
+            card.padding(style.margin - 16).containerBackground(for: .widget) { backdrop(style) }
         }
     }
 
-    @ViewBuilder private func backdrop(_ style: WidgetLook) -> some View {
+    private func backdrop(_ style: WidgetLook) -> some View {
+        ground(style).overlay { if [.gradient, .theme, .cover].contains(style.background) { Color.black.opacity(style.shade) } }
+    }
+
+    @ViewBuilder private func ground(_ style: WidgetLook) -> some View {
         // A theme background on a day without a theme (festivals only): the plain one.
         switch style.background == .theme && theme == .none ? .plain : style.background {
         case .plain:
