@@ -42,7 +42,18 @@ final class EditorWindow: NSWindow, NSWindowDelegate {
         let size = WindowSize.standard.fitting(WindowSize(width: room.width, height: room.height))
         setContentSize(NSSize(width: size.width, height: size.height))
         center()
-        if let frameName { setFrameAutosaveName(frameName) }   // Also restores the frame kept under this name.
+        if let frameName {
+            let kept = Self.keptFrame(frameName)
+            setFrameAutosaveName(frameName)   // Also restores the frame kept under this name.
+            // macOS puts a frame from a second screen on the main one, also while the second is there (seen on 27.3).
+            if let kept, kept != frame, kept.isReachable(on: NSScreen.screens.map(\.visibleFrame)) { setFrame(kept, display: false) }
+        }
+    }
+
+    /// macOS keeps the frame of the window first, then the one of its screen.
+    private static func keptFrame(_ name: String) -> NSRect? {
+        let parts = UserDefaults.standard.string(forKey: "NSWindow Frame \(name)")?.split(separator: " ").compactMap { Double($0) } ?? []
+        return parts.count >= 4 ? NSRect(x: parts[0], y: parts[1], width: parts[2], height: parts[3]) : nil
     }
 
     /// What gets the keyboard has to be in sight (13). Not after a click: the control would move away under the pointer.
