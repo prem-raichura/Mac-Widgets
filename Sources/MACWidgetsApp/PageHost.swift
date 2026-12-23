@@ -9,11 +9,11 @@ extension AppPage {
     /// Themes, Widgets and Lock screen have a big picture of their own.
     var showsTheme: Bool { section == nil && ![.focus, .themes, .widgets, .lockScreen, .settings].contains(self) }
 
-    /// What the big picture shows is the title: a theme or a widget.
-    var bringsItsTitle: Bool { [.themes, .widgets].contains(self) }
+    /// Where a big picture or a sentence on top says what the page is about, a title would say it twice.
+    var bringsItsTitle: Bool { [.themes, .widgets, .music, .weather, .moods, .github, .nimbus].contains(self) }
 
     /// Text keeps a comfortable width; pages with previews may grow wider (D-042).
-    var contentWidth: Double { [.themes, .widgets, .lockScreen, .nimbus].contains(self) ? 960 : 720 }
+    var contentWidth: Double { [.themes, .widgets, .lockScreen].contains(self) ? 960 : 720 }
 }
 
 /// The width inside a page's scroll view.
@@ -144,11 +144,11 @@ private struct PageFrame: View {
             if page.bringsItsTitle {
                 Color.clear.frame(height: 32)   // Clear of the title bar, which moves the window.
             } else { HStack {
-                if page == .today {
-                    // The sentence below is the title; the sidebar already says Today.
-                    TodayDate(model: model)
-                } else {
-                    Text(page.label).designType(.title).accessibilityAddTraits(.isHeader)
+                switch page {
+                // The sentence below is the title; the sidebar already says Today and Focus.
+                case .today: TodayDate(model: model)
+                case .focus: FocusSession(model: model)
+                default: PageTitle(page: page)
                 }
                 Spacer(minLength: 12)
                 addControl
@@ -171,26 +171,24 @@ private struct PageFrame: View {
     }
 
     @ViewBuilder private var addControl: some View {
-        if page == .today {
-            Menu("Add", systemImage: "plus") {
-                ForEach(PlannerSection.allCases.filter { $0 != .today }, id: \.self) { section in
-                    Button("Add \(section.itemName)") { model.beginAdding(section) }
-                }
-            }
-            .menuIndicator(.hidden)
-            .menuStyle(.button)
-            .crystalButton(.primary)
-            .fixedSize()
-            .help("Add a date, number, habit or milestone")
-            .takesFocusBack(model, as: .add)
-        } else if let section = page.section {
+        if let section = page.section {
             Button("Add", systemImage: "plus") { model.beginAdding(section) }
-                .crystalButton(.primary)
+                .crystalButton(.secondary, small: true)
                 .keyboardShortcut("n", modifiers: .command)
                 .help("Add \(section.itemName)")
                 .accessibilityLabel("Add \(section.itemName)")
                 .takesFocusBack(model, as: .add)
         }
+    }
+}
+
+/// Its own view, because the page around it can be dark over a theme's picture while the window is light.
+private struct PageTitle: View {
+    let page: AppPage
+    @Environment(\.designAppearance) private var appearance
+
+    var body: some View {
+        Text(page.label).designType(.title).foregroundStyle(Color.token(.textPrimary, in: appearance)).accessibilityAddTraits(.isHeader)
     }
 }
 
@@ -202,7 +200,7 @@ private struct TodayDate: View {
     var body: some View {
         let _ = model.today
         TimelineView(.everyMinute) { _ in
-            Text(TodayView.page(model).date).designType(.callout).foregroundStyle(Color.token(.textSecondary, in: appearance))
+            Text(TodayView.page(model).date).designType(.caption).foregroundStyle(Color.token(.textSecondary, in: appearance))
         }
     }
 }

@@ -18,6 +18,12 @@ public struct FocusSettings: Codable, Equatable, Sendable {
     /// The small timer in a corner of the screen while a session or break runs (D-022a).
     public var showsFloatingTimer = false
 
+    /// The two usual lengths, and the saved one when it is another.
+    public var usualSessions: [Int] { Set([25, 50, focusMinutes]).sorted() }
+    /// Every length there is to choose, in steps that a menu can hold.
+    public var allSessions: [Int] { Set(stride(from: 5, through: 120, by: 5)).union([focusMinutes]).sorted() }
+    public var allBreaks: [Int] { Set(1...10).union(stride(from: 15, through: 60, by: 5)).union([restMinutes]).sorted() }
+
     public init() {}
 
     public init(from decoder: any Decoder) throws {

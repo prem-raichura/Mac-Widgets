@@ -24,8 +24,8 @@ struct SettingsPage: View {
             .arrives(0)
             Group {
                 RowCaption("Appearance")
-                SettingRow("Colours") {
-                    CrystalSegmented("Colours", selection: binding(\.appearance.scheme), options: AppearanceSettings.Scheme.allCases.map { ($0, $0.name) }).fixedSize()
+                SettingRow("Look") {
+                    CrystalSegmented("Look", selection: binding(\.appearance.scheme), options: AppearanceSettings.Scheme.allCases.map { ($0, $0.name) }).fixedSize()
                 }
                 SettingRow("Text size", note: "Widgets keep their size.") {
                     CrystalSegmented("Text size", selection: binding(\.appearance.textSize), options: [(.smaller, "Smaller"), (.standard, "Default"), (.larger, "Larger"), (.largest, "Largest")]).fixedSize()

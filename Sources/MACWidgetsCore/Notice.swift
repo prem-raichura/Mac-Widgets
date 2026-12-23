@@ -5,7 +5,7 @@ import Foundation
 public struct Notice: Identifiable, Equatable, Sendable {
     /// The one thing somebody can do about it.
     public enum Action: String, Equatable, Sendable {
-        case undo, github, reconnect, update
+        case undo, github, reconnect, update, startFocus
 
         public var title: String {
             switch self {
@@ -13,6 +13,7 @@ public struct Notice: Identifiable, Equatable, Sendable {
             case .github: "Allow access"
             case .reconnect: "Reconnect GitHub"
             case .update: "Update"
+            case .startFocus: "Start focus"
             }
         }
     }

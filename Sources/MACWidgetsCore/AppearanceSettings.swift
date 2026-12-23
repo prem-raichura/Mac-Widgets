@@ -3,7 +3,7 @@ import Foundation
 /// How the app itself looks (D-028, D-041). The widgets have their own styles.
 public struct AppearanceSettings: Codable, Equatable, Sendable {
     public enum Scheme: String, Codable, CaseIterable, Sendable {
-        case automatic, light, dark
+        case light, dark, automatic
 
         public var name: String { rawValue.capitalized }
     }

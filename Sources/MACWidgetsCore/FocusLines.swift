@@ -19,7 +19,14 @@ public enum FocusLines {
         }
     }
 
-    /// The notification at the end of a session.
+    /// What is told at the end of a session or break: what happened, and what comes next.
+    public static func ending(_ event: FocusTimer.Event, _ settings: FocusSettings) -> (what: String, next: String) {
+        switch event {
+        case .focusDone: ("Session done", breakTime(settings.restMinutes))
+        case .restDone: ("Break over", "Ready when you are.")
+        }
+    }
+
     public static func breakTime(_ minutes: Int) -> String { "Time for \(article(minutes)) \(minutes) min break." }
 
     /// "a 5", but "an 8". A break is at most 60 minutes long.
@@ -42,9 +49,19 @@ public enum FocusLines {
 
     /// "18:42", or "1:30:00" from an hour on. The full length while nothing runs.
     public static func clock(_ timer: FocusTimer, _ settings: FocusSettings, at date: Date) -> String {
-        let seconds = Int((timer.phase == .idle ? Double(settings.focusMinutes) * 60 : left(timer, at: date)).rounded(.up))
+        clock(timer.phase == .idle ? Double(settings.focusMinutes) * 60 : left(timer, at: date))
+    }
+
+    private static func clock(_ time: Double) -> String {
+        let seconds = Int(time.rounded(.up))
         let minutes = String(format: "%d:%02d", seconds / 60 % 60, seconds % 60)
         return seconds < 3600 ? minutes : String(format: "%d:%02d:%02d", seconds / 3600, seconds / 60 % 60, seconds % 60)
+    }
+
+    /// The clock at its longest in this session or break, so that its place does not change with every second.
+    public static func widestClock(_ data: AppData, at date: Date) -> String {
+        let settings = data.focusSettings, timer = data.focusTimer.settled(at: date, settings: settings)
+        return timer.phase == .idle ? clock(timer, settings, at: date) : clock(max(timer.length(settings), left(timer, at: date)))
     }
 
     private static func left(_ timer: FocusTimer, at date: Date) -> Double {

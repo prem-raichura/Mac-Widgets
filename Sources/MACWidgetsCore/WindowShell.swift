@@ -50,10 +50,19 @@ extension RGBA {
     public static func windowBackdrop(dark: Bool) -> RGBA { RGBA(hex: dark ? 0x5A5A5B : 0xCECECF) }
 }
 
+/// The soft light in the window's glass. macOS lets almost nothing of the wallpaper through its blur, so the approved peach
+/// and dusk blue are drawn: as strong as every text on them allows.
+public enum WindowLight {
+    public static func peach(dark: Bool) -> RGBA { RGBA(hex: dark ? 0x433431 : 0xFCEBE1) }
+    public static func blue(dark: Bool) -> RGBA { RGBA(hex: dark ? 0x253654 : 0xE3ECFC) }
+}
+
 /// The colours of the sidebar, a floating glass on top of the window's glass.
 public struct SidebarLook: Equatable, Sendable {
     public var glass: GlassMaterial
-    public var text: RGBA, group: RGBA, selection: RGBA, hover: RGBA, selectedIcon: RGBA, selectedDetail: RGBA
+    public var text: RGBA, group: RGBA, selection: RGBA, hover: RGBA, icon: RGBA, detail: RGBA
+    /// The name of the open page, in a blue that reads on its pill.
+    public var selectedText: RGBA
     /// What lies behind the text at the top and the bottom.
     public var surfaces: [RGBA]
 
@@ -68,7 +77,7 @@ public struct SidebarLook: Equatable, Sendable {
         let blue = ColorToken.brandBlue.value(in: appearance), text = ColorToken.textPrimary.value(in: appearance)
         return SidebarLook(glass: glass, text: text, group: ColorToken.textSecondary.value(in: appearance),
                            selection: blue.opacity(0.17), hover: text.opacity(0.07),
-                           selectedIcon: blue, selectedDetail: ColorToken.brandPeach.value(in: appearance),
+                           icon: blue, detail: ColorToken.brandPeach.value(in: appearance), selectedText: RGBA(hex: dark ? 0xB4C8EA : 0x3A5680),
                            surfaces: [glass.surfaceTop(over: top), glass.surfaceBottom(over: bottom)])
     }
 }

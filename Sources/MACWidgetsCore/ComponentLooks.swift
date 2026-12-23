@@ -161,7 +161,7 @@ public enum ControlLook {
     public static func toggle(on: Bool, in appearance: DesignAppearance) -> SwitchLook {
         let dark = appearance.dark
         let knob = dark ? RGBA(hex: 0xE6EBF3) : RGBA(hex: 0xFFFFFF)
-        let rim = strengthened(appearance) ? strongEdge(dark: dark) : RGBA(red: 1, green: 1, blue: 1, alpha: dark ? 0.14 : 0.6)
+        let rim = strengthened(appearance) ? strongEdge(dark: dark) : RGBA(red: 1, green: 1, blue: 1, alpha: dark ? 0.14 : on ? 0.6 : 0.85)
         let rimWidth = strengthened(appearance) ? 2.0 : 1.0
         if on {
             return SwitchLook(top: ColorToken.buttonTop.value(dark: dark), bottom: ColorToken.buttonBottom.value(dark: dark), knob: knob, rim: rim,

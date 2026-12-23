@@ -14,14 +14,14 @@ final class FocusController {
     @ObservationIgnored private var waiting: Task<Void, Never>?
 
     init(model: AppModel, now: @escaping @MainActor () -> Date = { .now },
-         notify: @escaping @MainActor (FocusTimer.Event, FocusSettings) -> Void = FocusController.tell,
+         notify: (@MainActor (FocusTimer.Event, FocusSettings) -> Void)? = nil,
          sleep: @escaping @MainActor (Date) async throws -> Void = { try await Task.sleep(for: .seconds(max(0, $0.timeIntervalSinceNow))) },
          askToNotify: @escaping @MainActor () -> Void = {
              Task { _ = try? await UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound]) }
          }) {
         self.model = model
         self.now = now
-        self.notify = notify
+        self.notify = notify ?? { [weak model] event, settings in if let model { Self.tell(event, settings: settings, model: model) } }
         self.sleep = sleep
         self.askToNotify = askToNotify
     }
@@ -53,6 +53,7 @@ final class FocusController {
             case .stop: data.focusTimer.stop()
             }
         }
+        if model.data.focusTimer.phase != .idle { model.clearNotices(.startFocus) }
         if isFirstStart, model.data.focusSettings.notifies { askToNotify() }
         schedule()
     }
@@ -78,17 +79,25 @@ final class FocusController {
         }
     }
 
-    static func tell(_ event: FocusTimer.Event, settings: FocusSettings) {
-        guard settings.notifies else { return }
+    /// Nimbus says it, or the window. macOS does when neither can be seen, so that nothing is told twice (D-035).
+    static func tell(_ event: FocusTimer.Event, settings: FocusSettings, model: AppModel,
+                     post: @MainActor (_ title: String, _ body: String) -> Void = FocusController.post, ring: @MainActor () -> Void = { NSSound(named: "Glass")?.play() }) {
+        // The break is over as well when the Mac slept through both.
+        guard settings.notifies, event == .restDone || model.data.focusTimer.phase == .rest else { return }
+        let (what, next) = FocusLines.ending(event, settings)
+        let notice = Notice(text: "\(what). \(next)", action: event == .restDone ? .startFocus : nil, stays: event == .restDone)
+        let isSeen = NoticePlace.of(notice, nimbusSpeaks: model.nimbus.speaks, windowIsSeen: model.windowIsSeen) != .menuBar
+        if isSeen { ring() } else { post(what, next) }
+        // The last session of a round is celebrated already.
+        let done = model.data.focusTimer.rounds(on: Day(model.date))
+        let endsRound = event == .focusDone && done > 0 && done % settings.sessionsPerRound == 0
+        if event == .restDone || isSeen && !endsRound { model.say(notice) }
+    }
+
+    private static func post(_ title: String, _ body: String) {
         let content = UNMutableNotificationContent()
-        switch event {
-        case .focusDone:
-            content.title = "Session done"
-            content.body = FocusLines.breakTime(settings.restMinutes)
-        case .restDone:
-            content.title = "Break over"
-            content.body = "Start the next session when you are ready."
-        }
+        content.title = title
+        content.body = body
         content.sound = .default
         Task { try? await UNUserNotificationCenter.current().add(UNNotificationRequest(identifier: "focus-\(UUID())", content: content, trigger: nil)) }
     }

@@ -17,11 +17,29 @@ public enum FeedbackTiming {
 private struct ButtonFeedbackKey: EnvironmentKey { static let defaultValue = ButtonFeedback.none }
 
 private struct ButtonFocusedKey: EnvironmentKey { static let defaultValue = false }
+private struct BehindSheetKey: EnvironmentKey { static let defaultValue = false }
+
+/// Tells its content whether to look switched on. What is only out of reach behind a sheet keeps its look.
+struct EnabledLook<Content: View>: View {
+    @ViewBuilder let content: (Bool) -> Content
+    @Environment(\.isEnabled) private var isEnabled
+    @Environment(\.isBehindSheet) private var isBehindSheet
+    @State private var own = true
+
+    var body: some View {
+        content(isBehindSheet ? own : isEnabled).onChange(of: isEnabled, initial: true) { if !isBehindSheet { own = isEnabled } }
+    }
+}
 
 extension EnvironmentValues {
     var crystalButtonFeedback: ButtonFeedback {
         get { self[ButtonFeedbackKey.self] }
         set { self[ButtonFeedbackKey.self] = newValue }
+    }
+
+    var isBehindSheet: Bool {
+        get { self[BehindSheetKey.self] }
+        set { self[BehindSheetKey.self] = newValue }
     }
 
     /// Whether the Crystal button has keyboard focus; set by `crystalButton(_:small:)`, which owns the focus state.
@@ -59,6 +77,9 @@ public extension View {
         modifier(CrystalButtonModifier(kind: kind, small: small))
     }
 
+    /// Words that can be pressed: for what matters least on a page.
+    func quietButton() -> some View { modifier(QuietButtonModifier()) }
+
     /// Shows a spinner (loading) or a one-word result (success) in a Crystal pill button, keeping its width.
     func buttonFeedback(_ feedback: ButtonFeedback) -> some View { environment(\.crystalButtonFeedback, feedback) }
 
@@ -80,6 +101,47 @@ public extension View {
     }
 }
 
+private struct QuietButtonModifier: ViewModifier {
+    @FocusState private var focused: Bool
+
+    func body(content: Content) -> some View {
+        content.buttonStyle(QuietButtonStyle()).focused($focused).focusEffectDisabled().environment(\.crystalButtonFocused, focused)
+    }
+}
+
+private struct QuietButtonStyle: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View { QuietButtonBody(configuration: configuration) }
+}
+
+private struct QuietButtonBody: View {
+    let configuration: ButtonStyleConfiguration
+    @Environment(\.crystalButtonFocused) private var isFocused
+    @Environment(\.designAppearance) private var appearance
+    @State private var hovering = false
+
+    var body: some View {
+        EnabledLook { isEnabled in
+            configuration.label.designType(.callout)
+                .foregroundStyle(Color.token(hovering || configuration.isPressed ? .textPrimary : .textSecondary, in: appearance))
+                .padding(.horizontal, 4).frame(minWidth: 28, minHeight: 28).contentShape(Rectangle())
+                .focusRing(RoundedRectangle(cornerRadius: 8, style: .continuous).inset(by: 2), isShown: isFocused, dark: appearance.dark)
+                .opacity(isEnabled ? 1 : 0.4)
+        }
+        .onHover { hovering = $0 }
+    }
+}
+
+/// Sends away something that would stay.
+public struct CloseButton: View {
+    let action: () -> Void
+
+    public init(action: @escaping () -> Void) { self.action = action }
+
+    public var body: some View {
+        Button(action: action) { Image(systemName: "xmark").font(.system(size: 10, weight: .bold)) }.quietButton().accessibilityLabel("Close").help("Close")
+    }
+}
+
 /// A Crystal pill button (D-033).
 public struct CrystalButtonStyle: ButtonStyle {
     let kind: ButtonKind
@@ -98,14 +160,15 @@ private struct CrystalButtonBody: View {
     let configuration: ButtonStyleConfiguration
     let kind: ButtonKind
     let small: Bool
-    @Environment(\.isEnabled) private var isEnabled
     @Environment(\.crystalButtonFocused) private var isFocused
     @Environment(\.designAppearance) private var appearance
     @Environment(\.crystalButtonFeedback) private var feedback
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var hovering = false
 
-    var body: some View {
+    var body: some View { EnabledLook(content: button) }
+
+    @ViewBuilder private func button(_ isEnabled: Bool) -> some View {
         let phase: ControlPhase = !isEnabled ? .disabled : configuration.isPressed ? .pressed : hovering ? .hover : .normal
         let look = ButtonLook.button(kind, phase, in: appearance)
         Group {
@@ -173,7 +236,6 @@ public struct CrystalField: View {
     let button: FieldButton?
     let showsLabel: Bool
     @FocusState private var focused: Bool
-    @Environment(\.isEnabled) private var isEnabled
     @Environment(\.designAppearance) private var appearance
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
@@ -182,7 +244,9 @@ public struct CrystalField: View {
         self.label = label; self._text = text; self.error = error; self.prompt = prompt; self.button = button; self.showsLabel = showsLabel
     }
 
-    public var body: some View {
+    public var body: some View { EnabledLook(content: field) }
+
+    @ViewBuilder private func field(_ isEnabled: Bool) -> some View {
         let state: FieldState = !isEnabled ? .disabled : error != nil ? (focused ? .focusedError : .error) : (focused ? .focused : .normal)
         let look = ControlLook.field(state, in: appearance)
         let shape = RoundedRectangle(cornerRadius: RadiusToken.control.rawValue, style: .continuous)
@@ -214,13 +278,7 @@ public struct CrystalField: View {
                     }
                 }
                 .background(shape.fill(Color.fill(look.fill, dark: appearance.dark)))
-                .overlay {
-                    // The inner shadow that makes the field sit pressed into the glass.
-                    shape.stroke(Color(look.innerShadow.color), lineWidth: 2)
-                        .blur(radius: look.innerShadow.blur / 2)
-                        .offset(y: look.innerShadow.y)
-                        .mask(shape)
-                }
+                .overlay { InnerShadow(shape: shape, shadow: look.innerShadow) }
                 .overlay(shape.strokeBorder(Color(look.rim), lineWidth: look.rimWidth))
                 .overlay {
                     if let ring = look.ring {
@@ -239,6 +297,14 @@ public struct CrystalField: View {
     }
 }
 
+/// What makes a field, a switch and a slider sit pressed into the glass.
+private struct InnerShadow<S: Shape>: View {
+    let shape: S
+    let shadow: DesignShadow
+
+    var body: some View { shape.stroke(Color(shadow.color), lineWidth: 2).blur(radius: shadow.blur / 2).offset(y: shadow.y).mask(shape) }
+}
+
 /// A switch: a raised crystal track when on, recessed glass when off (D-034).
 public struct CrystalToggleStyle: ToggleStyle {
     public init() {}
@@ -249,7 +315,6 @@ public struct CrystalToggleStyle: ToggleStyle {
 private struct CrystalSwitch: View {
     let configuration: ToggleStyleConfiguration
     @Environment(\.designAppearance) private var appearance
-    @Environment(\.isEnabled) private var isEnabled
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
@@ -261,6 +326,7 @@ private struct CrystalSwitch: View {
             Button { configuration.isOn.toggle() } label: {
                 ZStack(alignment: .leading) {
                     Capsule().fill(LinearGradient(colors: [.fill(look.top, dark: appearance.dark), .fill(look.bottom, dark: appearance.dark)], startPoint: .top, endPoint: .bottom))
+                        .overlay { if !configuration.isOn { InnerShadow(shape: Capsule(), shadow: ControlLook.field(.normal, in: appearance).innerShadow) } }
                         .overlay(Capsule().strokeBorder(Color(look.rim), lineWidth: look.rimWidth))
                     Circle().fill(Color(look.knob))
                         .frame(width: SwitchMetrics.knob, height: SwitchMetrics.knob)
@@ -279,7 +345,36 @@ private struct CrystalSwitch: View {
             .accessibilityAddTraits(.isToggle)
             .accessibilityValue(configuration.isOn ? "On" : "Off")
         }
-        .opacity(isEnabled ? 1 : 0.4)
+        .modifier(PaleWhenDisabled())
+    }
+}
+
+private struct PaleWhenDisabled: ViewModifier {
+    func body(content: Content) -> some View { EnabledLook { content.opacity($0 ? 1 : 0.4) } }
+}
+
+/// Equally wide parts. Where that is too narrow for the longest word, each part gets what it needs and a share of the rest.
+struct Segments: Layout {
+    static func widths(_ own: [CGFloat], in width: CGFloat?) -> [CGFloat] {
+        guard let widest = own.max() else { return [] }
+        let count = CGFloat(own.count)
+        guard let width, width.isFinite else { return own.map { _ in widest } }
+        if width >= widest * count { return own.map { _ in width / count } }
+        let rest = (width - own.reduce(0, +)) / count
+        return own.map { max($0 + rest, 0) }
+    }
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        let own = subviews.map { $0.sizeThatFits(.unspecified) }
+        return CGSize(width: Self.widths(own.map(\.width), in: proposal.width).reduce(0, +), height: own.map(\.height).max() ?? 0)
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        var x = bounds.minX
+        for (view, width) in zip(subviews, Self.widths(subviews.map { $0.sizeThatFits(.unspecified).width }, in: bounds.width)) {
+            view.place(at: CGPoint(x: x, y: bounds.minY), proposal: ProposedViewSize(width: width, height: bounds.height))
+            x += width
+        }
     }
 }
 
@@ -300,7 +395,7 @@ public struct CrystalSegmented<Value: Hashable>: View {
 
     public var body: some View {
         let look = ControlLook.segment(in: appearance)
-        HStack(spacing: 0) {
+        Segments {
             ForEach(options.indices, id: \.self) { index in
                 let value = options[index].0
                 let chosen = value == selection
@@ -451,7 +546,8 @@ public struct CrystalSlider: View {
         GeometryReader { space in
             let way = max(space.size.width - Self.knob, 1)
             ZStack(alignment: .leading) {
-                Capsule().fill(Color.fill(field.fill, dark: appearance.dark))
+                Capsule().fill(Color.token(.brandBlue, in: appearance).opacity(0.18))
+                    .overlay { InnerShadow(shape: Capsule(), shadow: field.innerShadow) }
                     .overlay(Capsule().strokeBorder(Color(field.rim), lineWidth: field.rimWidth))
                     .frame(height: Self.track)
                 Capsule().fill(Color.token(.brandBlue, in: appearance)).frame(width: Self.knob / 2 + way * fraction, height: Self.track)

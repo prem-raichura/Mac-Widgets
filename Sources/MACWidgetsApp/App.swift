@@ -43,23 +43,21 @@ struct MACWidgetsApp: App {
         }
     }
 
-    /// The Ring in one colour, which the menu bar chooses.
-    private static let menuBarIcon: NSImage = {
-        let image = menuBarImage(.menuBar) { (.black, .black) }
-        image.isTemplate = true
-        return image
-    }()
+    /// The Ring in its two colours, lifted on a dark menu bar. That follows the wallpaper and not the app, so the colours are
+    /// chosen each time it is drawn.
+    private static let menuBarIcon = menuBarImage(.small)
+    /// A notice waits in the panel (D-035).
+    private static let iconWithDot = menuBarImage(.smallWithNotice)
 
-    /// A notice waits in the panel (D-035). Only a coloured image can have a peach companion, so the rest takes the colour of
-    /// the menu bar's text itself.
-    private static let iconWithDot = menuBarImage(.menuBarNotice) { (.labelColor, NSColor(Color(ColorToken.brandPeach.value(dark: false)))) }
+    private static func onMenuBar(_ token: ColorToken) -> NSColor {
+        NSColor(name: nil) { NSColor(Color(token.value(dark: $0.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua))) }
+    }
 
-    private static func menuBarImage(_ mark: RingMark, colours: @escaping () -> (pane: NSColor, companion: NSColor)) -> NSImage {
+    private static func menuBarImage(_ mark: RingMark) -> NSImage {
         NSImage(size: NSSize(width: 20, height: 18), flipped: true) { _ in
             guard let context = NSGraphicsContext.current?.cgContext else { return false }
-            let colours = colours()
             // The companion stands out to the right and to the top, so this looks centred.
-            mark.draw(in: context, rect: CGRect(x: -0.5, y: 0.5, width: 20, height: 20), pane: colours.pane.cgColor, companion: colours.companion.cgColor)
+            mark.draw(in: context, rect: CGRect(x: -0.5, y: 0.5, width: 20, height: 20), pane: onMenuBar(.brandBlue).cgColor, companion: onMenuBar(.brandPeach).cgColor)
             return true
         }
     }
@@ -166,6 +164,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
             switch action {
             case .github, .reconnect: model.show(.github)
             case .update: model.show(.settings, at: .update)
+            case .startFocus:
+                if model.data.focusTimer.phase == .idle { focus.perform(.toggle) }
+                return
             case .undo: return
             }
             openEditor()

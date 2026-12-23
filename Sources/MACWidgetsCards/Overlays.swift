@@ -36,6 +36,7 @@ private struct GlassSheetModifier<SheetContent: View>: ViewModifier {
         // While the sheet is open, everything behind it is out of reach for Tab, clicks and VoiceOver.
         content
             .disabled(isPresented)
+            .environment(\.isBehindSheet, isPresented)   // Out of reach, but not pale.
             .onChange(of: isPresented) { _, isOpen in
                 guard !isOpen, let returnFocus else { return }
                 // Once what is behind the sheet can take the keyboard again.
@@ -174,7 +175,7 @@ public struct Toast: View {
             if let actionTitle, let action {
                 Button(actionTitle, action: action).crystalButton(.primary, small: true)
             }
-            if let dismiss { Button("Later", action: dismiss).crystalButton(.secondary, small: true) }
+            if let dismiss { CloseButton(action: dismiss) }
         }
         .padding(.leading, 16)
         .padding(.trailing, actionTitle == nil && dismiss == nil ? 16 : 8)

@@ -29,27 +29,6 @@ public enum AppPage: String, CaseIterable, Sendable {
         }
     }
 
-    /// The SF Symbol in the sidebar (D-016).
-    public var symbol: String {
-        switch self {
-        case .today: "sun.horizon"
-        case .dates: "calendar"
-        case .numbers: "number"
-        case .habits: "checkmark.circle"
-        case .milestones: "flag"
-        case .focus: "timer"
-        case .music: "music.note"
-        case .weather: "cloud.sun"
-        case .moods: "face.smiling"
-        case .github: "chevron.left.forwardslash.chevron.right"
-        case .themes: "paintpalette"
-        case .widgets: "square.grid.2x2"
-        case .lockScreen: "lock"
-        case .nimbus: "cloud"
-        case .settings: "gearshape"
-        }
-    }
-
     /// The group in the sidebar. Today and Settings stand alone.
     public var pillar: Pillar? {
         switch self {

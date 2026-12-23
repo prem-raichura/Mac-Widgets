@@ -31,7 +31,8 @@ struct TodayView: View {
         VStack(alignment: .leading, spacing: 0) {
             // Greeting, chips and lines change with the clock.
             TimelineView(.everyMinute) { _ in sentence(Self.page(model), on: Self.day(model)) }
-            LiveCards(model: model, gitHub: gitHub, songs: songs, width: width).padding(.top, 40).arrives(5)
+            // An empty page is one invitation.
+            if !Self.page(model).invites { LiveCards(model: model, gitHub: gitHub, songs: songs, width: width).padding(.top, 40).arrives(5) }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .onGeometryChange(for: Double.self) { $0.size.width } action: { width = $0 }

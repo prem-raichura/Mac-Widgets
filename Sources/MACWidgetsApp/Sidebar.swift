@@ -113,15 +113,10 @@ struct Sidebar: View {
         let shape = RoundedRectangle(cornerRadius: 8, style: .continuous)
         // Not a Button: one that can also be focused counts as two stops for the Tab key.
         return HStack(spacing: 9) {
-            Image(systemName: item.symbol)
-                .font(.system(size: IconSize.sidebar.rawValue, weight: .medium))
-                // Two tones only for the open page. A palette fills the face of Moods, so that one keeps one tone.
-                .symbolRenderingMode(isOpen && item != .moods ? .palette : .monochrome)
-                .foregroundStyle(Color(isOpen ? look.selectedIcon : look.text), Color(look.selectedDetail))
-                .frame(width: 20)
+            PageIcon(page: item, shape: Color(look.icon), detail: Color(look.detail)).frame(width: 20)
             if !folded {
                 Text(item.label).designType(isOpen ? .button : .body).lineLimit(1)
-                    .foregroundStyle(Color(look.text))
+                    .foregroundStyle(Color(isOpen ? look.selectedText : look.text))
                 Spacer(minLength: 0)
             }
         }
@@ -134,7 +129,7 @@ struct Sidebar: View {
                 // the full blue, because a faint one is lost on the pill.
                 shape.fill(Color(look.selection))
                     .overlay {
-                        if focusedRow != nil { shape.strokeBorder(Color(look.selectedIcon), lineWidth: ButtonLook.focusRing(dark: appearance.dark).width) }
+                        if focusedRow != nil { shape.strokeBorder(Color(look.icon), lineWidth: ButtonLook.focusRing(dark: appearance.dark).width) }
                     }
                     .matchedGeometryEffect(id: reduceMotion ? item.rawValue : "selection", in: pill)
             } else if hovered == item {

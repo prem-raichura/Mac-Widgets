@@ -12,6 +12,7 @@ final class FloatingTimer {
     private let open: () -> Void
     private(set) var panel: TimerPanel?
     private var moves: NSObjectProtocol?
+    private let arrival = Arrival()
     private static let spotKey = "FloatingTimerSpot"
 
     init(model: AppModel, focus: FocusController, defaults: UserDefaults = .standard, open: @escaping () -> Void) {
@@ -84,12 +85,14 @@ final class FloatingTimer {
             panel.setFrameOrigin(Self.spot(for: panel.frame.size, saved: Self.savedSpot(in: defaults), screens: NSScreen.screens.map(\.visibleFrame)))
             panel.alphaValue = 0
             panel.orderFrontRegardless()
+            arrival.isHere = true
             fade(panel, to: 1) {}
         } else if let panel {
             fade(panel, to: 0) { [weak self] in
                 // Wanted again while it was fading.
                 guard let self, !Self.isShown(self.model.data) else { return panel.alphaValue = 1 }
                 panel.orderOut(nil)
+                self.arrival.isHere = false
             }
         }
     }
@@ -104,7 +107,7 @@ final class FloatingTimer {
     }
 
     private func makePanel() -> TimerPanel {
-        let panel = TimerPanel(content: TimerPill(model: model, focus: focus, open: open) { [weak self] in self?.panel }.modifier(AppLook(model: model)))
+        let panel = TimerPanel(content: TimerPill(model: model, focus: focus, arrival: arrival, open: open) { [weak self] in self?.panel }.modifier(AppLook(model: model)))
         moves = NotificationCenter.default.addObserver(forName: NSWindow.didMoveNotification, object: panel, queue: .main) { [weak self] _ in
             MainActor.assumeIsolated {
                 guard let self, let panel = self.panel, panel.isVisible else { return }
@@ -113,6 +116,12 @@ final class FloatingTimer {
         }
         return panel
     }
+}
+
+/// Whether the pill is on the screen. It pops in each time it comes.
+@MainActor @Observable
+private final class Arrival {
+    var isHere = false
 }
 
 /// Floats above other windows on every desktop and never takes the keyboard from the app in use.
@@ -163,9 +172,11 @@ final class TimerPanel: NSPanel {
 private struct TimerPill: View {
     let model: AppModel
     let focus: FocusController
+    let arrival: Arrival
     let open: () -> Void
     let panel: () -> TimerPanel?
     @Environment(\.designAppearance) private var appearance
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         let data = model.data, glass = GlassMaterial.resolve(.floating, in: appearance)
@@ -173,15 +184,16 @@ private struct TimerPill: View {
             let timer = data.focusTimer.settled(at: model.date, settings: data.focusSettings)
             let time = FocusLines.clock(timer, data.focusSettings, at: model.date), what = timer.phase == .rest ? "Break" : data.focusGoalTitle ?? "Focus"
             HStack(spacing: 10) {
-                Circle().fill(Color.token(timer.phase == .rest ? .brandPeach : .brandBlue, in: appearance)).frame(width: 9, height: 9)
-                Text(time).designType(.headline).foregroundStyle(Color.token(.textPrimary, in: appearance)).fixedSize()
-                Text(what).designType(.callout).foregroundStyle(Color.token(.textSecondary, in: appearance)).lineLimit(1)
-                    .frame(maxWidth: .infinity, alignment: .leading)
+                Circle().fill(Color.token(.brandPeach, in: appearance)).frame(width: 9, height: 9)
+                Text(FocusLines.widestClock(data, at: model.date)).hidden().overlay(alignment: .leading) { Text(time).foregroundStyle(Color.token(.textPrimary, in: appearance)) }
+                    .designType(.headline).monospacedDigit().fixedSize()
+                AtMost(width: 110 * data.appearance.textSize.rawValue) {
+                    Text(what).designType(.callout).foregroundStyle(Color.token(.textSecondary, in: appearance)).lineLimit(1)
+                }
                 Button(timer.isPaused ? "Resume" : "Pause") { focus.perform(.toggle) }.crystalButton(.secondary, small: true).fixedSize()
                     .focusable(false)   // This panel never has the keyboard.
             }
             .padding(.leading, 16).padding(.trailing, 8).padding(.vertical, 8)
-            .frame(width: 252 * data.appearance.textSize.rawValue)
             .contentShape(Capsule())
             .accessibilityElement(children: .contain)
             .accessibilityLabel("\(what), \(time) left\(timer.isPaused ? ", paused" : "")")
@@ -190,6 +202,9 @@ private struct TimerPill: View {
         .background { PillGlass().clipShape(Capsule()) }
         .overlay { Capsule().strokeBorder(Color(glass.rim), lineWidth: glass.rimWidth) }
         .elevation(.e4)
+        .fixedSize()
+        .scaleEffect(arrival.isHere || reduceMotion ? 1 : 0.86)
+        .animation(reduceMotion ? nil : .token(.pop, lowPower: appearance.lowPower), value: arrival.isHere)
         .padding(TimerPanel.shadow)
         .onTapGesture(perform: open)
         .gesture(moving)
@@ -197,6 +212,21 @@ private struct TimerPill: View {
 
     private var moving: some Gesture {
         DragGesture(minimumDistance: 3, coordinateSpace: .global).onChanged { _ in panel()?.drag() }.onEnded { _ in panel()?.drop() }
+    }
+}
+
+/// As wide as its content, up to a limit. A frame would take the whole width it may have.
+private struct AtMost: Layout {
+    let width: Double
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        guard let view = subviews.first else { return .zero }
+        let own = view.sizeThatFits(.unspecified)
+        return CGSize(width: min(own.width, width), height: own.height)
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        subviews.first?.place(at: bounds.origin, proposal: ProposedViewSize(bounds.size))
     }
 }
 

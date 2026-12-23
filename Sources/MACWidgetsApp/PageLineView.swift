@@ -56,7 +56,7 @@ struct PageLineView: View {
     }
 }
 
-/// The goal in a Focus sentence. A line under it says that it can be clicked.
+/// The goal in a Focus sentence. It is part of the sentence until the pointer or the keyboard is on it.
 private struct GoalName: View {
     let title: String
     let isLarge: Bool
@@ -68,9 +68,9 @@ private struct GoalName: View {
     var body: some View {
         Button(action: open) {
             Text(title).designType(isLarge ? .display : .body).lineLimit(1)
-                .foregroundStyle(Color.token(.brandBlue, in: appearance))
+                .foregroundStyle(Color.token(hovering || focused ? .brandBlue : .textPrimary, in: appearance))
                 .overlay(alignment: .bottom) {
-                    Capsule().fill(Color.token(.brandBlue, in: appearance).opacity(hovering ? 1 : 0.35)).frame(height: 2).offset(y: -1)
+                    Capsule().fill(Color.token(.brandBlue, in: appearance)).frame(height: 2).offset(y: -1).opacity(hovering || focused ? 1 : 0)
                 }
                 .overlay {
                     if focused {

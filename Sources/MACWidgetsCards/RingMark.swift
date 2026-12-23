@@ -9,8 +9,7 @@ public struct RingMark: Sendable {
     /// Cut out of the pane along the front of the ring, so that the two stay apart in one colour too.
     private let gap: Double
     private let companion: CGPoint, companionRadius: Double
-    /// Cut out of the ring around the companion, for the same reason.
-    var air = 0.0
+    private var notice: CGPoint?
 
     private static let side = 256.0, centre = CGPoint(x: 128, y: 112), tilt = -24 * Double.pi / 180
 
@@ -19,12 +18,8 @@ public struct RingMark: Sendable {
     /// For 32 pixels and less: a thicker ring, a larger companion and no gap.
     public static let small = RingMark(pane: CGRect(x: 64, y: 72, width: 128, height: 128), corner: 38, ring: CGSize(width: 114, height: 48), line: 20,
                                        gap: 0, companion: CGPoint(x: 208, y: 50), companionRadius: 24)
-    /// For the menu bar, which shows it in one colour: the small cut, with a gap that is still a pixel wide.
-    public static let menuBar = RingMark(pane: CGRect(x: 60, y: 76, width: 128, height: 128), corner: 38, ring: CGSize(width: 112, height: 48), line: 19,
-                                         gap: 47, companion: CGPoint(x: 212, y: 46), companionRadius: 32, air: 14)
-    /// The same while a notice waits: the companion is larger too, because a colour alone says nothing to some people.
-    public static let menuBarNotice = RingMark(pane: CGRect(x: 60, y: 76, width: 128, height: 128), corner: 38, ring: CGSize(width: 112, height: 48),
-                                               line: 19, gap: 47, companion: CGPoint(x: 208, y: 50), companionRadius: 46, air: 14)
+    /// The menu bar while a notice waits: a dot of its own in the free corner, cut out of what is behind it.
+    public static let smallWithNotice: RingMark = { var mark = small; mark.notice = CGPoint(x: 216, y: 190); return mark }()
 
     /// Fills `rect` in a context that counts from the top.
     public func draw(in context: CGContext, rect: CGRect, pane paneColour: CGColor, companion companionColour: CGColor) {
@@ -49,13 +44,15 @@ public struct RingMark: Sendable {
         context.closePath()
         context.strokePath()
         let dot = CGRect(x: companion.x - companionRadius, y: companion.y - companionRadius, width: companionRadius * 2, height: companionRadius * 2)
-        if air > 0 {
-            context.setBlendMode(.clear)
-            context.fillEllipse(in: dot.insetBy(dx: -air, dy: -air))
-            context.setBlendMode(.normal)
-        }
         context.setFillColor(companionColour)
         context.fillEllipse(in: dot)
+        if let notice {
+            let spot = CGRect(x: notice.x, y: notice.y, width: 0, height: 0).insetBy(dx: -33, dy: -33)
+            context.setBlendMode(.clear)
+            context.fillEllipse(in: spot.insetBy(dx: -14, dy: -14))
+            context.setBlendMode(.normal)
+            context.fillEllipse(in: spot)
+        }
         context.endTransparencyLayer()
     }
 

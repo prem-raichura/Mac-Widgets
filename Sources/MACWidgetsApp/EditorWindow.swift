@@ -151,6 +151,16 @@ struct WindowGlass: View {
             if !glass.isSolid { BehindWindowBlur() }
             Color(glass.floor)
             LinearGradient(colors: [Color(glass.top), Color(glass.bottom)], startPoint: .top, endPoint: .bottom)
+            if !glass.isSolid && !appearance.highContrastGlass {
+                GeometryReader { space in
+                    let reach = max(space.size.width, space.size.height), peach = Color(WindowLight.peach(dark: appearance.dark)), blue = Color(WindowLight.blue(dark: appearance.dark))
+                    RadialGradient(colors: [peach, peach.opacity(0)], center: UnitPoint(x: 0.16, y: 0.12), startRadius: 0, endRadius: reach * 0.62)
+                    RadialGradient(colors: [blue, blue.opacity(0)], center: UnitPoint(x: 0.92, y: 0.72), startRadius: 0, endRadius: reach * 0.66)
+                }
+            }
+            // The light on the upper edge (D-007). macOS draws the rest of the rim, whose corners are its own.
+            LinearGradient(colors: [.clear, Color(glass.rim), Color(glass.rim), .clear], startPoint: .leading, endPoint: .trailing)
+                .frame(height: glass.rimWidth).padding(.horizontal, 12).frame(maxHeight: .infinity, alignment: .top)
         }
         .accessibilityHidden(true)
     }

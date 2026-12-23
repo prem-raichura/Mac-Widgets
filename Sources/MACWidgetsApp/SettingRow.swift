@@ -106,11 +106,10 @@ struct ChoiceMenu<Value: Hashable>: View {
 /// How much of the session or break is over.
 struct ProgressLine: View {
     let fraction: Double
-    let isBreak: Bool
     @Environment(\.designAppearance) private var appearance
 
     var body: some View {
-        let color = Color.token(isBreak ? .brandPeach : .brandBlue, in: appearance)
+        let color = Color.token(.brandBlue, in: appearance)
         GeometryReader { space in
             Capsule().fill(color.opacity(0.2))
                 .overlay(alignment: .leading) { Capsule().fill(color).frame(width: space.size.width * fraction) }

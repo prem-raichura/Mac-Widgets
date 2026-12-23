@@ -42,16 +42,21 @@ struct MenuView: View {
             Text(MenuTiles.status(model.data, on: model.today)).designType(.headline).foregroundStyle(Color.token(.textPrimary, in: appearance)).lineLimit(1)
                 .truncationMode(.middle)   // The days at its end matter most.
                 .accessibilityAddTraits(.isHeader)
+            // As high as it needs to be, so that the tiles of a row are equally high.
             Grid(horizontalSpacing: 8, verticalSpacing: 8) {
                 let small = songs.song == nil ? tiles.count : tiles.count - 1
                 ForEach(0..<(small + 1) / 2, id: \.self) { row in
                     GridRow {
-                        place(tiles, row * 2, in: small)
-                        place(tiles, row * 2 + 1, in: small)
+                        // The last one of an odd number takes the whole row.
+                        if row * 2 + 1 < small {
+                            place(tiles, row * 2)
+                            place(tiles, row * 2 + 1)
+                        } else { place(tiles, row * 2).gridCellColumns(2) }
                     }
                 }
-                if small < tiles.count { GridRow { place(tiles, small, in: tiles.count).gridCellColumns(2) } }
+                if small < tiles.count { GridRow { place(tiles, small).gridCellColumns(2) } }
             }
+            .fixedSize(horizontal: false, vertical: true)
             if model.panelIsOpen, let notice = model.notice, notice != model.noticeAtOpening {
                 NoticeLine(notice: notice, model: model).id(notice.id)
                     // In the bubble and in the window it is said there.
@@ -62,14 +67,15 @@ struct MenuView: View {
                     model.show(.today)
                     openEditor()
                 }
-                .crystalButton(.secondary, small: true).fixedSize()
+                .quietButton().fixedSize()
                 Spacer(minLength: 4)
                 if model.data.pet.roams, let until = model.data.pet.hiddenUntil, until > model.date {
-                    Button { model.showPet() } label: { Text("Show \(model.data.pet.name)").lineLimit(1) }.crystalButton(.secondary, small: true)
+                    Button { model.showPet() } label: { Text("Show \(model.data.pet.name)").lineLimit(1) }.quietButton()
                 }
-                Button("Quit") { NSApp.terminate(nil) }.crystalButton(.secondary, small: true).fixedSize()
+                Button("Quit") { NSApp.terminate(nil) }.quietButton().fixedSize()
             }
-            .padding(.top, 2)
+            .padding(.horizontal, -4)   // In line with the tiles.
+            .padding(.bottom, -4)
         }
         .padding(14)
         .frame(width: 312 * textSize.rawValue)
@@ -82,17 +88,13 @@ struct MenuView: View {
         .onDisappear { model.menuBarClosed() }
     }
 
-    @ViewBuilder private func place(_ tiles: [Tile], _ index: Int, in count: Int) -> some View {
-        if index < count {
-            tile(tiles[index])
-                .focused($focused, equals: index)
-                .onKeyPress(.leftArrow) { move(tiles, by: (-1, 0)) }
-                .onKeyPress(.rightArrow) { move(tiles, by: (1, 0)) }
-                .onKeyPress(.upArrow) { move(tiles, by: (0, -1)) }
-                .onKeyPress(.downArrow) { move(tiles, by: (0, 1)) }
-        } else {
-            Color.clear.gridCellUnsizedAxes([.horizontal, .vertical])
-        }
+    private func place(_ tiles: [Tile], _ index: Int) -> some View {
+        tile(tiles[index])
+            .focused($focused, equals: index)
+            .onKeyPress(.leftArrow) { move(tiles, by: (-1, 0)) }
+            .onKeyPress(.rightArrow) { move(tiles, by: (1, 0)) }
+            .onKeyPress(.upArrow) { move(tiles, by: (0, -1)) }
+            .onKeyPress(.downArrow) { move(tiles, by: (0, 1)) }
     }
 
     private func move(_ tiles: [Tile], by step: (column: Int, row: Int)) -> KeyPress.Result {
@@ -139,9 +141,9 @@ struct MenuView: View {
             MenuTile(title: timer.phase == .rest ? "Break" : "Focus", state: state, isOn: runs, spoken: state, room: timer.phase == .idle ? 0 : 32) { focus?.perform(.toggle) }
                 .help(timer.phase == .idle ? "Start focus" : timer.isPaused ? "Resume" : "Pause")
                 .accessibilityActions { if timer.phase != .idle { Button(end.name) { focus?.perform(end.action) } } }
-                .overlay(alignment: .trailing) {
+                .modifier(ShowsUnderThePointer {
                     if timer.phase != .idle { TileButton(name: end.name, symbol: end.symbol, isOn: runs) { focus?.perform(end.action) }.padding(.trailing, 8) }
-                }
+                })
         }
     }
 }
@@ -163,27 +165,13 @@ private struct NoticeLine: View {
     @Environment(\.designAppearance) private var appearance
 
     var body: some View {
-        // Beside its buttons when it is short, above them when it is not.
-        ViewThatFits(in: .horizontal) {
-            HStack(spacing: 8) {
-                words.fixedSize()
-                Spacer(minLength: 0)
-                NoticeButtons(notice: notice, model: model)
-            }
-            VStack(alignment: .leading, spacing: 8) {
-                words
-                NoticeButtons(notice: notice, model: model).frame(maxWidth: .infinity, alignment: .trailing)
-            }
-        }
-        .padding(.vertical, 8).padding(.horizontal, 10)
-        .glass(.reading, cornerRadius: RadiusToken.row.rawValue)
-    }
-
-    private var words: some View {
         HStack(spacing: 8) {
-            Circle().fill(Color.token(.brandPeach, in: appearance)).frame(width: 8, height: 8).accessibilityHidden(true)
             Text(notice.text).designType(.callout).foregroundStyle(Color.token(.textPrimary, in: appearance)).fixedSize(horizontal: false, vertical: true)
+                .frame(maxWidth: .infinity, alignment: .leading)
+            NoticeButtons(notice: notice, model: model)
         }
+        .padding(.vertical, 8).padding(.leading, 12).padding(.trailing, notice.stays ? 4 : 8)
+        .glass(.reading, cornerRadius: RadiusToken.row.rawValue)
     }
 }
 
@@ -197,7 +185,7 @@ private struct TileGlass: ViewModifier {
         let shape = RoundedRectangle(cornerRadius: RadiusToken.tile.rawValue, style: .continuous), look = ButtonLook.button(.primary, .normal, in: appearance)
         content
             .padding(.vertical, 9).padding(.horizontal, 12)
-            .frame(maxWidth: .infinity, minHeight: 54, alignment: .leading)
+            .frame(maxWidth: .infinity, minHeight: 54, maxHeight: .infinity, alignment: .leading)
             .modifier(TileFill(look: isOn ? look : nil))
             .focusRing(shape, isShown: isFocused, dark: appearance.dark)
             .contentShape(shape)
@@ -250,19 +238,43 @@ private struct MenuTile: View {
     }
 }
 
-/// A small button on a tile, for the mouse. VoiceOver has it as an action of the tile.
+/// Buttons of a tile that only the pointer needs. The keyboard and VoiceOver have them as actions of the tile.
+private struct ShowsUnderThePointer<Extra: View>: ViewModifier {
+    @ViewBuilder let extra: Extra
+    @State private var isHovered = false
+
+    init(@ViewBuilder _ extra: () -> Extra) { self.extra = extra() }
+
+    func body(content: Content) -> some View {
+        content
+            .overlay(alignment: .trailing) { extra.opacity(isHovered ? 1 : 0).allowsHitTesting(isHovered) }
+            .onHover { isHovered = $0 }
+    }
+}
+
+/// A small crystal button on a tile, for the mouse. VoiceOver has it as an action of the tile.
 private struct TileButton: View {
     let name: String
     let symbol: String
+    /// On a dusk blue tile.
     var isOn = false
     let action: () -> Void
     @Environment(\.designAppearance) private var appearance
+    @Environment(\.isEnabled) private var isEnabled
 
     var body: some View {
+        let look = ButtonLook.button(.icon, .normal, in: appearance)
         Button(action: action) {
             Image(systemName: symbol).font(.system(size: 10, weight: .bold)).frame(width: 22, height: 22)
-                .foregroundStyle(isOn ? .white : Color.token(.textPrimary, in: appearance))
-                .background((isOn ? Color.white.opacity(0.2) : Color.token(.brandBlue, in: appearance).opacity(0.14)), in: Circle())
+                .foregroundStyle(isOn ? .white : Color(look.text))
+                .background {
+                    if isOn { Circle().fill(.white.opacity(0.2)) } else {
+                        Circle().fill(LinearGradient(colors: [.fill(look.top, dark: appearance.dark), .fill(look.bottom, dark: appearance.dark)], startPoint: .top, endPoint: .bottom))
+                            .overlay { Circle().strokeBorder(Color(look.rim), lineWidth: look.rimWidth) }
+                            .shadow(color: Color(look.glow?.color ?? RGBA(red: 0, green: 0, blue: 0, alpha: 0)), radius: (look.glow?.blur ?? 0) / 4, y: 1)
+                    }
+                }
+                .opacity(isEnabled ? 1 : 0.4)
                 .padding(3).contentShape(Rectangle())   // 28 pt to click.
         }
         .buttonStyle(.plain)
@@ -299,8 +311,8 @@ private struct NumberTile: View {
                     Text(goal.current.short).minimumScaleFactor(0.7)
                 }
                 .designType(.callout).monospacedDigit().lineLimit(1)
-                .frame(maxWidth: .infinity)
                 step(1, "plus")
+                Spacer(minLength: 0)
             }
         }
         .foregroundStyle(Color.token(.textPrimary, in: appearance))
@@ -340,6 +352,7 @@ private struct SongTile: View {
     let song: Song
     let songs: SongWatcher
     @State private var cover: CGImage?
+    @State private var isHovered = false
     @FocusState private var focused: Bool
     @Environment(\.designAppearance) private var appearance
 
@@ -354,8 +367,11 @@ private struct SongTile: View {
                     Text(song.title).designType(.button).lineLimit(1)
                     Text(state).designType(.callout).lineLimit(1).opacity(0.8)
                 }
-                Spacer(minLength: isGone ? 0 : 28)
-                if !isGone { Image(systemName: song.isPlaying ? "pause.fill" : "play.fill").font(.system(size: 14)).frame(width: 28).padding(.trailing, 28) }
+                Spacer(minLength: 0)
+                // Only a paused song says at rest what a click does.
+                if !isGone, isHovered || !song.isPlaying {
+                    Image(systemName: song.isPlaying ? "pause.fill" : "play.fill").font(.system(size: 14)).frame(width: 28).padding(.leading, isHovered ? 28 : 0).padding(.trailing, isHovered ? 28 : 0)
+                }
             }
             .foregroundStyle(Color.token(.textPrimary, in: appearance))
             .modifier(TileGlass(isOn: false, isFocused: focused))
@@ -373,7 +389,7 @@ private struct SongTile: View {
         }
         // On both sides of play and pause.
         .overlay(alignment: .trailing) {
-            if !isGone {
+            if !isGone, isHovered {
                 HStack(spacing: 28) {
                     TileButton(name: "Previous song", symbol: "backward.fill") { songs.perform(.previous) }
                     TileButton(name: "Next song", symbol: "forward.fill") { songs.perform(.next) }
@@ -381,6 +397,7 @@ private struct SongTile: View {
                 .padding(.trailing, 12)
             }
         }
+        .onHover { isHovered = $0 }
         .task(id: song.cover) { cover = songs.model.cover(song) }
     }
 }

@@ -354,6 +354,8 @@ extension AppModel {
         guard let action = notice.action else { return }
         if action == .undo { return undoDelete() }
         openNotice(action)
+        // Starts in the background, whatever is open in the window.
+        if action == .startFocus { return endNotice(notice.id) }
         // A sheet or a question can be in the way. The notice then waits as well.
         if editor == .unsavedStyle {
             if leaving == (action == .update ? .settings : .github) { answered = notice.id }

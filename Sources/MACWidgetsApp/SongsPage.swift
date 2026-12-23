@@ -160,7 +160,7 @@ private struct SongTime: View {
     var body: some View {
         let lines = MusicLines.make(isOn: true, isUnavailable: false, isPlayerGone: false, song: song, at: .now)
         VStack(spacing: 5) {
-            if let fraction = lines.fraction { ProgressLine(fraction: fraction, isBreak: false) }
+            if let fraction = lines.fraction { ProgressLine(fraction: fraction) }
             HStack {
                 if let position = lines.position { Text(position); Spacer(minLength: 8) }
                 Text(lines.length ?? "")
