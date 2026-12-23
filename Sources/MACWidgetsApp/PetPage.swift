@@ -120,15 +120,15 @@ struct PetPage: View {
     private var hero: some View {
         TimelineView(.everyMinute) { _ in
             let status = NimbusStatus.make(pet, presence: model.nimbus, isFocusing: model.data.focusTimer.phase == .focus && !model.data.focusTimer.isPaused, at: model.date)
-            HStack(spacing: 20) {
+            HeroBlock {
                 NimbusPreview(look: pet.look, shape: pet.shape, action: activity, paused: !isSeen, reduced: reduceMotion, intensity: pet.intensity, saving: pet.batterySaving)
-                    .frame(width: 168, height: 168)
+                    .frame(width: 116, height: 116)
                     .opacity(status.isHidden ? 0.45 : 1)
                     .accessibilityElement(children: .ignore)
                     .accessibilityAddTraits(.isImage)
                     .accessibilityLabel(activity.map { "\(pet.name), \(PetGallery.name($0))" } ?? pet.name)
                 VStack(alignment: .leading, spacing: 6) {
-                    Text(status.headline).designType(.display).foregroundStyle(Color.token(.textPrimary, in: appearance)).fixedSize(horizontal: false, vertical: true)
+                    Text(status.headline).designType(.headline).foregroundStyle(Color.token(.textPrimary, in: appearance)).fixedSize(horizontal: false, vertical: true)
                         .accessibilityAddTraits(.isHeader)
                     QuietText(status.detail)
                     HStack(spacing: 8) {
@@ -145,7 +145,6 @@ struct PetPage: View {
                     }
                     .padding(.top, 6)
                 }
-                Spacer(minLength: 0)
             }
         }
     }

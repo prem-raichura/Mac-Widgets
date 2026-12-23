@@ -394,3 +394,32 @@ final class GitHubAccount {
         }
     }
 }
+
+/// What the app tells about the connection to GitHub (D-035).
+struct GitHubNews {
+    private var told: GitHubAccount.State?
+    private var isLost = false
+
+    /// The notices that are settled, and what to say. Nil when nothing changed.
+    mutating func next(_ state: GitHubAccount.State) -> (settled: [Notice.Action], notice: Notice?)? {
+        guard state != told else { return nil }
+        told = state
+        switch state {
+        case .needsAccess:
+            isLost = true
+            return ([.reconnect], Notice(text: "GitHub needs access again.", action: .github, stays: true))
+        case .needsReconnect:
+            isLost = true
+            return ([.github], Notice(text: "Your GitHub sign-in has ended.", action: .reconnect, stays: true))
+        case .connected:
+            // Not at every start, and not after the first sign-in: only when it had been lost.
+            defer { isLost = false }
+            return ([.github, .reconnect], isLost ? Notice(text: "GitHub is connected again.") : nil)
+        case .off:
+            isLost = false
+            return ([.github, .reconnect], nil)
+        case .waiting:
+            return ([.github, .reconnect], nil)
+        }
+    }
+}

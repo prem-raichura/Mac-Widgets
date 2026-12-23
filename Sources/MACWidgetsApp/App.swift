@@ -99,7 +99,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
     private var editor: EditorWindow?
 
     private var receivedLink = false
-    private var toldGitHub: GitHubAccount.State?, toldVersion: AppVersion?
+    private var gitHubNews = GitHubNews(), toldVersion: AppVersion?
 
     /// Before any link arrives: widget buttons that change something carry this Mac's key. Made once, after which
     /// the widgets draw again to get it.
@@ -164,6 +164,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
             switch action {
             case .github, .reconnect: model.show(.github)
             case .update: model.show(.settings, at: .update)
+            case .music: model.show(.music)
             case .startFocus:
                 if model.data.focusTimer.phase == .idle { focus.perform(.toggle) }
                 return
@@ -180,19 +181,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
         let state = withObservationTracking { gitHub.state } onChange: { [weak self] in
             Task { @MainActor in self?.followGitHub() }
         }
-        guard state != toldGitHub else { return }
-        toldGitHub = state
-        switch state {
-        case .needsAccess:
-            model.clearNotices(.reconnect)
-            model.say(Notice(text: "GitHub needs access again.", action: .github, stays: true))
-        case .needsReconnect:
-            model.clearNotices(.github)
-            model.say(Notice(text: "Your GitHub sign-in has ended.", action: .reconnect, stays: true))
-        case .off, .waiting, .connected:
-            model.clearNotices(.github)
-            model.clearNotices(.reconnect)
-        }
+        guard let news = gitHubNews.next(state) else { return }
+        news.settled.forEach(model.clearNotices)
+        if let notice = news.notice { model.say(notice) }
     }
 
     private static func notice(of version: AppVersion) -> Notice { Notice(text: "Version \(version.description) is ready.", action: .update, stays: true) }
@@ -258,24 +249,18 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
 
     // MARK: Updates
 
-    /// Asked for in the menu, so there is an answer in every case.
+    /// Asked for in the menu, so there is an answer in every case: in Settings, or as a notice while a sheet is open, which
+    /// nothing may lead away from.
     func checkForUpdates() async {
-        let alert = NSAlert()
-        switch await updates.check() {
-        case .available:
-            if showUpdate() { return }
-            alert.messageText = "A new version is ready"
-            alert.informativeText = "Finish what is open, then choose Update."
-        case .current:
-            alert.messageText = "You have the newest version"
-            alert.informativeText = "Version \(updates.current)"
-        case .failed:
-            alert.messageText = "Could not check for updates"
-            alert.informativeText = "GitHub could not be reached. Try again later."
+        guard model.isEditing else {
+            model.show(.settings, at: .updateCheck)
+            return openEditor()
         }
-        alert.addButton(withTitle: "Close")
-        NSApp.activate()
-        alert.runModal()
+        switch await updates.check() {
+        case .available: _ = showUpdate()
+        case .current: model.say(Notice(text: "You have the newest version, \(updates.current.description)."))
+        case .failed: model.say(Notice(text: "GitHub could not be reached. Try again later."))
+        }
     }
 
     /// A click opens what the notification is about: a page, or the line with the update command. The button of an

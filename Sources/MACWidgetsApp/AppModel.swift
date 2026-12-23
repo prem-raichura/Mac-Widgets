@@ -102,7 +102,7 @@ final class AppModel {
     }
 
     /// The place on a page that somebody came for.
-    enum PageTarget { case update, nimbusPrivacy }
+    enum PageTarget { case update, updateCheck, nimbusPrivacy }
     private(set) var target: PageTarget?
     /// The notice whose button somebody pressed while "Save your changes?" was still to be answered.
     @ObservationIgnored private var answered: Notice.ID?

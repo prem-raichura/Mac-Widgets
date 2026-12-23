@@ -5,7 +5,7 @@ import Foundation
 public struct Notice: Identifiable, Equatable, Sendable {
     /// The one thing somebody can do about it.
     public enum Action: String, Equatable, Sendable {
-        case undo, github, reconnect, update, startFocus
+        case undo, github, reconnect, update, startFocus, music
 
         public var title: String {
             switch self {
@@ -14,6 +14,7 @@ public struct Notice: Identifiable, Equatable, Sendable {
             case .reconnect: "Reconnect GitHub"
             case .update: "Update"
             case .startFocus: "Start focus"
+            case .music: "Open Music"
             }
         }
     }
@@ -130,10 +131,11 @@ public struct BubblePlace: Equatable, Sendable {
     public let tail: CGFloat
     public let isAbove: Bool
 
-    /// `body` is Nimbus. The bubble stays on the screen, and its tail still points at Nimbus.
-    public static func make(size: CGSize, body: CGRect, screen: CGRect, margin: CGFloat = 8, corner: CGFloat = 26) -> BubblePlace {
+    /// `body` is Nimbus. The bubble goes off to the right, its tail near its left end. It stays on the screen, and its tail
+    /// still points at Nimbus.
+    public static func make(size: CGSize, body: CGRect, screen: CGRect, margin: CGFloat = 8, corner: CGFloat = 26, lead: CGFloat = 40) -> BubblePlace {
         let isAbove = body.maxY + size.height <= screen.maxY || body.minY - size.height < screen.minY
-        let x = min(max(body.midX - size.width / 2, screen.minX + margin), screen.maxX - margin - size.width)
+        let x = min(max(body.midX - min(lead, size.width / 2), screen.minX + margin), screen.maxX - margin - size.width)
         let y = isAbove ? min(body.maxY, screen.maxY - size.height) : body.minY - size.height
         return BubblePlace(origin: CGPoint(x: x.rounded(), y: y.rounded()), tail: min(max(body.midX - x, corner), size.width - corner), isAbove: isAbove)
     }

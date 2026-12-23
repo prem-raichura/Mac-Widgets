@@ -171,6 +171,8 @@ final class SongWatcher {
     /// Goes up with every start and stop. Anything from an earlier run is late and does not count.
     @ObservationIgnored private var run = 0
     @ObservationIgnored private var failures = 0
+    /// macOS has let the app see what is playing since it was turned on.
+    @ObservationIgnored private var hasSeen = false
     @ObservationIgnored private var picture: (name: String, data: String)?
     /// The name of the picture that the current song shows.
     @ObservationIgnored private var coverName = ""
@@ -233,6 +235,7 @@ final class SongWatcher {
     private func begin() {
         isUnavailable = false
         failures = 0
+        hasSeen = false
         launch()
     }
 
@@ -250,6 +253,7 @@ final class SongWatcher {
         run += 1
         settling?.cancel()
         source.stop()
+        model.clearNotices(.music)
         unsettledSince = nil
         picture = nil
         waiting = nil
@@ -261,6 +265,8 @@ final class SongWatcher {
         guard canRetry, failures <= 3 else {
             isUnavailable = true
             settling?.cancel()
+            // A refusal at the start is only on the page, where somebody has just turned it on.
+            if hasSeen { model.say(Notice(text: "MAC Widgets cannot see what is playing.", action: .music, stays: true)) }
             return clear()
         }
         let pause = retry * failures
@@ -311,6 +317,7 @@ final class SongWatcher {
 
     private func accept(_ report: Report) {
         failures = 0
+        hasSeen = true
         unsettledSince = nil
         // When its player closes, the song played last stays, paused. A song from before a restart goes.
         guard let title = report.title, !title.isEmpty else { return song.map(rest) ?? clear() }

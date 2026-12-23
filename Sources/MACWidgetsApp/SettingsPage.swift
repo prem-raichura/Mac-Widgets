@@ -19,7 +19,7 @@ struct SettingsPage: View {
             Group {
                 RowCaption("General").padding(.top, -12)
                 LoginToggle()
-                SettingToggle("Run in background", isOn: binding(\.runsInBackground), note: "Without a window, the app leaves the Dock and stays in the menu bar.")
+                SettingToggle("Run in background", isOn: binding(\.runsInBackground), note: "Without a window, the app is only in the menu bar.")
             }
             .arrives(0)
             Group {
@@ -27,10 +27,10 @@ struct SettingsPage: View {
                 SettingRow("Look") {
                     CrystalSegmented("Look", selection: binding(\.appearance.scheme), options: AppearanceSettings.Scheme.allCases.map { ($0, $0.name) }).fixedSize()
                 }
-                SettingRow("Text size", note: "Widgets keep their size.") {
+                SettingRow("Text size") {
                     CrystalSegmented("Text size", selection: binding(\.appearance.textSize), options: [(.smaller, "Smaller"), (.standard, "Default"), (.larger, "Larger"), (.largest, "Largest")]).fixedSize()
                 }
-                SettingToggle("High-contrast glass", isOn: binding(\.appearance.highContrastGlass), note: "Solid surfaces with stronger text and edges.")
+                SettingToggle("High-contrast glass", isOn: binding(\.appearance.highContrastGlass))
             }
             .arrives(1)
             Group {
@@ -45,7 +45,7 @@ struct SettingsPage: View {
             .arrives(2)
             Group {
                 RowCaption("Privacy")
-                SettingRow("Your data", note: "Everything you add stays on this Mac. Once a day the app asks GitHub if there is a new version. You can turn this off below. If you connect GitHub, the app reads your activity. For weather, Open-Meteo gets the city you search for and its position.", isSpoken: true) {
+                SettingRow("Your data", note: "Everything you add stays on this Mac.", isSpoken: true) {
                     Button("Show in Finder") { NSWorkspace.shared.activateFileViewerSelecting([Store().fileURL]) }.crystalButton(.secondary, small: true)
                 }
                 SettingRow("Accessibility access, \(model.data.pet.seesSystem ? "on" : "off")", note: "Only Nimbus can use it, to find the Dock and the text cursor. Text is never read.") {
@@ -72,11 +72,12 @@ struct SettingsPage: View {
             }
             .arrives(5)
         }
-        // Somebody came for the new version, which is far down.
+        // Somebody came for the new version, which is far down, or asked in the menu whether there is one.
         .task(id: model.target) {
-            guard model.target == .update, (try? await Task.sleep(for: .milliseconds(80))) != nil else { return }
+            guard let target = model.target, [.update, .updateCheck].contains(target), (try? await Task.sleep(for: .milliseconds(80))) != nil else { return }
             scroll?.scrollTo(Self.updates, anchor: .top)
-            model.takeTarget(.update)
+            model.takeTarget(target)
+            if target == .updateCheck { check() }
         }
     }
 
