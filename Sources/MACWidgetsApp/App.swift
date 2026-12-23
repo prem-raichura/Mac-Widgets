@@ -249,8 +249,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
 
     // MARK: Updates
 
-    /// Asked for in the menu, so there is an answer in every case: in Settings, or as a notice while a sheet is open, which
-    /// nothing may lead away from.
+    /// Asked for in the menu, so there is an answer in every case: in Settings, or, while a sheet is open that nothing may
+    /// lead away from, by Nimbus. Without Nimbus the sheet would cover it, so then it is an alert.
     func checkForUpdates() async {
         guard model.isEditing else {
             model.show(.settings, at: .updateCheck)
@@ -258,9 +258,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
         }
         switch await updates.check() {
         case .available: _ = showUpdate()
-        case .current: model.say(Notice(text: "You have the newest version, \(updates.current.description)."))
-        case .failed: model.say(Notice(text: "GitHub could not be reached. Try again later."))
+        case .current: answer("You have the newest version", "Version \(updates.current)")
+        case .failed: answer("Could not check for updates", "GitHub could not be reached. Try again later.")
         }
+    }
+
+    private func answer(_ title: String, _ text: String) {
+        if model.nimbus.speaks { model.say(Notice(text: "\(title). \(text)")) } else { AppModel.showAlert(title, text) }
     }
 
     /// A click opens what the notification is about: a page, or the line with the update command. The button of an

@@ -16,11 +16,12 @@ All notable changes to MAC Widgets. Versions follow [Semantic Versioning](https:
 
 ### Changed
 
-- A new icon, and a new mark in the menu bar. Its small companion grows and turns peach while something waits for you.
+- A new icon, and a new mark in the menu bar, in dusk blue and peach. A second peach dot appears at its lower right while something waits for you.
 - Work and Vibe are gone. Songs is now Music, Pet is Nimbus, and Widget Studio is the Widgets page. Command-comma now opens Settings.
 - Widgets look like crystal glass, with bold, rounded numbers. Greetings and the words of a sentence are written by hand. A typeface, photo or colour that you chose stays.
 - Now playing starts as crystal glass too, and says whether the song is playing or paused. For the colour of the cover, choose **Cover** under **Background** on the Widgets page.
-- **Automatic** in Themes also shows the festivals on their days. You choose which ones in **Options**.
+- **Automatic** in Themes also shows the festivals on their days. Choose which ones in the strip, or turn them all off in **Options**.
+- A new date goes to its place by day. Widgets that show the first dates follow; **Study days** keeps the date it had.
 - The pictures of the themes and the colours of the widgets are calmer.
 - Widgets have clearer names: Goal 1 is now Date 1, Goal Heatmap is Date heatmap, Goal list is Date list, Number goal is Number and Weekly Deadlines is Next 7 days. Widgets on your desktop stay as they are.
 - The menu bar panel has tiles for up to six habits and numbers, Focus, the theme and the song. Its other switches moved: Run in background is in Settings, and where a theme shows is in Themes › Options.

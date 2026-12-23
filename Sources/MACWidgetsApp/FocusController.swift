@@ -8,20 +8,20 @@ import UserNotifications
 final class FocusController {
     @ObservationIgnored private let model: AppModel
     @ObservationIgnored private let now: @MainActor () -> Date
-    @ObservationIgnored private let notify: @MainActor (FocusTimer.Event, FocusSettings) -> Void
+    @ObservationIgnored private let notify: @MainActor (FocusTimer.Event, FocusSettings, _ toldWin: Bool) -> Void
     @ObservationIgnored private let sleep: @MainActor (Date) async throws -> Void
     @ObservationIgnored private let askToNotify: @MainActor () -> Void
     @ObservationIgnored private var waiting: Task<Void, Never>?
 
     init(model: AppModel, now: @escaping @MainActor () -> Date = { .now },
-         notify: (@MainActor (FocusTimer.Event, FocusSettings) -> Void)? = nil,
+         notify: (@MainActor (FocusTimer.Event, FocusSettings, _ toldWin: Bool) -> Void)? = nil,
          sleep: @escaping @MainActor (Date) async throws -> Void = { try await Task.sleep(for: .seconds(max(0, $0.timeIntervalSinceNow))) },
          askToNotify: @escaping @MainActor () -> Void = {
              Task { _ = try? await UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound]) }
          }) {
         self.model = model
         self.now = now
-        self.notify = notify ?? { [weak model] event, settings in if let model { Self.tell(event, settings: settings, model: model) } }
+        self.notify = notify ?? { [weak model] event, settings, toldWin in if let model { Self.tell(event, settings: settings, model: model, toldWin: toldWin) } }
         self.sleep = sleep
         self.askToNotify = askToNotify
     }
@@ -60,10 +60,12 @@ final class FocusController {
 
     func settle() {
         var events: [FocusTimer.Event] = []
-        let date = now()
+        let date = now(), before = model.notices.quick?.id
         // Only what was saved happened. Otherwise the same end would be told again and again.
         let saved = model.update(quietly: true) { events = $0.settleFocus(at: date) }
-        if saved { events.forEach { notify($0, model.data.focusSettings) } }
+        // A goal reached or a finished round has just been celebrated. That says that the session is over.
+        let toldWin = model.notices.quick.map { $0.id != before } == true && model.noticeIsSeen
+        if saved { events.forEach { notify($0, model.data.focusSettings, toldWin) } }
         schedule(isRetry: !saved)
     }
 
@@ -80,18 +82,18 @@ final class FocusController {
     }
 
     /// Nimbus says it, or the window. macOS does when neither can be seen, so that nothing is told twice (D-035).
-    static func tell(_ event: FocusTimer.Event, settings: FocusSettings, model: AppModel,
+    static func tell(_ event: FocusTimer.Event, settings: FocusSettings, model: AppModel, toldWin: Bool = false,
                      post: @MainActor (_ title: String, _ body: String) -> Void = FocusController.post, ring: @MainActor () -> Void = { NSSound(named: "Glass")?.play() }) {
         // The break is over as well when the Mac slept through both.
         guard settings.notifies, event == .restDone || model.data.focusTimer.phase == .rest else { return }
-        let (what, next) = FocusLines.ending(event, settings)
-        let notice = Notice(text: "\(what). \(next)", action: event == .restDone ? .startFocus : nil, stays: event == .restDone)
-        let isSeen = NoticePlace.of(notice, nimbusSpeaks: model.nimbus.speaks, windowIsSeen: model.windowIsSeen) != .menuBar
-        if isSeen { ring() } else { post(what, next) }
-        // The last session of a round is celebrated already.
-        let done = model.data.focusTimer.rounds(on: Day(model.date))
-        let endsRound = event == .focusDone && done > 0 && done % settings.sessionsPerRound == 0
-        if event == .restDone || isSeen && !endsRound { model.say(notice) }
+        func words(_ event: FocusTimer.Event) -> String { let (what, next) = FocusLines.ending(event, settings); return "\(what). \(next)" }
+        let notice = Notice(text: words(event), action: event == .restDone ? .startFocus : nil, stays: event == .restDone)
+        // A sheet covers what the window would say.
+        let isSeen = NoticePlace.of(notice, nimbusSpeaks: model.nimbus.speaks, windowIsSeen: model.windowIsSeen && !model.isEditing) != .menuBar
+        if isSeen { ring() } else { let (what, next) = FocusLines.ending(event, settings); post(what, next) }
+        // Nobody saw the end of the session while the display was off. By now it is old news.
+        if event == .restDone, let old = model.notices.quick, old.text == words(.focusDone) { model.endNotice(old.id) }
+        if event == .restDone || isSeen && !toldWin { model.say(notice) }
     }
 
     private static func post(_ title: String, _ body: String) {

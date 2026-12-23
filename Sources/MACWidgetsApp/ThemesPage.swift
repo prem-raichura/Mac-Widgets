@@ -45,10 +45,20 @@ struct ThemesPage: View {
         HStack(spacing: 8) {
             Text(header.title).designType(.title).foregroundStyle(Color.token(.textPrimary, in: appearance)).lineLimit(1).accessibilityAddTraits(.isHeader)
             Spacer(minLength: 12)
-            Button(header.action.title) { act(header.action) }
-                .crystalButton(header.action.leads ? .primary : .secondary, small: true)
-                .disabled(header.action == .inUse)
-                .focused($focus, equals: .action)
+            if header.action == .inUse {
+                // A state and not a button: a faded one could not be read.
+                HStack(spacing: 5) {
+                    Image(systemName: "checkmark").fontWeight(.bold).accessibilityHidden(true)
+                    Text(header.action.title)
+                }
+                .designType(.chip).foregroundStyle(Color(SidebarLook.look(in: appearance).selectedText))
+                .padding(.horizontal, 12).frame(minHeight: 28)
+                .background(Color.token(.brandBlue, in: appearance).opacity(0.14), in: Capsule())
+            } else {
+                Button(header.action.title) { act(header.action) }
+                    .crystalButton(header.action.leads ? .primary : .secondary, small: true)
+                    .focused($focus, equals: .action)
+            }
             Button("Automatic") { toggleAutomatic() }
                 .crystalButton(vibe.theme == .automatic ? .primary : .secondary, small: true)
                 .focused($focus, equals: .automatic)
@@ -68,7 +78,7 @@ struct ThemesPage: View {
         case .use:
             let theme = shown
             guard model.update({ $0.studio.vibe.theme = theme }) else { return }
-            // "In use" cannot be pressed, and so cannot keep the keyboard.
+            // "In use" is no button, and so cannot keep the keyboard.
             if focus == .action { focus = .strip }
             model.say(Notice(text: "Theme changed."))
         case .inUse: break

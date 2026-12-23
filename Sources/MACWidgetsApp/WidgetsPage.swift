@@ -30,7 +30,7 @@ struct WidgetsPage: View {
         .frame(maxWidth: .infinity)
         .task(id: draft.look.photo) { draft.photo = draft.look.photo.flatMap { draft.imports[$0] }.flatMap(BackgroundPhoto.decode) ?? model.photo(draft.look.photo) }
         .onChange(of: draft.kind) { showsTomorrow = false; draft.photoProblem = nil }
-        .onDisappear { draft.tool = nil }
+        .onDisappear { draft.tool = nil; draft.photoProblem = nil }
     }
 
     // MARK: The top
@@ -106,6 +106,8 @@ struct WidgetsPage: View {
         return (tomorrow ? today.adding(1) : today).startOfDay(calendar: calendar)
     }
 
+    private var standing: String? { showsSample ? "Sample data" : showsTomorrow ? "Tomorrow" : draft.isChanged ? "Save to use your changes on the desktop." : nil }
+
     private var stage: some View {
         let kind = draft.kind, family = draft.family
         return VStack(spacing: 14) {
@@ -122,7 +124,7 @@ struct WidgetsPage: View {
                 .accessibilityElement(children: .combine)
                 .accessibilityLabel("Preview of \(kind.name)")
             // Its line stays free, so that nothing jumps when there is something to say.
-            Text(showsSample ? "Sample data" : showsTomorrow ? "Tomorrow" : draft.isChanged ? "Save to use your changes on the desktop." : " ")
+            Text(standing ?? " ").accessibilityHidden(standing == nil)
                 .designType(.callout).foregroundStyle(Color.token(.textSecondary, in: appearance))
         }
         .padding(.vertical, 18)
@@ -149,6 +151,13 @@ struct StudioDock: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.pageMargin) private var margin
 
+    /// What of the stage can lie under the glass, when it is not as light or as dark as the window. The glass is then thick
+    /// enough for its words.
+    private var backdrop: RGBA? {
+        let isPicture = model.style.look.background != .plain, isDark = isPicture || DesktopColours.scheme(model.data.appearance.scheme, own: appearance.dark ? .dark : .light, macIsDark: MacColours.shared.isDark) == .dark
+        return isDark == appearance.dark ? nil : RGBA(hex: isDark ? 0x000000 : 0xFFFFFF)
+    }
+
     var body: some View {
         let draft = model.style, tools = StudioTool.tools(for: draft.kind), motion: Animation? = reduceMotion ? nil : .token(.pop, lowPower: appearance.lowPower)
         VStack(spacing: 10) {
@@ -161,6 +170,8 @@ struct StudioDock: View {
         }
         .frame(maxWidth: .infinity)
         .padding(.horizontal, margin).padding(.bottom, 18)
+        .environment(\.designBackdrop, backdrop)
+        .onGeometryChange(for: Double.self) { $0.size.height } action: { draft.dockHeight = $0 }
         // Esc closes the panel, also without keyboard navigation, when no button can have the keyboard.
         .background {
             if draft.tool != nil {
@@ -178,8 +189,10 @@ private struct StudioToolbar: View {
 
     var body: some View {
         ViewThatFits(in: .horizontal) {
-            row
-            ScrollView(.horizontal) { row }.scrollIndicators(.never)
+            row(side: 12)
+            // With larger text, closer together before anything is out of sight.
+            row(side: 6)
+            ScrollView(.horizontal) { row(side: 6) }.scrollIndicators(.never)
         }
         .glass(.floating, cornerRadius: RadiusToken.pill.rawValue)
         .elevation(.e4)
@@ -187,14 +200,15 @@ private struct StudioToolbar: View {
         .accessibilityLabel("Style")
     }
 
-    private var row: some View {
-        HStack(spacing: 4) { ForEach(tools) { tool in ToolButton(title: tool.title, isOpen: tool == open) { press(tool) } } }.padding(5)
+    private func row(side: Double) -> some View {
+        HStack(spacing: 4) { ForEach(tools) { tool in ToolButton(title: tool.title, isOpen: tool == open, side: side) { press(tool) } } }.padding(5)
     }
 }
 
 private struct ToolButton: View {
     let title: String
     let isOpen: Bool
+    let side: Double
     let action: () -> Void
     @State private var hovering = false
     @FocusState private var focused: Bool
@@ -204,7 +218,7 @@ private struct ToolButton: View {
         let look = ButtonLook.button(.primary, .normal, in: appearance)
         Button(action: action) {
             Text(title).designType(.button).foregroundStyle(isOpen ? Color(look.text) : Color.token(.textPrimary, in: appearance)).lineLimit(1).fixedSize()
-                .padding(.horizontal, 12).frame(minHeight: 28)
+                .padding(.horizontal, side).frame(minHeight: 28)
                 .background {
                     if isOpen {
                         Capsule().fill(LinearGradient(colors: [Color(look.top), Color(look.bottom)], startPoint: .top, endPoint: .bottom))

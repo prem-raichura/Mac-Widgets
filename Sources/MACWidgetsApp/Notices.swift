@@ -23,7 +23,8 @@ struct NoticeHost: ViewModifier {
                         .transition(reduceMotion ? .opacity : .offset(y: 16).combined(with: .opacity))
                 }
             }
-            .padding(.bottom, 20)
+            // On the Widgets page the tools are there.
+            .padding(.bottom, model.page == .widgets ? max(20, model.style.dockHeight + 10) : 20)
             .animation(shown == nil && !reduceMotion ? .designExit : .token(.pop, lowPower: appearance.lowPower, reduceMotion: reduceMotion), value: shown)
             .onChange(of: model.notice) { hovering = false }
         }

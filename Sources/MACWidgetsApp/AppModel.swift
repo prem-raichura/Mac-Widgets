@@ -315,7 +315,7 @@ final class AppModel {
         }
     }
 
-    private static func showAlert(_ title: String, _ text: String) {
+    static func showAlert(_ title: String, _ text: String) {
         NSApp.activate()
         let alert = NSAlert()
         alert.messageText = title
@@ -330,6 +330,8 @@ extension AppModel {
     /// The one that shows now.
     var notice: Notice? { notices.shown }
     var noticePlace: NoticePlace? { notice.map { .of($0, nimbusSpeaks: nimbus.speaks, windowIsSeen: windowIsSeen) } }
+    /// Whether somebody who looks can read it now. A sheet covers those of the window.
+    var noticeIsSeen: Bool { noticePlace == .nimbus || noticePlace == .window && !isEditing }
     /// The menu bar icon then has a dot.
     var hasUnseenNotice: Bool { notice.map { noticePlace == .menuBar && !seenInMenuBar.contains($0.id) } ?? false }
 
@@ -358,7 +360,8 @@ extension AppModel {
         if action == .startFocus { return endNotice(notice.id) }
         // A sheet or a question can be in the way. The notice then waits as well.
         if editor == .unsavedStyle {
-            if leaving == (action == .update ? .settings : .github) { answered = notice.id }
+            let page: AppPage = switch action { case .update: .settings; case .music: .music; default: .github }
+            if leaving == page { answered = notice.id }
         } else if !isEditing {
             endNotice(notice.id)
         }

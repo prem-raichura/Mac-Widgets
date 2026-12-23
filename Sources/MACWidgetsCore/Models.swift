@@ -72,14 +72,13 @@ extension [DateGoal] {
     }
 
     /// Puts a new date, or one whose day has changed, in front of the first that comes after it. The others keep the order
-    /// that somebody gave them.
+    /// that somebody gave them. A date that has passed says nothing about where one to come belongs: the first to pass
+    /// still stands on top.
     public mutating func place(_ goal: DateGoal, on today: Day) {
         removeAll { $0.id == goal.id }
-        let next = firstIndex { other in
-            if (goal.target >= today) != (other.target >= today) { return goal.target >= today }
-            return goal.target >= today ? goal.target < other.target : goal.target > other.target
-        }
-        insert(goal, at: next ?? count)
+        let isAhead = goal.target >= today
+        let next = firstIndex { ($0.target >= today) == isAhead && (isAhead ? goal.target < $0.target : goal.target > $0.target) }
+        insert(goal, at: next ?? (isAhead ? lastIndex { $0.target >= today }.map { $0 + 1 } ?? 0 : count))
     }
 }
 

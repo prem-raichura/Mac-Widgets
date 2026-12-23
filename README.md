@@ -62,7 +62,7 @@ git clone https://github.com/prem-raichura/Mac-Widgets.git && cd Mac-Widgets && 
 
 ## Get started
 
-1. Open **MAC Widgets** and click **Add** for a date, a number, a habit or a milestone.
+1. Open **MAC Widgets**, choose **Dates**, **Numbers**, **Habits** or **Milestones** in the sidebar and click **Add**.
 2. Right-click the desktop, choose **Edit Widgets** and search for **MAC Widgets**.
 3. Drag the widgets you like onto the desktop.
 
@@ -78,7 +78,7 @@ Open **Themes**, choose a picture in the strip and click **Use**. **Sky** has tw
 
 **Retro** offers Vinyl, Cassette and Pixel; while one shows, the Now playing cover matches it: a record label, a cassette label or big pixels.
 
-**Festivals** (on with Automatic, otherwise off until you turn them on) shows Christmas, New Year, Diwali, Holi, Ganesh Chaturthi, Navratri and Raksha Bandhan on their days, then returns to your own theme. Choose one in the strip and click **Show on its days**, or turn them on together with **Options › Festivals on their days**. Dates that move every year are built in to 2035, for New Delhi.
+**Festivals** (off until you turn them on or press **Automatic**, and then on until you turn them off in **Options**) shows Christmas, New Year, Diwali, Holi, Ganesh Chaturthi, Navratri and Raksha Bandhan on their days, then returns to your own theme. Choose one in the strip and click **Show on its days**, or turn them on together with **Options › Festivals on their days**. Dates that move every year are built in to 2035, for New Delhi.
 
 **Options › Show it** sets where the theme appears. Widgets with a style of their own keep it. The screen saver shows the last picture chosen on the **Lock screen** page, at first Starry night. Turn on **In the screen saver** to see your theme there instead. Your lock screen widgets show on the screen saver too. **As wallpaper** covers your wallpaper while the app runs and leaves the original in place.
 

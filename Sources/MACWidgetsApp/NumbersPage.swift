@@ -36,7 +36,7 @@ private struct Counter: View {
                 .onTapGesture {}   // At 0 a click would go through to the row and open it.
             // As wide as at the target, so that the buttons stay where they are.
             CrystalChip(chip.text, tone: chip.tone, widest: "\(goal.target.short) of \(goal.target.short)").accessibilityHidden(true)
-                .contentTransition(.numericText(value: goal.current))
+                .contentTransition(reduceMotion ? .opacity : .numericText(value: goal.current))
                 .animation(.token(.pop, lowPower: appearance.lowPower, reduceMotion: reduceMotion), value: goal.current)
             Button { add(1) } label: { Image(systemName: "plus") }.crystalButton(.icon).accessibilityLabel("Add 1 to \(goal.title)")
         }

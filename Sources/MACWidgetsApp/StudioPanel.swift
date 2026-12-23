@@ -36,8 +36,8 @@ struct StudioPanel: View {
         VStack(alignment: .leading, spacing: 10) {
             Text(tool.title).designType(.caption).foregroundStyle(Color.token(.textSecondary, in: appearance)).accessibilityAddTraits(.isHeader)
             // The room around it is for the rings of what has the keyboard.
-            HugHeight { ScrollView { VStack(alignment: .leading, spacing: 10) { content }.frame(maxWidth: .infinity, alignment: .leading).padding(5) }.scrollBounceBehavior(.basedOnSize) }
-                .frame(maxHeight: 330).padding(-5)
+            HugHeight { ScrollView { VStack(alignment: .leading, spacing: 10) { content }.frame(maxWidth: .infinity, alignment: .leading).padding(5) }.scrollBounceBehavior(.basedOnSize).frame(maxHeight: 330) }
+                .padding(-5)
         }
         .padding(14)
         .frame(width: 380, alignment: .leading)
@@ -56,7 +56,7 @@ struct StudioPanel: View {
             CrystalSegmented("Weight", selection: look(\.weight), options: WidgetLook.Weight.allCases.map { ($0, $0.rawValue.capitalized) })
         case .colour: HStack(spacing: 10) { ForEach(WidgetLook.Accent.allCases, id: \.self) { colour($0) } }
         case .background: background
-        case .dim: if draft.look.background == .plain { QuietText("Crystal stays bright, so that its words are clear. Choose another background to dim it.") } else { dim }
+        case .dim: if draft.look.background == .plain { QuietText("Crystal cannot be dimmed. Choose another background to dim it.") } else { dim }
         case .spacing:
             slider("Margin", look(\.margin), WidgetLook.marginRange)
             if draft.kind.hasCells {
@@ -77,8 +77,11 @@ struct StudioPanel: View {
     }
 
     /// A photo is always dark enough for white words. The others are by themselves, and can only get darker.
-    private var dim: some View {
-        draft.look.background == .photo ? slider("Dim", look(\.dim), WidgetLook.dimmingRange) : slider("Dim", look(\.shade), WidgetLook.shadeRange)
+    @ViewBuilder private var dim: some View {
+        if draft.look.background == .photo { slider("Dim", look(\.dim), WidgetLook.dimmingRange) } else { slider("Dim", look(\.shade), WidgetLook.shadeRange) }
+        // The stage shows crystal then, which does not change.
+        if draft.look.background == .theme, draft.settings.vibe.theme(on: model.today) == .none { QuietText("No theme shows today. You see this when one does.") }
+        if draft.look.background == .cover { QuietText("You see this while a song is there.") }
     }
 
     @ViewBuilder private var background: some View {
@@ -112,7 +115,7 @@ struct StudioPanel: View {
         case .theme: draft.settings.vibe.shows(.widgets)
         case .plain, .gradient, .cover: true
         }
-        wanted = isReady ? nil : surface
+        wanted = isReady || surface == draft.look.background ? nil : surface
         if isReady { draft.look.background = surface }
     }
 

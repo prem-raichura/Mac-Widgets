@@ -154,11 +154,6 @@ public struct VibeSettings: Codable, Equatable, Sendable {
         if enabled { setAllFestivals(true) }
     }
 
-    /// Puts a theme on, Automatic with all that belongs to it.
-    public mutating func use(_ new: VibeTheme, on day: Day) {
-        if new == .automatic { setAutomatic(true, on: day) } else { theme = new }
-    }
-
     /// Whether a place can show a theme at all (with Festivals on, also on festival days only).
     public func shows(_ place: Place) -> Bool { (theme != .none || festivals) && places.contains(place) }
 

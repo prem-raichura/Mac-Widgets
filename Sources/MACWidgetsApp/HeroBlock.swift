@@ -98,6 +98,8 @@ struct LiveLineView: View {
         // On a red ground, red words would be too faint.
         .foregroundStyle(Color.token(.textPrimary, in: appearance))
         .accessibilityElement(children: .combine)
+        // These pages have no title of their own.
+        .accessibilityAddTraits(inHero ? .isHeader : [])
     }
 
     /// Somebody has to let the app in again. Its button is as red as the line.

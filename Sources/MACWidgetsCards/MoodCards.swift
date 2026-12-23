@@ -102,7 +102,7 @@ struct MoodsCard: View {
             ForEach(MoodLevel.allCases) { level in
                 HStack(spacing: 4) {
                     RoundedRectangle(cornerRadius: 2).fill(fill(level, isFuture: false)).frame(width: 8, height: 8)
-                    Text("\(level.name) \(counts[level] ?? 0)").smallPrint(10).monospacedDigit().foregroundStyle(.quiet)
+                    Text("\(level.name) \(counts[level] ?? 0)").smallPrint(10).monospacedDigit().lineLimit(1).minimumScaleFactor(0.7).foregroundStyle(.quiet)
                 }
             }
         }

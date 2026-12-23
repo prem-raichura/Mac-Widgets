@@ -57,7 +57,8 @@ public struct NoticeBoard: Equatable, Sendable {
     public mutating func add(_ notice: Notice) {
         if notice.stays {
             waiting.removeAll { $0.action == notice.action }
-            waiting.append(notice)
+            // The end of a break is only worth something now.
+            waiting.insert(notice, at: notice.action == .startFocus ? 0 : waiting.endIndex)
         } else if notice.isGoodNews, quick?.canUndo == true {
             next = notice
         } else {

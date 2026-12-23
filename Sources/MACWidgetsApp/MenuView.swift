@@ -89,7 +89,7 @@ struct MenuView: View {
     }
 
     private func place(_ tiles: [Tile], _ index: Int) -> some View {
-        tile(tiles[index])
+        tile(tiles[index], isFocused: focused == index)
             .focused($focused, equals: index)
             .onKeyPress(.leftArrow) { move(tiles, by: (-1, 0)) }
             .onKeyPress(.rightArrow) { move(tiles, by: (1, 0)) }
@@ -105,12 +105,12 @@ struct MenuView: View {
 
     // MARK: Tiles
 
-    @ViewBuilder private func tile(_ tile: Tile) -> some View {
+    @ViewBuilder private func tile(_ tile: Tile, isFocused: Bool) -> some View {
         switch tile {
         case .habit(let habit):
             let today = model.today, isDone = habit.doneDays.contains(today)
             MenuTile(title: habit.title, state: isDone ? "Done" : "Not yet", isOn: isDone, spoken: isDone ? "Done" : "Not done") { model.toggle(habit.id, shownAsToday: today) }
-        case .focus: focusTile
+        case .focus: focusTile(isFocused: isFocused)
         case .number(let goal): NumberTile(goal: goal, model: model)
         case .theme:
             let vibe = model.data.studio.vibe, now = vibe.theme(on: model.today)
@@ -123,14 +123,14 @@ struct MenuView: View {
                 .help("Open Themes")
             } else {
                 let state = vibe.theme == .automatic ? "Automatic, \(now.name)" : vibe.theme == .none ? "No theme" : vibe.theme.name
-                MenuTile(title: "Theme", state: state, isOn: false, spoken: state) { model.update { $0.studio.vibe.use(ThemeShelf.next(after: vibe.theme), on: model.today) } }
+                MenuTile(title: "Theme", state: state, isOn: false, spoken: state) { model.update { $0.studio.vibe.theme = ThemeShelf.next(after: vibe.theme) } }
                     .help("Next theme")
             }
         case .song(let song): SongTile(song: song, songs: songs)
         }
     }
 
-    private var focusTile: some View {
+    private func focusTile(isFocused: Bool) -> some View {
         let data = model.data
         return TimelineView(CountdownSchedule(end: data.focusTimer.endsAt)) { _ in
             let timer = data.focusTimer.settled(at: model.date, settings: data.focusSettings), runs = timer.phase != .idle && !timer.isPaused
@@ -141,7 +141,7 @@ struct MenuView: View {
             MenuTile(title: timer.phase == .rest ? "Break" : "Focus", state: state, isOn: runs, spoken: state, room: timer.phase == .idle ? 0 : 32) { focus?.perform(.toggle) }
                 .help(timer.phase == .idle ? "Start focus" : timer.isPaused ? "Resume" : "Pause")
                 .accessibilityActions { if timer.phase != .idle { Button(end.name) { focus?.perform(end.action) } } }
-                .modifier(ShowsUnderThePointer {
+                .modifier(ShowsUnderThePointer(isFocused: isFocused) {
                     if timer.phase != .idle { TileButton(name: end.name, symbol: end.symbol, isOn: runs) { focus?.perform(end.action) }.padding(.trailing, 8) }
                 })
         }
@@ -238,16 +238,20 @@ private struct MenuTile: View {
     }
 }
 
-/// Buttons of a tile that only the pointer needs. The keyboard and VoiceOver have them as actions of the tile.
+/// Buttons of a tile, under the pointer or while the tile has the keyboard. VoiceOver has them as actions of the tile.
 private struct ShowsUnderThePointer<Extra: View>: ViewModifier {
-    @ViewBuilder let extra: Extra
+    let isFocused: Bool
+    let extra: Extra
     @State private var isHovered = false
 
-    init(@ViewBuilder _ extra: () -> Extra) { self.extra = extra() }
+    init(isFocused: Bool, @ViewBuilder _ extra: () -> Extra) {
+        self.isFocused = isFocused
+        self.extra = extra()
+    }
 
     func body(content: Content) -> some View {
         content
-            .overlay(alignment: .trailing) { extra.opacity(isHovered ? 1 : 0).allowsHitTesting(isHovered) }
+            .overlay(alignment: .trailing) { extra.opacity(isHovered || isFocused ? 1 : 0).allowsHitTesting(isHovered || isFocused) }
             .onHover { isHovered = $0 }
     }
 }
@@ -357,7 +361,7 @@ private struct SongTile: View {
     @Environment(\.designAppearance) private var appearance
 
     var body: some View {
-        let isGone = songs.isPlayerGone, artist = song.artist ?? ""
+        let isGone = songs.isPlayerGone, artist = song.artist ?? "", showsAll = isHovered || focused
         // Buttons that do nothing need a reason.
         let state = isGone ? "Playback ended." : artist.isEmpty ? (song.isPlaying ? "Playing" : "Paused") : artist
         Button { songs.perform(.playPause) } label: {
@@ -369,8 +373,8 @@ private struct SongTile: View {
                 }
                 Spacer(minLength: 0)
                 // Only a paused song says at rest what a click does.
-                if !isGone, isHovered || !song.isPlaying {
-                    Image(systemName: song.isPlaying ? "pause.fill" : "play.fill").font(.system(size: 14)).frame(width: 28).padding(.leading, isHovered ? 28 : 0).padding(.trailing, isHovered ? 28 : 0)
+                if !isGone, showsAll || !song.isPlaying {
+                    Image(systemName: song.isPlaying ? "pause.fill" : "play.fill").font(.system(size: 14)).frame(width: 28).padding(.leading, showsAll ? 28 : 0).padding(.trailing, showsAll ? 28 : 0)
                 }
             }
             .foregroundStyle(Color.token(.textPrimary, in: appearance))
@@ -389,7 +393,7 @@ private struct SongTile: View {
         }
         // On both sides of play and pause.
         .overlay(alignment: .trailing) {
-            if !isGone, isHovered {
+            if !isGone, showsAll {
                 HStack(spacing: 28) {
                     TileButton(name: "Previous song", symbol: "backward.fill") { songs.perform(.previous) }
                     TileButton(name: "Next song", symbol: "forward.fill") { songs.perform(.next) }

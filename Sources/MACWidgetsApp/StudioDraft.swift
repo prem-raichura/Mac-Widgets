@@ -20,6 +20,8 @@ final class StudioDraft {
     /// The photo of the look, once it has been read.
     var photo: CGImage?
     var photoProblem: String?
+    /// How much of the window's lower edge the tools take.
+    var dockHeight = 0.0
 
     var isChanged: Bool { settings != opened }
     var family: WidgetFamily { kind.sizes.contains(size) ? size : kind.sizes[0] }

@@ -78,6 +78,8 @@ struct TodayView: View {
         HStack(spacing: 10) {
             // The invitation has the first button of an empty page.
             Button(Self.focusButton(model)) { Self.openFocus(model, focus) }.crystalButton(Self.page(model).invites ? .secondary : .primary)
+                // The invitation is gone once something was added.
+                .takesFocusBack(model, as: .add)
             if let words = weather?.weather?.words(at: model.date, for: model.data.weather.place) {
                 ChipButton(help: "Open Weather", action: { model.show(.weather) }) { CrystalChip(words, tone: .peach) }
                     .accessibilityLabel("Weather, \(words)")
