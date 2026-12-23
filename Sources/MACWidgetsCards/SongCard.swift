@@ -63,9 +63,13 @@ struct SongCard: View {
             HStack(spacing: 16) {
                 SongCover(picture: entry.cover, side: 132, style: coverStyle)
                 VStack(alignment: .leading, spacing: 0) {
-                    if let player = song.player { Caption(player) }
+                    HStack(alignment: .firstTextBaseline, spacing: 8) {
+                        state(isPlaying, size: 13)
+                        Spacer(minLength: 0)
+                        if let player = song.player { Caption(player) }
+                    }
                     Spacer(minLength: 2)
-                    names(song, lines: 2, size: 16)
+                    names(song, lines: 2, size: 15)
                     SongBar(song: song, isPlaying: isPlaying, isInApp: isInApp, date: entry.date).padding(.vertical, 9)
                     if hasButtons { buttons(isPlaying, size: 17) }
                 }
@@ -74,8 +78,9 @@ struct SongCard: View {
             .widgetURL(DeepLink.vibe(.songs).url)
         default:
             VStack(spacing: 0) {
-                SongCover(picture: entry.cover, side: 176, style: coverStyle)
+                SongCover(picture: entry.cover, side: 160, style: coverStyle)
                 Spacer(minLength: 8)
+                state(isPlaying, size: 15)
                 VStack(spacing: 3) { names(song, lines: 1, size: 18) }.multilineTextAlignment(.center)
                 SongBar(song: song, isPlaying: isPlaying, isInApp: isInApp, date: entry.date).padding(.vertical, 12)
                 if hasButtons { buttons(isPlaying, size: 22) }
@@ -86,8 +91,12 @@ struct SongCard: View {
         }
     }
 
+    private func state(_ isPlaying: Bool, size: CGFloat) -> some View {
+        Text(isPlaying ? "Playing" : "Paused").cardFont(size, emphasis: true, script: true).lineLimit(1).fixedSize()
+    }
+
     @ViewBuilder private func names(_ song: Song, lines: Int, size: CGFloat) -> some View {
-        Text(song.title).cardFont(size, emphasis: true).lineLimit(lines).minimumScaleFactor(0.85)
+        Text(song.title).cardFont(size, isFigure: true).lineLimit(lines).minimumScaleFactor(0.85)
         if let artist = song.artist { Caption(artist).padding(.top, 2) }
     }
 
@@ -98,7 +107,7 @@ struct SongCard: View {
             ForEach([SongAction.previous, .playPause, .next], id: \.self) { action in
                 Link(destination: DeepLink.song(action).url) {
                     Image(systemName: action.symbol(isPlaying: isPlaying)).font(.system(size: size))
-                        .foregroundStyle(Color.primary)
+                        .foregroundStyle(.ink)
                         .frame(maxWidth: .infinity, minHeight: 32).contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)

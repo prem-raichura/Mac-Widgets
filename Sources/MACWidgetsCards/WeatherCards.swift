@@ -49,7 +49,7 @@ struct WeatherCard: View {
         let today = weather.days(from: entry.date).first
         return VStack(alignment: .leading, spacing: 0) {
             HStack(alignment: .top) {
-                Text(weather.place).cardFont(13, emphasis: true).lineLimit(1)
+                Title(weather.place)
                 Spacer(minLength: 4)
                 Image(systemName: condition.symbol(isDay: current.isDay)).symbolRenderingMode(.hierarchical).font(.system(size: 20))
                     .accessibilityHidden(true)
@@ -87,9 +87,9 @@ struct WeatherCard: View {
 
     private func column(_ top: String, _ symbol: String, _ bottom: String) -> some View {
         VStack(spacing: 4) {
-            Text(top).cardFont(11, for: .of(top)).foregroundStyle(.quiet)
+            Text(top).cardFont(11).foregroundStyle(.quiet)
             Image(systemName: symbol).symbolRenderingMode(.hierarchical).font(.system(size: 15)).frame(height: 17).accessibilityHidden(true)
-            Text(bottom).cardFont(12, emphasis: true, for: .of(bottom)).lineLimit(1).minimumScaleFactor(0.7)
+            Text(bottom).cardFont(12, emphasis: true).lineLimit(1).minimumScaleFactor(0.7)
         }
         .frame(maxWidth: .infinity)
         .accessibilityElement(children: .combine)
@@ -240,7 +240,7 @@ struct FocusCard: View {
                 Text(FocusLines.clock(timer, settings, at: entry.date))
             }
         }
-        .cardFont(size, for: .number).monospacedDigit().lineLimit(1).minimumScaleFactor(0.5)
+        .cardFont(size, isFigure: true).monospacedDigit().lineLimit(1).minimumScaleFactor(0.5)
     }
 
     @ViewBuilder private func bar(_ timer: FocusTimer, _ settings: FocusSettings) -> some View {
@@ -256,7 +256,7 @@ struct FocusCard: View {
 
     private func button(_ action: FocusAction, _ symbol: String, _ label: String) -> some View {
         Link(destination: DeepLink.focus(action).url) {
-            Image(systemName: symbol).font(.system(size: 16)).foregroundStyle(Color.primary)
+            Image(systemName: symbol).font(.system(size: 16)).foregroundStyle(.ink)
                 .frame(maxWidth: .infinity, minHeight: 32).contentShape(Rectangle())
         }
         .buttonStyle(.plain)

@@ -7,8 +7,6 @@ struct GreetingCard: View {
     let entry: GoalEntry
     /// Off in the app, where a click on the card opens Widget Studio, and pictures cannot draw links.
     let hasLinks: Bool
-    @Environment(\.widgetRenderingMode) private var mode
-    @Environment(\.colorScheme) private var scheme
 
     var body: some View {
         if let data = entry.data {
@@ -17,16 +15,13 @@ struct GreetingCard: View {
         } else { Notice.broken }
     }
 
-    /// Faded and tinted widgets lose colour, so chips keep their shape with a light fill instead.
-    private var isFullColor: Bool { mode == .fullColor }
-
     private func content(_ greeting: Greeting) -> some View {
         VStack(spacing: 10) {
             HStack(spacing: 10) {
                 Text(greeting.hello).font(WidgetLook.Face.caveat.font(size: 28, weight: .bold)).minimumScaleFactor(0.6).handwriting(size: 28)
                 HStack(spacing: 6) {
-                    Chip(greeting.month, fill: Color(red: 0.80, green: 0.10, blue: 0.16), isFullColor: isFullColor)
-                    Text("\(greeting.day)").cardFont(19, emphasis: true, for: .number).padding(.trailing, 8)
+                    CardChip(text: greeting.month)
+                    Text("\(greeting.day)").cardFont(19, emphasis: true).padding(.trailing, 8)
                 }
                 .padding(2).background(Capsule().fill(.primary.opacity(0.12)))
                 Text(greeting.weekday).cardFont(20, emphasis: true)
@@ -34,11 +29,10 @@ struct GreetingCard: View {
             HStack(spacing: 7) {
                 Text("It’s").cardFont(20, emphasis: true)
                 ClockFace(hands: greeting.hands).frame(width: 26, height: 26)
-                Text(greeting.time).cardFont(20, emphasis: true, for: .number).monospacedDigit()
+                Text(greeting.time).cardFont(20, emphasis: true).monospacedDigit()
                 Text("and").cardFont(20, emphasis: true)
                 link(.vibe(.weather)) {
-                    Chip(greeting.weather?.text ?? "–°", symbol: greeting.weather?.symbol,
-                         fill: Color(red: 0.94, green: 0.33, blue: 0.12), isFullColor: isFullColor)
+                    CardChip(text: greeting.weather?.text ?? "–°", symbol: greeting.weather?.symbol, tone: .weather)
                 }
             }
             if let third = greeting.third { line(third) }
@@ -58,49 +52,17 @@ struct GreetingCard: View {
                 HStack(spacing: 7) {
                     Text(title).cardFont(17, emphasis: true).truncationMode(.tail)
                     if days > 0 { Text("in").cardFont(17) }
-                    Chip(days == 0 ? "today" : days == 1 ? "1 day" : "\(days) days", fill: PlannerStyle.planner, isFullColor: isFullColor,
-                         darkText: scheme == .dark)
+                    CardChip(text: days == 0 ? "today" : days == 1 ? "1 day" : "\(days) days")
                 }
             }
         case .focus(let minutes):
             link(.vibe(.focus)) {
                 HStack(spacing: 7) {
                     Text("Focus").cardFont(17, emphasis: true)
-                    Chip("\(minutes) min", fill: PlannerStyle.planner, isFullColor: isFullColor, darkText: scheme == .dark)
+                    CardChip(text: "\(minutes) min")
                     Text("left").cardFont(17)
                 }
             }
-        }
-    }
-}
-
-/// A rounded label with a coloured fill, and a light fill in faded and tinted widgets.
-private struct Chip<Fill: ShapeStyle>: View {
-    let text: String
-    let symbol: String?
-    let fill: Fill
-    let isFullColor: Bool
-    /// For a pale fill, as the accent colours are in dark mode: white on them is hard to read.
-    let darkText: Bool
-
-    init(_ text: String, symbol: String? = nil, fill: Fill, isFullColor: Bool, darkText: Bool = false) {
-        self.text = text
-        self.symbol = symbol
-        self.fill = fill
-        self.isFullColor = isFullColor
-        self.darkText = darkText
-    }
-
-    var body: some View {
-        HStack(spacing: 5) {
-            Text(text).cardFont(17, emphasis: true, for: .of(text))
-            if let symbol { Image(systemName: symbol).font(.system(size: 15, weight: .semibold)).accessibilityHidden(true) }
-        }
-        .foregroundStyle(!isFullColor ? AnyShapeStyle(.primary) : darkText ? AnyShapeStyle(.black.opacity(0.85)) : AnyShapeStyle(.white))
-        .widgetAccentable()
-        .padding(.horizontal, 10).padding(.vertical, 3)
-        .background {
-            if isFullColor { Capsule().fill(fill) } else { Capsule().fill(.primary.opacity(0.18)) }
         }
     }
 }

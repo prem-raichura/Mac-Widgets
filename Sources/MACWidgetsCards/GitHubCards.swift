@@ -68,7 +68,7 @@ private struct WeekBars: View {
             HStack(spacing: 0) {
                 ForEach(progress.days, id: \.self) { day in
                     Text(Calendar.current.veryShortStandaloneWeekdaySymbols[day.weekday - 1])
-                        .cardFont(10, emphasis: day == today, for: .number)
+                        .cardFont(10, emphasis: day == today)
                         .foregroundStyle(day == today ? AnyShapeStyle(.primary) : AnyShapeStyle(.quiet))
                         .frame(maxWidth: .infinity)
                 }

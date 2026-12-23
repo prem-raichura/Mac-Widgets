@@ -29,6 +29,12 @@ public extension WidgetLook.Accent {
         return dark ? pair.1 : pair.0
     }
 }
+public extension WidgetLook {
+    /// On the dark frost, blue is the dusk blue of the app. Over pictures it has to be paler.
+    func accentHex(dark: Bool) -> UInt32 { dark && accent == .blue && background == .plain ? ColorToken.brandBlue.value(dark: true).hex : accent.hex(dark: dark) }
+    func accentColor(dark: Bool) -> Color { Color(hex: accentHex(dark: dark)) }
+}
+
 public extension SnowScene {
     var colors: [Color] { shades.map(Color.init(hex:)) }
 }
@@ -56,15 +62,16 @@ public extension VibeSettings {
 }
 
 public struct PlannerStyle: ShapeStyle {
-    enum Role { case accent, quiet }
+    enum Role { case accent, quiet, ink }
     let role: Role
 
     public func resolve(in environment: EnvironmentValues) -> Color {
         // The system colours faded and tinted widgets itself.
-        guard environment.widgetRenderingMode == .fullColor else { return role == .accent ? .primary : .secondary }
+        guard environment.widgetRenderingMode == .fullColor else { return role == .quiet ? .secondary : .primary }
         let dark = environment.colorScheme == .dark
         return switch role {
-        case .accent: environment.widgetLook.accent.color(dark: dark)
+        case .accent: environment.widgetLook.accentColor(dark: dark)
+        case .ink: environment.widgetLook.background == .plain ? Color(hex: ColorToken.textPrimary.value(dark: dark).hex) : .primary
         case .quiet: environment.widgetLook.background == .plain ? Color(hex: dark ? 0xADB0B9 : 0x62646C) : .white.opacity(0.92)
         }
     }
@@ -75,6 +82,8 @@ extension ShapeStyle where Self == PlannerStyle {
     public static var planner: PlannerStyle { PlannerStyle(role: .accent) }
     /// Dates, units and headings. Darker than the system's secondary colour, so small text stays readable.
     public static var quiet: PlannerStyle { PlannerStyle(role: .quiet) }
+    /// Words and numbers: a deep blue-grey on the frost, white on pictures.
+    public static var ink: PlannerStyle { PlannerStyle(role: .ink) }
 }
 
 extension Color {
@@ -123,6 +132,11 @@ extension Day {
     public func shortDate(seenFrom today: Day) -> String {
         let style = Date.FormatStyle.dateTime.day().month(.abbreviated)
         return startOfDay().formatted(abs(today.days(to: self)) < 330 ? style : style.year())
+    }
+
+    /// Such as "Sun, 7 Feb". Far away, the year matters more than the weekday.
+    public func weekdayDate(seenFrom today: Day) -> String {
+        abs(today.days(to: self)) < 330 ? startOfDay().formatted(.dateTime.weekday(.abbreviated).day().month(.abbreviated)) : shortDate(seenFrom: today)
     }
 }
 

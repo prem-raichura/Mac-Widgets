@@ -16,7 +16,7 @@ struct HabitView: View {
                     VStack(spacing: 0) {
                         ForEach(habits.prefix(3)) { habit in
                             Link(destination: DeepLink.markHabitDone(habit.id).url) {
-                                HabitLine(habit: habit, today: entry.today).foregroundStyle(Color.primary)
+                                HabitLine(habit: habit, today: entry.today).foregroundStyle(.ink)
                             }
                             .buttonStyle(.plain)
                             .frame(maxHeight: 46)
@@ -41,13 +41,13 @@ private struct HabitCard: View {
         let streak = habit.streak(on: today)
         VStack(alignment: .leading, spacing: 0) {
             HStack {
-                Title(habit.title, for: .words)
+                Title(habit.title)
                 Spacer(minLength: 4)
                 DoneMark(isDone: habit.doneDays.contains(today))
             }
             Spacer(minLength: 0)
             Figure(text: "\(streak)")
-            Caption("day streak")
+            CardChip(text: "day streak", size: 11, padding: CGSize(width: 8, height: 2))
             DayCells(habit: habit, today: today).padding(.top, 8)
         }
         .accessibilityElement(children: .ignore)

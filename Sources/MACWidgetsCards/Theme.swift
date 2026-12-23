@@ -6,16 +6,11 @@ import WidgetKit
 struct Title: View {
     @Environment(\.widgetLook) private var look
     let text: String
-    let kind: CardText
 
-    /// A name that somebody typed is words, also with a number in it, as in the lists of names.
-    init(_ text: String, for kind: CardText? = nil) {
-        self.text = text
-        self.kind = kind ?? .of(text)
-    }
+    init(_ text: String) { self.text = text }
 
     var body: some View {
-        Text(text).cardFont(13, emphasis: true, for: kind)
+        Text(text).cardFont(13, emphasis: true)
             .foregroundStyle(look.accent == .blue ? .quiet : .planner).lineLimit(1)
     }
 }
@@ -28,7 +23,7 @@ struct Figure: View {
     var body: some View {
         Text(text)
             .numberMotion(text)
-            .cardFont(size, for: .of(text))
+            .cardFont(size, isFigure: true)
             .monospacedDigit()
             .tracking(-size * 0.03)
             .lineLimit(1)
@@ -43,7 +38,42 @@ struct Caption: View {
     init(_ text: String) { self.text = text }
 
     var body: some View {
-        Text(text).numberMotion(text).cardFont(12, for: .of(text)).foregroundStyle(.quiet).lineLimit(1).minimumScaleFactor(0.8)
+        Text(text).numberMotion(text).cardFont(12).foregroundStyle(.quiet).lineLimit(1).minimumScaleFactor(0.8)
+    }
+}
+
+/// A rounded label with a coloured fill, and a light fill in faded and tinted widgets, which lose colour.
+struct CardChip: View {
+    let text: String
+    var symbol: String?
+    var tone = Sentence.Tone.accent
+    var size: CGFloat = 17
+    var padding = CGSize(width: 10, height: 3)
+    @Environment(\.widgetLook) private var look
+    @Environment(\.widgetRenderingMode) private var mode
+    @Environment(\.colorScheme) private var scheme
+
+    private var fill: Color {
+        let dark = scheme == .dark
+        return switch tone {
+        case .accent: look.accentColor(dark: dark)
+        case .weather, .warm: .token(.brandPeach, dark: dark)
+        case .urgent: .token(.urgent, dark: dark)
+        }
+    }
+
+    /// Peach is light in both modes, and the others are at night.
+    private var ink: Color { .token([.weather, .warm].contains(tone) ? .onLift : .onAccent, dark: scheme == .dark) }
+
+    var body: some View {
+        HStack(spacing: 4) {
+            Text(text).cardFont(size, emphasis: true).lineLimit(1)
+            if let symbol { Image(systemName: symbol).font(.system(size: size - 2, weight: .semibold)).accessibilityHidden(true) }
+        }
+        .foregroundStyle(mode == .fullColor ? AnyShapeStyle(ink) : AnyShapeStyle(.primary))
+        .widgetAccentable()
+        .padding(.horizontal, padding.width).padding(.vertical, padding.height)
+        .background { if mode == .fullColor { Capsule().fill(fill) } else { Capsule().fill(.primary.opacity(0.18)) } }
     }
 }
 

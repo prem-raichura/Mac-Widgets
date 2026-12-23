@@ -51,7 +51,7 @@ public enum StudioKind: String, Codable, CaseIterable, Identifiable, Sendable {
 }
 
 public struct WidgetLook: Codable, Equatable, Sendable {
-    /// Mixed writes words by hand and numbers round (D-030).
+    /// Mixed writes a greeting and the words of a sentence by hand, and everything else round (D-030).
     public enum Face: String, Codable, CaseIterable, Sendable { case mixed, system, rounded, serif, mono, caveat }
     public enum Weight: String, Codable, CaseIterable, Sendable { case regular, medium, bold }
     public enum Accent: String, Codable, CaseIterable, Sendable { case blue, teal, amber, rose, violet, graphite }
@@ -150,7 +150,6 @@ public struct StudioSettings: Codable, Equatable, Sendable {
     /// How a widget without a style of its own looks.
     private func standardLook(_ kind: StudioKind, themed: Bool = true) -> WidgetLook {
         var look = WidgetLook()
-        if kind == .song { look.background = .cover }
         if themed, vibe.shows(.widgets) { look.background = .theme }
         return look
     }

@@ -26,16 +26,13 @@ struct CountdownCard: View {
     var body: some View {
         let status = goal.status(on: today)
         VStack(alignment: .leading, spacing: 0) {
-            Title(goal.title, for: .words)
+            Title(goal.title)
             Spacer(minLength: 0)
-            Figure(text: status.count.map { $0.formatted(.number.grouping(.never)) } ?? status.unit)
-            HStack {
-                if status.count != nil { Caption(status.unit) }
-                Spacer(minLength: 4)
-                Caption(goal.target.shortDate(seenFrom: today))
-            }
+            Figure(text: status.short, size: 34)
+            Caption(goal.target.weekdayDate(seenFrom: today)).padding(.top, 1)
             Meter(goal.progress(on: today)).padding(.top, 10)
         }
+        .frame(maxWidth: .infinity, alignment: .leading)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("\(goal.title), \(status.label)")
         .widgetURL(DeepLink.show(.dates).url)

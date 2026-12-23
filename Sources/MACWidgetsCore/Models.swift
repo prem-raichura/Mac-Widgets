@@ -27,6 +27,9 @@ public enum GoalStatus: Equatable, Sendable {
     }
 
     public var label: String { count.map { "\($0) \(unit)" } ?? unit }
+
+    /// For large text: "47 days", "Today", "3 days ago".
+    public var short: String { if case .upcoming(let days) = self { days == 1 ? "1 day" : "\(days) days" } else { label } }
 }
 
 /// Counts down to a date.

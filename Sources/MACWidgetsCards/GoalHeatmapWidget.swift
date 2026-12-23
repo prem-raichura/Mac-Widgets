@@ -36,9 +36,9 @@ private struct GoalHeatmapSmall: View {
     var body: some View {
         let grid = GoalDayGrid(goal: goal, today: today)
         VStack(alignment: .leading, spacing: 7) {
-            Title(goal.title, for: .words)
+            Title(goal.title)
             GoalHeatmap(grid: grid, anchor: .topLeading)
-            Text(goal.status(on: today).label).numberMotion(goal.status(on: today).label).cardFont(13, emphasis: true, for: .of(goal.status(on: today).label)).lineLimit(1)
+            Text(goal.status(on: today).label).numberMotion(goal.status(on: today).label).cardFont(13, emphasis: true).lineLimit(1)
             if let scale = grid.scale { Caption(scale) }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -55,7 +55,7 @@ private struct GoalHeatmapMedium: View {
         let status = goal.status(on: today)
         HStack(spacing: 20) {
             VStack(alignment: .leading, spacing: 0) {
-                Title(goal.title, for: .words)
+                Title(goal.title)
                 Spacer(minLength: 0)
                 Figure(text: status.count.map { $0.formatted(.number.grouping(.never)) } ?? status.unit)
                 Caption(status.count == nil ? goal.target.shortDate(seenFrom: today)
@@ -78,10 +78,10 @@ private struct GoalHeatmapRow: View {
         let grid = GoalDayGrid(goal: goal, today: today)
         VStack(alignment: .leading, spacing: 7) {
             HStack(alignment: .firstTextBaseline) {
-                Title(goal.title, for: .words)
+                Title(goal.title)
                 if let scale = grid.scale { Caption(scale) }
                 Spacer(minLength: 8)
-                Text(goal.status(on: today).label).numberMotion(goal.status(on: today).label).cardFont(13, emphasis: true, for: .of(goal.status(on: today).label)).fixedSize()
+                Text(goal.status(on: today).label).numberMotion(goal.status(on: today).label).cardFont(13, emphasis: true).fixedSize()
             }
             GoalHeatmap(grid: grid, anchor: .topLeading)
         }

@@ -15,7 +15,7 @@ struct StudyDaysCard: View {
                 let label = goal.target <= entry.today ? status.label : "\(left) study \(left == 1 ? "day" : "days")"
                 HStack(spacing: 20) {
                     VStack(alignment: .leading, spacing: 0) {
-                        Title(goal.title, for: .words)
+                        Title(goal.title)
                         Spacer(minLength: 4)
                         if goal.target > entry.today {
                             Figure(text: "\(left)", size: 44)
@@ -60,7 +60,7 @@ struct WeeklyTargetCard: View {
                 let summary = week.remaining == 0 ? "Target met" : "\(week.remaining) more this week"
                 HStack(spacing: 20) {
                     VStack(alignment: .leading, spacing: 4) {
-                        Title(habit.title, for: .words)
+                        Title(habit.title)
                         Spacer(minLength: 0)
                         HStack(alignment: .firstTextBaseline, spacing: 4) {
                             Figure(text: "\(week.completed)", size: 38)

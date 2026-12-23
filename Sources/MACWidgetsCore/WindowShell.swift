@@ -57,6 +57,20 @@ public enum WindowLight {
     public static func blue(dark: Bool) -> RGBA { RGBA(hex: dark ? 0x253654 : 0xE3ECFC) }
 }
 
+/// The frost of a widget (D-029). A widget cannot see what is behind it, and white or black wallpaper through a thin glass
+/// would take its words away. So the peach and the dusk blue of the approved picture are drawn, as strong as small text on
+/// them allows.
+public enum WidgetFrost {
+    public static func shades(dark: Bool) -> [RGBA] { (dark ? [0x2B3648, 0x1D2635] : [0xF8FAFD, 0xE6EDF6]).map { RGBA(hex: $0) } }
+    public static func peach(dark: Bool) -> RGBA { RGBA(hex: dark ? 0x433940 : 0xFBE8DC) }
+    public static func blue(dark: Bool) -> RGBA { RGBA(hex: dark ? 0x2A3B5B : 0xE0EAFA) }
+    /// On the lock screen and the screen saver: Night mist, dark enough for grey text also in front of white.
+    public static let onPicture = RGBA(hex: 0x121722, alpha: 0.84)
+
+    /// Everything that text of a widget can stand on.
+    public static func grounds(dark: Bool) -> [RGBA] { shades(dark: dark) + [peach(dark: dark), blue(dark: dark)] }
+}
+
 /// The colours of the sidebar, a floating glass on top of the window's glass.
 public struct SidebarLook: Equatable, Sendable {
     public var glass: GlassMaterial

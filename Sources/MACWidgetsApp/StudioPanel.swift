@@ -124,7 +124,7 @@ struct StudioPanel: View {
 
     private func face(_ face: WidgetLook.Face) -> some View {
         ChoiceTile(name: face.rawValue.capitalized, isChosen: draft.look.font == face) { draft.look.font = face } sample: {
-            Text("Aa\(Text("1").font(face.font(size: 18, weight: .regular, for: .number)))").font(face.font(size: 20, weight: .regular))
+            Text("Aa\(Text("1").font(face.font(size: 18, weight: .regular)))").font(face.font(size: 20, weight: .regular, script: true))
         }
     }
 

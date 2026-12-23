@@ -27,7 +27,7 @@ A free and native macOS app. No account needed, no ads, no tracking.
 - **Reactions to apps:** Nimbus takes out a notebook for notes and a brush for design, and stays quiet during calls and video. It hides while Keynote or PowerPoint is in front, unless you set **Nimbus › Privacy › During presentations** to **Stay**.
 - **Now playing** for every player, in an app or in the browser
 - **Weather** and the moon, **Focus** sessions with an optional floating timer, and **Year in pixels** for your moods with an optional evening reminder
-- **Widget Studio**, on the **Widgets** page, for typefaces, colours and photo backgrounds; widgets start as crystal glass with handwritten words (Caveat) and rounded numbers, and most can read as one sentence with **Layout › Sentence**
+- **Widget Studio**, on the **Widgets** page, for typefaces, colours and photo backgrounds; widgets start as crystal glass with bold, rounded numbers and handwritten greetings (Caveat), and most can read as one sentence with **Layout › Sentence**
 - **Themes** with falling blossoms, rain, leaves or snow, twinkling stars, northern lights and sunset
 - **Lock screen and screen saver** with your widgets in three layouts and falling snow, and music buttons on the lock screen
 - **GitHub** commits and contributions next to your targets (optional)

@@ -12,12 +12,15 @@ All notable changes to MAC Widgets. Versions follow [Semantic Versioning](https:
 - A floating timer while you focus, and an evening reminder on days without a mood. Both are off until you turn them on.
 - Three layouts for the lock screen: Calm clock, Sentence and Corner. Your widgets are small glass tiles or one sentence, and the music is a slim pill with the buttons you choose. Click a tile or the music in the preview to change it. The full widgets are still there under Show widgets as. The screen saver now shows the same widgets.
 - Settings for light or dark colours, text size and high-contrast glass.
+- On the Widgets page: the margin of every widget, and how dark a colour, theme or cover behind it is.
 
 ### Changed
 
 - A new icon, and a new mark in the menu bar. Its small companion grows and turns peach while something waits for you.
 - Work and Vibe are gone. Songs is now Music, Pet is Nimbus, and Widget Studio is the Widgets page. Command-comma now opens Settings.
-- Widgets look like crystal glass, with words written by hand and numbers in a rounded face. A typeface, photo or gradient that you chose stays.
+- Widgets look like crystal glass, with bold, rounded numbers. Greetings and the words of a sentence are written by hand. A typeface, photo or colour that you chose stays.
+- Now playing starts as crystal glass too, and says whether the song is playing or paused. For the colour of the cover, choose **Cover** under **Background** on the Widgets page.
+- **Automatic** in Themes also shows the festivals on their days. You choose which ones in **Options**.
 - The pictures of the themes and the colours of the widgets are calmer.
 - Widgets have clearer names: Goal 1 is now Date 1, Goal Heatmap is Date heatmap, Goal list is Date list, Number goal is Number and Weekly Deadlines is Next 7 days. Widgets on your desktop stay as they are.
 - The menu bar panel has tiles for up to six habits and numbers, Focus, the theme and the song. Its other switches moved: Run in background is in Settings, and where a theme shows is in Themes › Options.

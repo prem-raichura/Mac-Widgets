@@ -15,7 +15,7 @@ struct HeatmapView: View {
                     ForEach(habits.prefix(3)) { habit in
                         VStack(spacing: 5) {
                             HStack {
-                                Title(habit.title, for: .words)
+                                Title(habit.title)
                                 Spacer()
                                 Caption(ItemChip.streak(habit, on: entry.today).text)
                             }
@@ -51,7 +51,7 @@ struct HabitCalendarView: View {
                 let layout = large ? AnyLayout(VStackLayout(spacing: 8)) : AnyLayout(HStackLayout(spacing: 12))
                 layout {
                     VStack(alignment: .leading, spacing: 3) {
-                        Title(habit.title, for: .words)
+                        Title(habit.title)
                         if !large { Spacer(minLength: 0) }
                         Figure(text: "\(total)", size: large ? 34 : 50)
                         Caption("\(total == 1 ? "day" : "days") in \(entry.date.formatted(.dateTime.month(.wide)))")
@@ -80,7 +80,7 @@ struct HabitCalendarView: View {
                             }
                         }
                     }
-                    .cardFont(large ? 13 : 10, emphasis: true, for: .number)
+                    .cardFont(large ? 13 : 10, emphasis: true)
                     .frame(width: large ? nil : 184)
                 }
                 .accessibilityElement(children: .ignore)
@@ -100,9 +100,9 @@ struct HabitCalendarView: View {
         // The accent is light on dark cards, so what stands on it is dark there.
         let ink = dark ? Color.black.opacity(0.85) : .white
         return Text(String(day.day))
-            .foregroundStyle(done ? ink : Color.primary)
+            .foregroundStyle(done ? AnyShapeStyle(ink) : AnyShapeStyle(.ink))
             .frame(width: size, height: size)
-            .background(done ? look.accent.color(dark: dark) : .clear, in: Circle())
+            .background(done ? look.accentColor(dark: dark) : .clear, in: Circle())
             .overlay {
                 if day == entry.today {
                     Circle().strokeBorder(done ? AnyShapeStyle(ink) : AnyShapeStyle(.planner), lineWidth: 1)

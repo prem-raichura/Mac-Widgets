@@ -30,8 +30,8 @@ public extension WidgetLook.Face {
     }
 
     /// Caveat writes smaller than the system faces, so it is drawn a fifth larger to sit beside them.
-    func font(size: CGFloat, weight: Font.Weight, for text: CardText = .words) -> Font {
-        guard isHandwritten(text, size: size) else { return .system(size: size, weight: weight, design: design) }
+    func font(size: CGFloat, weight: Font.Weight, script: Bool = false) -> Font {
+        guard isHandwritten(script: script, size: size) else { return .system(size: size, weight: weight, design: design) }
         CardFonts.ensureRegistered()
         return .custom(CardFonts.caveat, size: size * 1.2).weight(weight)
     }
@@ -41,14 +41,8 @@ public extension WidgetLook.Face {
     /// Below this, handwriting is hard to read.
     static var smallestHandwriting: CGFloat { 12 }
 
-    func isHandwritten(_ text: CardText, size: CGFloat) -> Bool { self == .caveat || (self == .mixed && text == .words && size >= Self.smallestHandwriting) }
-}
-
-/// Numbers, times and dates are written round, everything else by hand (D-030).
-public enum CardText: Sendable {
-    case words, number
-
-    public static func of(_ text: String) -> CardText { text.contains(where: \.isNumber) ? .number : .words }
+    /// `script` is a greeting, a word of a sentence, or "Playing" (D-030).
+    func isHandwritten(script: Bool, size: CGFloat) -> Bool { self == .caveat || (self == .mixed && script && size >= Self.smallestHandwriting) }
 }
 
 /// Caveat leans out of its own width, and a text in a window is cut off there. This gives its ink the room it needs, without
@@ -86,16 +80,25 @@ private struct CardFont: ViewModifier {
     @Environment(\.widgetLook) private var look
     let size: CGFloat
     let emphasis: Bool
-    let text: CardText
+    let isFigure: Bool
+    let script: Bool
     func body(content: Content) -> some View {
+        // A figure is bold in every case, and the chosen weight goes up from there.
         let weight: Font.Weight = switch look.weight {
-        case .regular: emphasis ? .medium : .regular
-        case .medium: emphasis ? .semibold : .medium
-        case .bold: .bold
+        case .regular: isFigure ? .bold : emphasis ? .medium : .regular
+        case .medium: isFigure ? .heavy : emphasis ? .semibold : .medium
+        case .bold: isFigure ? .black : .bold
         }
-        let styled = content.font(look.font.font(size: size, weight: weight, for: text))
-        if look.font.isHandwritten(text, size: size) { styled.handwriting(size: size) } else { styled }
+        let styled = content.font(look.font.font(size: size, weight: weight, script: script))
+        if look.font.isHandwritten(script: script, size: size) { styled.handwriting(size: size) } else { styled }
     }
+}
+
+private struct SmallPrint: ViewModifier {
+    @Environment(\.widgetLook) private var look
+    let size: CGFloat
+    let weight: Font.Weight
+    func body(content: Content) -> some View { content.font(.system(size: size, weight: weight, design: look.font == .caveat ? .rounded : look.font.design)) }
 }
 
 private struct NumberMotion: ViewModifier {
@@ -111,9 +114,12 @@ private struct NumberMotion: ViewModifier {
 }
 
 extension View {
-    func cardFont(_ size: CGFloat, emphasis: Bool = false, for text: CardText = .words) -> some View {
-        modifier(CardFont(size: size, emphasis: emphasis, text: text))
+    /// `isFigure` is the one thing a widget says loudest: its number, or the name of a song.
+    func cardFont(_ size: CGFloat, emphasis: Bool = false, isFigure: Bool = false, script: Bool = false) -> some View {
+        modifier(CardFont(size: size, emphasis: emphasis, isFigure: isFigure, script: script))
     }
+    /// Letters too small to be written by hand, whatever typeface somebody chose.
+    func smallPrint(_ size: CGFloat, weight: Font.Weight = .regular) -> some View { modifier(SmallPrint(size: size, weight: weight)) }
     func numberMotion(_ text: String) -> some View { modifier(NumberMotion(value: text)) }
 }
 
@@ -127,20 +133,21 @@ struct Frost: View {
     @Environment(\.colorScheme) private var scheme
 
     var body: some View {
-        let dark = scheme == .dark || isOnPicture
-        // Over a picture, Night mist that is dark enough for grey text, also in front of white.
-        let shades = isOnPicture ? [RGBA(hex: 0x121722, alpha: 0.84), RGBA(hex: 0x121722, alpha: 0.84)]
-            : dark ? [RGBA(hex: 0x2B3648), RGBA(hex: 0x1D2635)] : [RGBA(hex: 0xF8FAFD), RGBA(hex: 0xE6EDF6)]
-        LinearGradient(colors: shades.map { Color($0) }, startPoint: .top, endPoint: .bottom)
-            .overlay {
-                let rim = Color.white.opacity(isOnPicture ? 0.2 : dark ? 0.14 : 0.85)
-                if isPreview { RoundedRectangle(cornerRadius: 24, style: .continuous).strokeBorder(rim) } else { ContainerRelativeShape().strokeBorder(rim) }
+        let dark = scheme == .dark || isOnPicture, shades = isOnPicture ? [WidgetFrost.onPicture, WidgetFrost.onPicture] : WidgetFrost.shades(dark: dark)
+        GeometryReader { space in
+            let reach = max(space.size.width, space.size.height), peach = Color(WidgetFrost.peach(dark: dark)), blue = Color(WidgetFrost.blue(dark: dark))
+            LinearGradient(colors: shades.map { Color($0) }, startPoint: .top, endPoint: .bottom)
+            if !isOnPicture {
+                RadialGradient(colors: [peach, peach.opacity(0)], center: UnitPoint(x: 0.08, y: 0), startRadius: 0, endRadius: reach * 0.8)
+                RadialGradient(colors: [blue, blue.opacity(0)], center: UnitPoint(x: 1, y: 1), startRadius: 0, endRadius: reach * 0.8)
             }
-            .overlay(alignment: .top) {
-                // The light that catches the upper edge.
-                LinearGradient(colors: [.clear, .white.opacity(dark ? 0.22 : 0.95), .clear], startPoint: .leading, endPoint: .trailing)
-                    .frame(height: 1).padding(.horizontal, 28).padding(.top, 1)
-            }
+            // The light that the edge catches.
+            Capsule().fill(.white.opacity(dark ? 0.18 : 0.85)).frame(width: max(space.size.width * 0.58 - 16, 0), height: 2).offset(x: 16, y: 6)
+        }
+        .overlay {
+            let rim = Color.white.opacity(isOnPicture ? 0.2 : dark ? 0.18 : 0.95)
+            if isPreview { RoundedRectangle(cornerRadius: 24, style: .continuous).strokeBorder(rim) } else { ContainerRelativeShape().strokeBorder(rim) }
+        }
     }
 }
 
@@ -184,6 +191,7 @@ public struct WidgetCard: View {
     public var body: some View {
         let style = look
         let card = content
+            .foregroundStyle(.ink)
             .contentTransition(reduce || style.motion == .off ? .identity : .opacity)
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .environment(\.widgetLook, style)

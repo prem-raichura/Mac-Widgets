@@ -39,7 +39,7 @@ private struct NumberCard: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            Title(goal.title, for: .words)
+            Title(goal.title)
             Spacer(minLength: 0)
             // Long numbers do not fit beside their target, so they get a line of their own.
             ViewThatFits(in: .horizontal) {
@@ -72,7 +72,7 @@ private struct NumberLine: View {
                 Spacer(minLength: 0)
                 Caption(goal.note(on: today))
                 let total = "\(goal.current.short) of \(goal.target.short)"
-                Text(total).cardFont(13, for: .number).monospacedDigit().numberMotion(total)
+                Text(total).cardFont(13).monospacedDigit().numberMotion(total)
                     .lineLimit(1).minimumScaleFactor(0.7).layoutPriority(1)
             }
             Meter(goal.fraction)

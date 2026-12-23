@@ -20,7 +20,7 @@ struct MoodsCard: View {
         let today = entry.today, todayMood = data.mood(on: today)
         VStack(alignment: .leading, spacing: family == .systemLarge ? 10 : 8) {
             HStack(alignment: .firstTextBaseline) {
-                Text(family == .systemLarge ? String(today.year) : today.startOfDay().formatted(.dateTime.month(.wide))).cardFont(13, emphasis: true, for: family == .systemLarge ? .number : .words)
+                Text(family == .systemLarge ? String(today.year) : today.startOfDay().formatted(.dateTime.month(.wide))).cardFont(13, emphasis: true)
                 Spacer()
                 Caption(todayMood.map { "Today: \($0.name)" } ?? "How is today?")
             }
@@ -73,7 +73,7 @@ struct MoodsCard: View {
             VStack(alignment: .leading, spacing: 2) {
                 ForEach(1...12, id: \.self) { month in
                     HStack(spacing: 2) {
-                        Text(Self.monthLetters[month - 1]).font(.system(size: 8, weight: .medium)).foregroundStyle(.quiet)
+                        Text(Self.monthLetters[month - 1]).smallPrint(8, weight: .medium).foregroundStyle(.quiet)
                             .frame(width: 12, alignment: .leading)
                         ForEach(1...31, id: \.self) { number in
                             let day = number <= Day.dayCount(year: today.year, month: month)
@@ -102,7 +102,7 @@ struct MoodsCard: View {
             ForEach(MoodLevel.allCases) { level in
                 HStack(spacing: 4) {
                     RoundedRectangle(cornerRadius: 2).fill(fill(level, isFuture: false)).frame(width: 8, height: 8)
-                    Text("\(level.name) \(counts[level] ?? 0)").font(.system(size: 10)).monospacedDigit().foregroundStyle(.quiet)
+                    Text("\(level.name) \(counts[level] ?? 0)").smallPrint(10).monospacedDigit().foregroundStyle(.quiet)
                 }
             }
         }
@@ -114,11 +114,11 @@ struct MoodsCard: View {
             ForEach(MoodLevel.allCases) { level in
                 let face = VStack(spacing: 3) {
                     Image(systemName: level.symbol).symbolRenderingMode(.hierarchical).font(.system(size: 15))
-                        .foregroundStyle(Color.primary)
+                        .foregroundStyle(.ink)
                         .frame(width: 32, height: 32)
                         .background(Circle().fill(fill(level, isFuture: false)).opacity(chosen == level ? 1 : 0.35))
                         .overlay(Circle().strokeBorder(Color.primary.opacity(chosen == level ? 0.85 : 0), lineWidth: 1.5))
-                    Text(level.name).font(.system(size: 10)).foregroundStyle(chosen == level ? AnyShapeStyle(.primary) : AnyShapeStyle(.quiet))
+                    Text(level.name).smallPrint(10).foregroundStyle(chosen == level ? AnyShapeStyle(.primary) : AnyShapeStyle(.quiet))
                 }
                 .frame(maxWidth: .infinity).contentShape(Rectangle())
                 Group {

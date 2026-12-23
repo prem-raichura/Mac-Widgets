@@ -10,9 +10,6 @@ struct SentenceCard: View {
     /// Off in the app's plain previews, where a click opens Widget Studio and pictures cannot draw links.
     let linksWork: Bool
     let isSmall: Bool
-    @Environment(\.widgetRenderingMode) private var mode
-    @Environment(\.widgetLook) private var look
-    @Environment(\.colorScheme) private var scheme
 
     /// Words one by one, so lines break between words; chips and buttons whole.
     private var pieces: [Sentence.Part] {
@@ -51,11 +48,12 @@ struct SentenceCard: View {
     @ViewBuilder private func piece(_ part: Sentence.Part, size: CGFloat) -> some View {
         switch part {
         case .words(let word):
-            Text(word).cardFont(size, emphasis: true, for: .of(word)).lineLimit(1).accessibilityHidden(true)
+            // Numbers and times are never written by hand.
+            Text(word).cardFont(size, emphasis: true, script: !word.contains(where: \.isNumber)).lineLimit(1).accessibilityHidden(true)
         case .chip(let label, let symbol, let tone, let after):
             HStack(spacing: 1) {
                 chip(label, symbol: symbol, tone: tone, size: size)
-                if !after.isEmpty { Text(after).cardFont(size, emphasis: true) }
+                if !after.isEmpty { Text(after).cardFont(size, emphasis: true, script: true) }
             }
             .accessibilityHidden(true)
         case .button(let label, let symbol, let link):
@@ -68,26 +66,7 @@ struct SentenceCard: View {
     }
 
     private func chip(_ label: String, symbol: String?, tone: Sentence.Tone, size: CGFloat) -> some View {
-        HStack(spacing: 4) {
-            Text(label).cardFont(size - 1, emphasis: true, for: .of(label)).lineLimit(1)
-            if let symbol { Image(systemName: symbol).font(.system(size: size - 3, weight: .semibold)).accessibilityHidden(true) }
-        }
-        .foregroundStyle(mode != .fullColor ? AnyShapeStyle(.primary)
-                         // Dark mode's accent colours are pale: white on them is hard to read.
-                         : tone == .accent && scheme == .dark ? AnyShapeStyle(.black.opacity(0.85)) : AnyShapeStyle(.white))
-        .widgetAccentable()
-        .padding(.horizontal, isSmall ? 7 : 9).padding(.vertical, 2)
-        .background {
-            if mode == .fullColor { Capsule().fill(color(tone)) } else { Capsule().fill(.primary.opacity(0.18)) }
-        }
-    }
-
-    private func color(_ tone: Sentence.Tone) -> Color {
-        switch tone {
-        case .accent: look.accent.color(dark: scheme == .dark)
-        case .weather, .warm: Color(red: 0.94, green: 0.33, blue: 0.12)
-        case .urgent: Color(red: 0.80, green: 0.10, blue: 0.16)
-        }
+        CardChip(text: label, symbol: symbol, tone: tone, size: size - 1, padding: CGSize(width: isSmall ? 7 : 9, height: 2))
     }
 }
 
