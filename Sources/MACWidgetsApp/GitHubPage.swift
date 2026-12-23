@@ -33,7 +33,8 @@ struct GitHubPage: View {
             VStack(alignment: .leading, spacing: 8) {
                 top(lines).padding(.bottom, 8).arrives(0)
                 if let activity = gitHub.activity { year(activity).padding(.bottom, 8).arrives(1) }
-                rows
+                if let note = lines.note { problem(note, hasHero: lines.hero != nil).padding(.bottom, 8) }
+                rows(week: lines.week)
             }
         }
         .onChange(of: phase) { old, new in handOver(from: old, to: new) }
@@ -69,13 +70,14 @@ struct GitHubPage: View {
                     counts(lines)
                 }
             }
-            if let note = lines.note {
-                if lines.hero == nil { line(note, inHero: false).focused($focus, equals: .line) } else { line(note, inHero: false, hasWayOut: false) }
-            }
             if wasDisconnected, gitHub.state == .off {
                 LiveLineView(LiveLine("To take away the app’s access for good, remove it on GitHub.", action: .openGitHubAccess), inHero: false, perform: perform)
             }
         }
+    }
+
+    @ViewBuilder private func problem(_ note: LiveLine, hasHero: Bool) -> some View {
+        if hasHero { line(note, inHero: false, hasWayOut: false) } else { line(note, inHero: false).focused($focus, equals: .line) }
     }
 
     private func line(_ line: LiveLine, inHero: Bool, hasWayOut: Bool = true) -> some View {
@@ -89,9 +91,7 @@ struct GitHubPage: View {
     private func counts(_ lines: GitHubLines) -> some View {
         VStack(alignment: .leading, spacing: 2) {
             Text(lines.today ?? "").designType(.display).foregroundStyle(Color.token(.textPrimary, in: appearance))
-            ForEach([lines.streak, lines.week].compactMap { $0 }, id: \.self) {
-                Text($0).designType(.body).foregroundStyle(Color.token(.textSecondary, in: appearance)).fixedSize(horizontal: false, vertical: true)
-            }
+            if let pace = lines.pace { Text(pace).designType(.body).foregroundStyle(Color.token(.textSecondary, in: appearance)).fixedSize(horizontal: false, vertical: true) }
         }
         .monospacedDigit()
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -139,14 +139,13 @@ struct GitHubPage: View {
 
     private func year(_ activity: GitHubActivity) -> some View {
         let year = GitHubYear(activity, on: model.today, firstWeekday: firstWeekday)
-        return VStack(alignment: .leading, spacing: 10) {
-            Text(year.words()).designType(.headline).foregroundStyle(Color.token(.textPrimary, in: appearance))
+        return VStack(alignment: .leading, spacing: 8) {
             ActivityGrid(weeks: year.weeks, today: model.today, alignment: .topLeading, tint: Color.token(.brandBlue, in: appearance))
                 .aspectRatio(Double(year.weeks.count) / 7, contentMode: .fit)
+            Text(year.words()).designType(.caption).foregroundStyle(Color.token(.textSecondary, in: appearance))
         }
-        .padding(16)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .glass(.reading, cornerRadius: RadiusToken.tile.rawValue)
+        .onPage(over: model.hasPictureBehindPages)
         .accessibilityElement(children: .ignore)
         .accessibilityAddTraits(.isStaticText)
         .accessibilityLabel(year.words())
@@ -154,7 +153,7 @@ struct GitHubPage: View {
 
     // MARK: The rows
 
-    @ViewBuilder private var rows: some View {
+    @ViewBuilder private func rows(week: String?) -> some View {
         let isConnected = gitHub.state == .connected, hasCounts = gitHub.activity != nil
         if isConnected || hasCounts { account(isConnected: isConnected).arrives(2) }
         if hasCounts {
@@ -167,7 +166,7 @@ struct GitHubPage: View {
             .arrives(3)
             let unit = isCommits ? "commits" : "contributions", one = isCommits ? "commit" : "contribution"
             SettingRow("Daily target") { CrystalStepper("Daily target", value: $targets.goal.daily, range: GitHubGoal.dailyRange, unit: unit, one: one, repeats: true) }.arrives(4)
-            SettingRow("Weekly target") { CrystalStepper("Weekly target", value: $targets.goal.weekly, range: GitHubGoal.weeklyRange, unit: unit, one: one, repeats: true) }.arrives(5)
+            SettingRow("Weekly target", note: week.map { "\($0)." }) { CrystalStepper("Weekly target", value: $targets.goal.weekly, range: GitHubGoal.weeklyRange, unit: unit, one: one, repeats: true) }.arrives(5)
         }
         if isConnected { privateTotals.arrives(6) }
         if isConnected || gitHub.state == .needsAccess || gitHub.state == .needsReconnect {

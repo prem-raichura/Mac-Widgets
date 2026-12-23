@@ -24,8 +24,8 @@ struct MoodsPage: View {
             HeroBlock { question }.arrives(0)
             year.arrives(1)
             if let reminders { reminder(reminders).arrives(2) }
-            Text("Moods stay on this Mac.").designType(.callout).foregroundStyle(Color.token(.textSecondary, in: appearance))
-                .frame(maxWidth: .infinity, alignment: .leading).row().arrives(3)
+            Text("Moods stay on this Mac.").designType(.caption).foregroundStyle(Color.token(.textSecondary, in: appearance))
+                .onPage(over: model.hasPictureBehindPages).arrives(3)
         }
         .onChange(of: model.moodQuestions) { choose(nil) }
     }
@@ -40,7 +40,6 @@ struct MoodsPage: View {
                 ForEach(MoodLevel.allCases) { level in
                     Button { model.setMood(level, on: day) } label: {
                         HStack(spacing: 6) {
-                            Image(systemName: level.symbol).symbolRenderingMode(.hierarchical)
                             Text(level.name)
                             Swatch(level: level)
                         }
@@ -55,9 +54,9 @@ struct MoodsPage: View {
             }
             if mood != nil || choice.isAnotherDay(today: today) {
                 HStack(spacing: 8) {
-                    if let mood { Button("Remove mood") { leave(.remove, for: mood) { model.setMood(nil, on: day) } }.crystalButton(.secondary, small: true).focused($focus, equals: .remove) }
+                    if let mood { Button("Remove mood") { leave(.remove, for: mood) { model.setMood(nil, on: day) } }.quietButton().focused($focus, equals: .remove) }
                     if choice.isAnotherDay(today: today) {
-                        Button("Back to today") { leave(.back, for: model.data.mood(on: today)) { choose(nil) } }.crystalButton(.secondary, small: true).focused($focus, equals: .back)
+                        Button("Back to today") { leave(.back, for: model.data.mood(on: today)) { choose(nil) } }.quietButton().focused($focus, equals: .back)
                     }
                 }
             }
@@ -83,10 +82,10 @@ struct MoodsPage: View {
         let first = model.data.firstMoodYear, years = choice.years(today: today, first: first), year = choice.year(today: today, first: first)
         let moods = model.data.moods(in: year), counts = model.data.moodCounts(in: year), shown = pointed ?? day
         return VStack(alignment: .leading, spacing: 12) {
-            HStack(spacing: 8) {
-                Text("\(String(year)) in moods").designType(.headline).foregroundStyle(Color.token(.textPrimary, in: appearance)).accessibilityAddTraits(.isHeader)
+            HStack(spacing: 4) {
+                Text("\(String(year)) in moods").designType(.caption).foregroundStyle(Color.token(.textSecondary, in: appearance)).accessibilityAddTraits(.isHeader)
                 Spacer(minLength: 0)
-                Button("Pick a day") { isPicking = true }.crystalButton(.secondary, small: true)
+                Button("Pick a day") { isPicking = true }.quietButton()
                     .popover(isPresented: $isPicking, arrowEdge: .bottom) {
                         DayPicker(selection: Binding(get: { day }, set: { choose($0) }), today: today, limits: Day.earliest...today,
                                   choices: [("Today", today), ("Yesterday", today.adding(-1)), ("1 week ago", today.adding(-7))]) { isPicking = false }
@@ -111,9 +110,8 @@ struct MoodsPage: View {
                 }
             }
         }
-        .padding(16)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .glass(.reading, cornerRadius: RadiusToken.tile.rawValue)
+        .onPage(over: model.hasPictureBehindPages)
     }
 
     // MARK: The reminder
@@ -131,7 +129,7 @@ struct MoodsPage: View {
 
     private func step(_ step: Int, _ symbol: String, _ label: String, from year: Int, in years: ClosedRange<Int>) -> some View {
         Button { choice.show(year: year + step) } label: { Image(systemName: symbol) }
-            .crystalButton(.icon).disabled(!years.contains(year + step)).help(label).accessibilityLabel(label)
+            .quietButton().disabled(!years.contains(year + step)).help(label).accessibilityLabel(label)
     }
 }
 
@@ -210,7 +208,8 @@ private struct MoodGrid: View {
                 }
                 .padding(.leading, Self.names)
         }
-        .frame(maxWidth: .infinity, alignment: .leading)
+        // Not wider than its room, also when that shrinks and the picture is still as wide as before.
+        .frame(minWidth: 0, maxWidth: .infinity, alignment: .leading)
         .onGeometryChange(for: Double.self) { $0.size.width } action: { width = $0 }
     }
 

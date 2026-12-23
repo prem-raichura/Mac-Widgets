@@ -2,7 +2,7 @@ import MACWidgetsCards
 import MACWidgetsCore
 import SwiftUI
 
-/// Weather: now, the next hours and days in the chosen city, and the moon (D-021).
+/// Weather: now and the next hours in the chosen city (D-021).
 struct WeatherPage: View {
     let model: AppModel
     @Environment(WeatherService.self) private var service: WeatherService?
@@ -10,10 +10,21 @@ struct WeatherPage: View {
     @Environment(\.designIsSeen) private var isSeen
     /// After a press on Try again, until its answer. The button stays, and so does the keyboard on it.
     @State private var isTrying = false
+    /// The button that opened the search: in the hero while there is no city, in the row from then on.
+    @FocusState private var heroHasFocus: Bool
+    @FocusState private var cityHasFocus: Bool
 
     var body: some View {
-        // Hours pass and the moon moves on while the page is open.
+        // Hours pass while the page is open.
         TimelineView(.periodic(from: .now, by: isSeen ? 60 : 86_400)) { _ in content }
+            .onChange(of: model.focusReturn) { _, new in if new == .city { returnFocus() } }
+            // The first city arrives after its sheet has closed.
+            .onChange(of: model.data.weather.place == nil) { if model.focusReturn == .city { returnFocus() } }
+    }
+
+    private func returnFocus() {
+        // Once what is behind the sheet can take it again.
+        Task { if model.data.weather.place == nil { heroHasFocus = true } else { cityHasFocus = true } }
     }
 
     private var content: some View {
@@ -23,7 +34,7 @@ struct WeatherPage: View {
             VStack(spacing: 8) {
                 HeroBlock {
                     if let line = lines.hero.map(answering) {
-                        LiveLineView(line, inHero: true, perform: perform)
+                        LiveLineView(line, inHero: true, perform: perform).focused($heroHasFocus)
                     } else {
                         WeatherSign(symbol: lines.symbol ?? "", size: 58).frame(width: 84, height: 84)
                         VStack(alignment: .leading, spacing: 0) {
@@ -40,22 +51,22 @@ struct WeatherPage: View {
             }
             .padding(.bottom, 8)
             .arrives(0)
-            SettingRow("City") {
-                Button { model.ask(.city, from: .city) } label: { Text(settings.place?.label ?? "Choose city").lineLimit(1) }
-                    .crystalButton(.secondary, small: true)
-                    .takesFocusBack(model, as: .city)
-                    .help(settings.place == nil ? "" : "Choose another city")
-                    .accessibilityLabel(settings.place.map { "City, \($0.label), choose another" } ?? "Choose city")
+            if let place = settings.place {
+                SettingRow("City") {
+                    Button { model.ask(.city, from: .city) } label: { Text(place.name).lineLimit(1) }
+                        .crystalButton(.secondary, small: true)
+                        .focused($cityHasFocus)
+                        .help(place.label)
+                        .accessibilityLabel("City, \(place.label), choose another")
+                }
+                .arrives(1)
             }
-            .arrives(1)
             SettingRow("Unit") {
                 CrystalSegmented("Unit", selection: Binding(get: { settings.unit }, set: choose), options: TemperatureUnit.allCases.map { ($0, $0.name) }).fixedSize()
             }
             .arrives(2)
             if !lines.hours.isEmpty { SlotRow(title: "Next hours", slots: lines.hours).arrives(3) }
-            if !lines.days.isEmpty { SlotRow(title: "Next days", slots: lines.days).arrives(4) }
-            MoonRow(moon: Moon(at: date), date: date).arrives(5)
-            sources(lines.updated).arrives(6)
+            sources(lines.updated).onPage(over: model.hasPictureBehindPages).arrives(4)
         }
     }
 
@@ -67,15 +78,14 @@ struct WeatherPage: View {
             source("Location data based on GeoNames", "https://www.geonames.org/")
             Spacer(minLength: 0)
         }
-        .designType(.callout)
+        .designType(.caption)
         .lineLimit(1)
-        .padding(.vertical, -5)   // The links are 28 pt high, and the row stays a quiet one.
-        .row()
+        .padding(.vertical, -5)   // The links are 28 pt high, and the line stays a quiet one.
     }
 
     private func source(_ title: String, _ address: String) -> some View {
         Link(destination: URL(string: address)!) {
-            Text(title).foregroundStyle(Color.token(.brandBlue, in: appearance)).frame(minHeight: 28).contentShape(Rectangle())
+            Text(title).foregroundStyle(Color.token(.textSecondary, in: appearance)).underline().frame(minHeight: 28).contentShape(Rectangle())
         }
     }
 
@@ -121,7 +131,7 @@ struct WeatherSign: View {
     }
 }
 
-/// Three of the next hours or days.
+/// Three of the next hours.
 private struct SlotRow: View {
     let title: String
     let slots: [WeatherLines.Slot]
@@ -130,7 +140,7 @@ private struct SlotRow: View {
         SettingRow(title) {
             HStack(spacing: 6) {
                 ForEach(slots, id: \.title) { slot in
-                    CrystalChip(Text("\(slot.title)  \(Image(systemName: slot.symbol))  \(slot.value)"), tone: .quiet)
+                    CrystalChip("\(slot.title)  \(slot.value)", tone: .quiet)
                         .accessibilityElement(children: .ignore)
                         .accessibilityAddTraits(.isStaticText)
                         .accessibilityLabel(slot.spoken)
@@ -140,24 +150,5 @@ private struct SlotRow: View {
         }
         .accessibilityElement(children: .contain)
         .accessibilityLabel(title)
-    }
-}
-
-private struct MoonRow: View {
-    let moon: Moon
-    let date: Date
-    @Environment(\.designAppearance) private var appearance
-
-    var body: some View {
-        SettingRow("Moon") {
-            HStack(spacing: 10) {
-                MoonDisc(moon: moon).frame(width: 24, height: 24)
-                Text(moon.line(at: date)).designType(.body).foregroundStyle(Color.token(.textSecondary, in: appearance))
-            }
-        }
-        .accessibilityElement(children: .ignore)
-        .accessibilityAddTraits(.isStaticText)
-        .accessibilityLabel("Moon")
-        .accessibilityValue(moon.line(at: date))
     }
 }

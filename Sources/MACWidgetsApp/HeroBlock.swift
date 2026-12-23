@@ -20,6 +20,18 @@ struct HeroBlock<Content: View>: View {
     }
 }
 
+extension AppModel {
+    /// A theme's picture is behind the Live pages.
+    var hasPictureBehindPages: Bool { data.studio.vibe.shows(.app, on: today) }
+}
+
+extension View {
+    /// For words that stand on the page itself. Over a theme's picture they need a glass of their own.
+    @ViewBuilder func onPage(over picture: Bool) -> some View {
+        if picture { frame(maxWidth: .infinity, alignment: .leading).row() } else { padding(.horizontal, 4) }
+    }
+}
+
 /// One sentence and at most one action: inside the hero when there is nothing else to show, otherwise a row under it.
 struct LiveLineView: View {
     let line: LiveLine
@@ -51,9 +63,16 @@ struct LiveLineView: View {
                 HStack(spacing: 12) {
                     words(.body)
                     Spacer(minLength: 0)
-                    buttons(.secondary, small: true)
+                    buttons(isRefused ? .destructive : .secondary, small: true)
                 }
-                .row()
+                .padding(.vertical, 10).padding(.horizontal, 14)
+                .background(Color.token(.urgent, in: appearance).opacity(line.isProblem ? 0.10 : 0))
+                .glass(.reading, cornerRadius: RadiusToken.row.rawValue)
+                .overlay {
+                    if line.isProblem {
+                        RoundedRectangle(cornerRadius: RadiusToken.row.rawValue, style: .continuous).strokeBorder(Color.token(.urgent, in: appearance).opacity(0.35))
+                    }
+                }
             }
         }
         .onChange(of: line.isProblem ? line.text : nil, initial: true) { _, new in
@@ -64,7 +83,10 @@ struct LiveLineView: View {
     private func words(_ type: TypeToken) -> some View {
         HStack(alignment: .firstTextBaseline, spacing: 8) {
             // A sign as well as a colour. On the hero's blue the red would be too faint, so there it is the sign alone.
-            if line.isProblem { Image(systemName: "exclamationmark.circle").designType(type).accessibilityHidden(true) }
+            if line.isProblem {
+                Image(systemName: "exclamationmark.circle").designType(type).accessibilityHidden(true)
+                    .foregroundStyle(Color.token(inHero ? .textPrimary : .urgentText, in: appearance))
+            }
             VStack(alignment: .leading, spacing: 4) {
                 Text(line.text).designType(type)
                 if let detail = line.detail {
@@ -73,9 +95,13 @@ struct LiveLineView: View {
             }
             .fixedSize(horizontal: false, vertical: true)
         }
-        .foregroundStyle(Color.token(line.isProblem && !inHero ? .urgentText : .textPrimary, in: appearance))
+        // On a red ground, red words would be too faint.
+        .foregroundStyle(Color.token(.textPrimary, in: appearance))
         .accessibilityElement(children: .combine)
     }
+
+    /// Somebody has to let the app in again. Its button is as red as the line.
+    private var isRefused: Bool { line.isProblem && [.allowGitHub, .reconnectGitHub].contains(line.action) }
 
     @ViewBuilder private func buttons(_ kind: ButtonKind, small: Bool) -> some View {
         if let action = line.action { Button(action.title) { press(action) }.crystalButton(kind, small: small).fixedSize().disabled(isOff) }

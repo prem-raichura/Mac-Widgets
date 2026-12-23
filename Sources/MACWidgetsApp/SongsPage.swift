@@ -10,9 +10,12 @@ struct SongsPage: View {
     @Environment(\.undoManager) private var undo
     /// The last try to put the song on the lock screen found no room.
     @State private var isLockScreenFull = false
+    /// The song has just been put on the lock screen, where others can read it.
+    @State private var isNewOnLockScreen = false
     /// What has the keyboard, and what gets it when that goes away.
     @FocusState private var heroHasFocus: Bool
     @FocusState private var switchHasFocus: Bool
+    @Environment(\.designIsSeen) private var isSeen
 
     var body: some View {
         let isOn = model.data.showsSongs
@@ -20,16 +23,16 @@ struct SongsPage: View {
             // A song whose player says nothing more is over a moment after its end, and then the button says Play.
             TimelineView(.explicit([.distantPast] + (songs.song?.span.map { [$0.upperBound.addingTimeInterval(2)] } ?? []) + [.distantFuture])) { _ in now }
                 .padding(.bottom, 8)
-            if isOn {
-                Toggle("Show what is playing", isOn: Binding(get: { model.data.showsSongs }, set: { turn($0) }))
-                    .toggleStyle(CrystalToggleStyle()).focused($switchHasFocus).row().arrives(1)
-            }
-            if LockScreenPage.isAvailable { lockScreen.arrives(2) }
+            if LockScreenPage.isAvailable { lockScreen.arrives(1) }
             if isOn, let shows = model.data.studio.showsCoverBehindSentence {
                 Toggle("Cover behind the sentence", isOn: Binding(get: { shows }, set: { Self.setCover($0, in: model) }))
-                    .toggleStyle(CrystalToggleStyle()).row().help("In the \(StudioKind.song.name) widget").arrives(3)
+                    .toggleStyle(CrystalToggleStyle()).row().help("In the \(StudioKind.song.name) widget").arrives(2)
             }
-            if isOn, let player = songs.song?.player { ValueRow("Player", value: player, help: "macOS chooses which player is shown").arrives(4) }
+            if isOn, let player = songs.song?.player { ValueRow("Player", value: player, help: "macOS chooses which player is shown").arrives(3) }
+            if isOn {
+                Toggle("Show what is playing", isOn: Binding(get: { model.data.showsSongs }, set: { turn($0) }))
+                    .toggleStyle(CrystalToggleStyle()).focused($switchHasFocus).row().arrives(4)
+            }
         }
         .task(id: songs.song?.cover) { cover = model.cover(songs.song) }
         .onChange(of: model.data.lockScreen) { isLockScreenFull = false }
@@ -42,9 +45,19 @@ struct SongsPage: View {
                 if let line = lines.hero {
                     LiveLineView(line, inHero: true, perform: perform).focused($heroHasFocus)
                 } else {
-                    SongCover(picture: cover, side: 104, style: SongCover.Style(model.data.studio.vibe, in: .app, on: model.today))
-                    SongNow(lines: lines, song: songs.song, perform: songs.perform)
+                    let style = SongCover.Style(model.data.studio.vibe, in: .app, on: model.today)
+                    if style == .plain {
+                        SongCover(picture: cover, side: 104, style: style).clipShape(.rect(cornerRadius: 16, style: .continuous)).elevation(.e2)
+                    } else {
+                        SongCover(picture: cover, side: 104, style: style)
+                    }
+                    SongNow(lines: lines, perform: songs.perform)
                 }
+            }
+            // Only this ticks, and only while a song with an end plays: laying out the cover each second costs a processor.
+            if lines.hero == nil, lines.position != nil || lines.length != nil {
+                TimelineView(CountdownSchedule(end: songs.song?.span?.upperBound, isSeen: isSeen)) { _ in SongTime(song: songs.song) }
+                    .onPage(over: model.hasPictureBehindPages).padding(.top, 4)
             }
             if let note = lines.note { LiveLineView(note, inHero: false, perform: perform) }
         }
@@ -56,10 +69,11 @@ struct SongsPage: View {
             Toggle("Show on lock screen", isOn: Binding(get: { model.data.lockScreen.widgets.contains(.song) }, set: { on in
                 let fits = Self.setOnLockScreen(on, in: model, undo: undo)
                 // After the change itself, which clears it.
-                Task { isLockScreenFull = !fits }
+                Task { isLockScreenFull = !fits; isNewOnLockScreen = on && fits }
             }))
             .toggleStyle(CrystalToggleStyle())
-            if let line = MusicLines.lockScreen(model.data.lockScreen, isFull: isLockScreenFull) { RowNote(line: line, perform: perform) }
+            .help("Anybody near your Mac can read it there")
+            if let line = MusicLines.lockScreen(model.data.lockScreen, isFull: isLockScreenFull), line.action != nil || isNewOnLockScreen { RowNote(line: line, perform: perform) }
         }
         .row()
     }
@@ -103,13 +117,11 @@ struct SongsPage: View {
     }
 }
 
-/// The song next to its cover: title, artist, buttons, and how far it is.
+/// The song next to its cover: title, artist and buttons.
 private struct SongNow: View {
     let lines: MusicLines
-    let song: Song?
     let perform: (SongAction) -> Void
     @Environment(\.designAppearance) private var appearance
-    @Environment(\.designIsSeen) private var isSeen
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
@@ -122,32 +134,30 @@ private struct SongNow: View {
             .accessibilityElement(children: .combine)
             .accessibilityAddTraits(.isHeader)
             HStack(spacing: 8) {
-                button(.previous)
                 Button { perform(.playPause) } label: {
-                    // As wide as the longer word, so that Next stays where it is.
-                    ZStack(alignment: .leading) {
+                    // As wide as the longer word, so that the others stay where they are.
+                    ZStack {
                         label(isPlaying: true).hidden()
                         label(isPlaying: lines.isPlaying)
                     }
                 }
                 .crystalButton(.primary)
-                button(.next)
+                button(.previous, "backward.end.fill")
+                button(.next, "forward.end.fill")
             }
             .disabled(!lines.canPlay)
             .padding(.top, 10)
-            // Only this ticks, and only while a song with an end plays: laying out the cover each second costs a processor.
-            TimelineView(CountdownSchedule(end: song?.span?.upperBound, isSeen: isSeen)) { _ in SongTime(song: song) }.padding(.top, 12)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
     }
 
     private func label(isPlaying: Bool) -> some View {
-        Label(SongAction.playPause.label(isPlaying: isPlaying), systemImage: SongAction.playPause.symbol(isPlaying: isPlaying))
+        Text(SongAction.playPause.label(isPlaying: isPlaying))
     }
 
-    private func button(_ action: SongAction) -> some View {
+    private func button(_ action: SongAction, _ symbol: String) -> some View {
         let label = action.label(isPlaying: lines.isPlaying)
-        return Button { perform(action) } label: { Image(systemName: action.symbol(isPlaying: lines.isPlaying)) }
+        return Button { perform(action) } label: { Image(systemName: symbol) }
             .crystalButton(.icon).help(label).accessibilityLabel(label)
     }
 }
@@ -165,7 +175,7 @@ private struct SongTime: View {
                 if let position = lines.position { Text(position); Spacer(minLength: 8) }
                 Text(lines.length ?? "")
             }
-            .designType(.callout).monospacedDigit().foregroundStyle(Color.token(.textSecondary, in: appearance))
+            .designType(.caption).monospacedDigit().foregroundStyle(Color.token(.textSecondary, in: appearance))
         }
         .accessibilityElement(children: .ignore)
         .accessibilityAddTraits(.isStaticText)

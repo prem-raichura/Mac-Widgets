@@ -18,7 +18,8 @@ public struct GitHubLines: Equatable, Sendable {
     public private(set) var note: LiveLine?
     /// "3 commits today". Nil unless GitHub was asked today: older counts know nothing about it.
     public private(set) var today: String?
-    public private(set) var streak: String?
+    /// "18-day streak. Target 2 a day."
+    public private(set) var pace: String?
     public private(set) var week: String?
 
     public static func make(stage: GitHubStage, activity: GitHubActivity?, goal: GitHubGoal, firstWeekday: Int, isAvailable: Bool, isConnecting: Bool,
@@ -38,7 +39,8 @@ public struct GitHubLines: Equatable, Sendable {
             lines.today = "\(progress.today.formatted(.number.locale(locale))) \(unit)\(progress.today == 1 ? "" : "s") today"
             lines.week = "\(progress.week.formatted(.number.locale(locale))) of \(goal.weekly) this week"
             // One day is no row, and a row as long as everything known may be longer.
-            if streak > 1 { lines.streak = "\(streak) days\(streak >= max(300, counts.knownDays) ? " or more" : "") in a row with contributions" }
+            let row = streak < 2 ? nil : streak >= max(300, counts.knownDays) ? "A streak of \(streak) days or more." : "\(streak)-day streak."
+            lines.pace = [row, "Target \(goal.daily.formatted(.number.locale(locale))) a day."].compactMap { $0 }.joined(separator: " ")
         }
 
         let refusal = signInProblem.map { LiveLine($0, isProblem: true) }
