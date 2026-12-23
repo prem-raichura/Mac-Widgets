@@ -38,6 +38,7 @@ struct HeatmapView: View {
 
 struct HabitCalendarView: View {
     @Environment(\.widgetLook) private var look
+    @Environment(\.colorScheme) private var scheme
     let entry: GoalEntry
     let family: WidgetFamily
 
@@ -95,14 +96,16 @@ struct HabitCalendarView: View {
     }
 
     private func dayCell(_ day: Day, habit: Habit, size: CGFloat) -> some View {
-        let done = habit.doneDays.contains(day)
+        let done = habit.doneDays.contains(day), dark = scheme == .dark
+        // The accent is light on dark cards, so what stands on it is dark there.
+        let ink = dark ? Color.black.opacity(0.85) : .white
         return Text(String(day.day))
-            .foregroundStyle(done ? Color.white : Color.primary)
+            .foregroundStyle(done ? ink : Color.primary)
             .frame(width: size, height: size)
-            .background(done ? look.accent.color(dark: false) : .clear, in: Circle())
+            .background(done ? look.accent.color(dark: dark) : .clear, in: Circle())
             .overlay {
                 if day == entry.today {
-                    Circle().strokeBorder(.planner, lineWidth: 1)
+                    Circle().strokeBorder(done ? AnyShapeStyle(ink) : AnyShapeStyle(.planner), lineWidth: 1)
                 }
             }
             .opacity(day > entry.today ? 0.32 : 1)

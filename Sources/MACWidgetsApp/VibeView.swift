@@ -120,7 +120,7 @@ struct LiveCard: View {
         }
             .task(id: model.data.studio.look(kind).photo) { photo = model.photo(model.data.studio.look(kind).photo) }
             .task(id: songs?.song?.cover) { cover = model.cover(songs?.song) }
-            // Without the service, as on the lock screen, the kept weather.
+            // Until the weather service has something, or without one.
             .task(id: kind) { if kind == .weather || kind == .greeting { storedWeather = Store().loadWeather() } }
             .overlay { RoundedRectangle(cornerRadius: 24).strokeBorder(.primary.opacity(0.09)) }
             .scaleEffect(scale, anchor: .topLeading)

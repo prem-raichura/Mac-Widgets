@@ -13,7 +13,7 @@ public final class MotionWatcher {
     public func start() {
         update()
         // The app can also start while the Mac is locked.
-        rules.isLocked = (CGSessionCopyCurrentDictionary() as? [String: Any])?["CGSSessionScreenIsLocked"] as? Bool ?? false
+        readLock()
         let workspace = NSWorkspace.shared.notificationCenter
         follow(workspace, NSWorkspace.accessibilityDisplayOptionsDidChangeNotification) { $0.update() }
         follow(workspace, NSWorkspace.screensDidSleepNotification) { $0.rules.isAsleep = true }
@@ -30,6 +30,12 @@ public final class MotionWatcher {
             MainActor.assumeIsolated { watcher.update() }
         }, me)?.takeRetainedValue()
         if let powerSource { CFRunLoopAddSource(CFRunLoopGetMain(), powerSource, .defaultMode) }
+    }
+
+    /// A lock in the moment before the messages are followed is not heard. Who must not miss it asks again.
+    public func readLock() {
+        let isLocked = (CGSessionCopyCurrentDictionary() as? [String: Any])?["CGSSessionScreenIsLocked"] as? Bool ?? false
+        if rules.isLocked != isLocked { rules.isLocked = isLocked }
     }
 
     isolated deinit {

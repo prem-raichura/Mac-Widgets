@@ -29,7 +29,7 @@ struct LiveSentence: View {
             LockSentenceView(LockSentence.make(kinds, data: model.data, at: time.date, today: Day(time.date), github: gitHub.activity, weather: service?.weather ?? kept).sentence,
                              scale: scale, textSize: model.data.appearance.textSize)
         }
-        // The lock screen has no weather service. The kept weather is as new.
+        // Until the weather service has something, or without one.
         .task(id: kinds) { if kinds.contains(where: \.usesWeather) { kept = Store().loadWeather() } }
     }
 }
@@ -120,6 +120,7 @@ final class LockScreen: NSObject {
     private let model: AppModel
     private let gitHub: GitHubAccount
     private let songs: SongWatcher
+    private let weather: WeatherService?
     private lazy var layer = LockScreenLayer()
     private var plan: Plan?
     private(set) var windows: [NSWindow] = []
@@ -134,12 +135,13 @@ final class LockScreen: NSObject {
     private var isLocked = false
     private let saverIsRunning: @MainActor () -> Bool
 
-    init(model: AppModel, gitHub: GitHubAccount, songs: SongWatcher, center: NotificationCenter = DistributedNotificationCenter.default(),
+    init(model: AppModel, gitHub: GitHubAccount, songs: SongWatcher, weather: WeatherService? = nil, center: NotificationCenter = DistributedNotificationCenter.default(),
          patience: Duration = .milliseconds(500),
          saverIsRunning: @escaping @MainActor () -> Bool = LockScreen.saverIsRunning) {
         self.model = model
         self.gitHub = gitHub
         self.songs = songs
+        self.weather = weather
         self.patience = patience
         self.saverIsRunning = saverIsRunning
         super.init()
@@ -286,7 +288,7 @@ final class LockScreen: NSObject {
         let isOneButton = item.size == .small && plan.takesClicks(item.kind)
         panel.contentView = CardView(rootView: AnyView(card.contentShape(Rectangle()).onTapGesture { [songs] in
             if isOneButton { songs.perform(.playPause) }
-        }))
+        }.environment(weather)))
         return panel
     }
 
@@ -295,7 +297,7 @@ final class LockScreen: NSObject {
         let panel = prepare(Panel(contentRect: Self.flip(grid.frame(of: LockScreenSettings.sentenceArea), on: screen), styleMask: [.borderless, .nonactivatingPanel],
                                   backing: .buffered, defer: false))
         panel.ignoresMouseEvents = true
-        let view = NSHostingView(rootView: LiveSentence(kinds: kinds, model: model, gitHub: gitHub, scale: grid.scale))
+        let view = NSHostingView(rootView: LiveSentence(kinds: kinds, model: model, gitHub: gitHub, scale: grid.scale).environment(weather))
         view.sizingOptions = []   // The area is fixed. Asked for its smallest size, a sentence would want one word a line.
         panel.contentView = view
         return panel

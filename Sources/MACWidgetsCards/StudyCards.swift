@@ -32,7 +32,8 @@ struct StudyDaysCard: View {
                             Title("Study days")
                             WeekStrip(days: (0..<7).map { (first - 1 + $0) % 7 + 1 },
                                       selected: plan.weekdays, current: entry.today.weekday)
-                            Caption(goal.start > entry.today ? "Counts from \(goal.start.shortDate(seenFrom: entry.today))" : plan.includeToday ? "Counts from today" : "Counts from tomorrow")
+                            // Nothing is counted once the date has come.
+                            if goal.target > entry.today { Caption(goal.start > entry.today ? "Counts from \(goal.start.shortDate(seenFrom: entry.today))" : plan.includeToday ? "Counts from today" : "Counts from tomorrow") }
                         }.frame(width: 160)
                     }
                 }

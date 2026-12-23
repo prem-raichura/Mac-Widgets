@@ -87,13 +87,14 @@ private struct Landscape: View {
     private func seasonalLandscape(in context: inout GraphicsContext, size: CGSize, scale: Double, large: Bool) {
         let rain = theme == .rain
         let tint: Color = switch theme {
-        case .blossoms: Color(hex: 0xDB8496)
-        case .leaves: Color(hex: 0xE0916B)
+        // Far enough apart to tell spring from autumn in a small widget, where only a little of them shows.
+        case .blossoms: Color(hex: 0xDC7F9E)
+        case .leaves: Color(hex: 0xE08F4A)
         default: Color(hex: 0x7FA0D2)
         }
         let bottom = CGPoint(x: 0, y: size.height)
         let sky = Path(CGRect(origin: .zero, size: size))
-        let colors = [Color.clear, tint.opacity(large ? 0.18 : 0.025), tint.opacity(large ? 0.62 : 0.10)]
+        let colors = [Color.clear, tint.opacity(large ? 0.18 : 0.06), tint.opacity(large ? 0.62 : 0.16)]
         context.fill(sky, with: .linearGradient(Gradient(colors: colors), startPoint: .zero, endPoint: bottom))
 
         // Layer distant ridges behind a flowering grove or the banks of a lake.

@@ -73,7 +73,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
     let gitHub = GitHubAccount()
     private let motion = MotionWatcher()
     private let desktop = DesktopScene()
-    private lazy var lockScreen = LockScreen(model: model, gitHub: gitHub, songs: songs)
+    private lazy var lockScreen = LockScreen(model: model, gitHub: gitHub, songs: songs, weather: weather)
     private lazy var wallpaper = WallpaperKeeper(model: model)
     private(set) lazy var weather = WeatherService(model: model)
     private(set) lazy var focus = FocusController(model: model)

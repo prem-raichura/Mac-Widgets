@@ -1,14 +1,18 @@
 import Foundation
+import Observation
 
 /// Ends the screen saver's process. macOS starts it, but never stops a saver or ends its process, so every lock
 /// of the Mac would leave one more copy running.
-@MainActor
+@MainActor @Observable
 public final class SaverRun {
-    private let delay: Duration
-    private let end: () -> Void
+    /// The Mac was locked during this run. The widgets stay away then: at the unlock they would come back for the moment
+    /// in which macOS fades the picture out.
+    public private(set) var wasLocked = false
+    @ObservationIgnored private let delay: Duration
+    @ObservationIgnored private let end: () -> Void
     /// One for each display.
-    private var stops: [ObjectIdentifier: () -> Void] = [:]
-    private var ending: Task<Void, Never>?
+    @ObservationIgnored private var stops: [ObjectIdentifier: () -> Void] = [:]
+    @ObservationIgnored private var ending: Task<Void, Never>?
 
     /// The delay leaves macOS time to fade out, and time for a new start.
     public init(delay: Duration = .seconds(1), end: @escaping () -> Void = { exit(0) }) {
@@ -26,10 +30,16 @@ public final class SaverRun {
         }
     }
 
-    public func join(_ display: AnyObject, stop: @escaping () -> Void) {
+    public func join(_ display: AnyObject, isLocked: Bool = false, stop: @escaping () -> Void) {
         ending?.cancel()
         ending = nil
+        if stops.isEmpty { wasLocked = isLocked }   // A new run.
         stops[ObjectIdentifier(display)] = stop
+    }
+
+    /// The preview in System Settings never joins, so a lock does not take its widgets away for good.
+    public func lockChanged(_ isLocked: Bool) {
+        if isLocked, !stops.isEmpty { wasLocked = true }
     }
 
     /// macOS may take a view away without any of the messages above.

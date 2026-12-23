@@ -21,12 +21,14 @@ final class SaverView: ScreenSaverView {
     private struct Screen: View {
         let model: SaverModel
         let motion: MotionWatcher
+        let run: SaverRun
         var body: some View {
             ZStack {
                 SaverPicture(data: model.data, rules: motion.rules)
-                SaverWidgets(model: model, isLocked: motion.rules.isLocked)
+                SaverWidgets(model: model, isLocked: motion.rules.isLocked || run.wasLocked)
                 if model.data.pet.sleepsOnSaver { SleepingNimbus().allowsHitTesting(false) }
             }
+            .onChange(of: motion.rules.isLocked, initial: true) { run.lockChanged($1) }
         }
     }
 
@@ -66,7 +68,7 @@ final class SaverView: ScreenSaverView {
             switch step {
             case .screen:
                 Self.model.refresh()
-                let view = NSHostingView(rootView: Screen(model: Self.model, motion: Self.motion))
+                let view = NSHostingView(rootView: Screen(model: Self.model, motion: Self.motion, run: Self.run))
                 view.safeAreaRegions = []
                 view.frame = bounds
                 view.autoresizingMask = [.width, .height]
@@ -74,11 +76,17 @@ final class SaverView: ScreenSaverView {
                 screen = view
             case .timer:
                 Self.model.refresh()
-                timer = .scheduledTimer(withTimeInterval: 1, repeats: true) { _ in MainActor.assumeIsolated { Self.model.refresh() } }
+                timer = .scheduledTimer(withTimeInterval: 1, repeats: true) { _ in
+                    MainActor.assumeIsolated {
+                        Self.model.refresh()
+                        Self.motion.readLock()
+                    }
+                }
             case .join:
                 isJoined = true
                 // The picture stays while macOS fades it out. The process ends a second later.
-                Self.run.join(self) { [weak self] in
+                Self.motion.readLock()
+                Self.run.join(self, isLocked: Self.motion.rules.isLocked) { [weak self] in
                     self?.timer?.invalidate()
                     self?.timer = nil
                     self?.isJoined = false

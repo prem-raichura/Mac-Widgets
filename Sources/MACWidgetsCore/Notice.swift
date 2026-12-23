@@ -167,11 +167,13 @@ public struct NimbusStatus: Equatable, Sendable {
         if !pet.roams { return hidden("Hidden from the desktop.") }
         if pet.hidesWhileSharing { return hidden("Hidden by “Hide while I share my screen”.") }
         if let until = pet.hiddenUntil, until > date { return hidden("Hidden until \(time(until)).") }
+        // In Quiet mode Nimbus takes no book out, and sleeps when it is time.
+        let reads = isFocusing && pet.quietFocus && !pet.quietMode
         let schedule = pet.sleepSchedule, sleeps = pet.sleepsAtNight && schedule.start != schedule.end
-        if sleeps, !(isFocusing && pet.quietFocus), schedule.contains(calendar.component(.hour, from: date)) { return here("asleep", "Wakes at \(time(schedule.end)).") }
+        if sleeps, !reads, schedule.contains(calendar.component(.hour, from: date)) { return here("asleep", "Wakes at \(time(schedule.end)).") }
         let later = sleeps ? " Sleeps at \(time(schedule.start))." : ""
         if presence.isAsleep { return here("napping", "Wakes in a moment.") }
-        if isFocusing, pet.quietFocus { return here("reading", "Quiet while you focus.") }
+        if reads { return here("reading", "Quiet while you focus.") }
         if pet.quietMode { return here("quiet", "Quiet mode is on.") }
         return here(presence.feeling.word, "Watching you work.\(later)")
     }
