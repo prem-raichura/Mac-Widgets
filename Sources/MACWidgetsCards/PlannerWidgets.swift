@@ -98,7 +98,7 @@ struct MilestoneSummary: View {
                     ForEach(items.prefix(family == .systemMedium ? 2 : 1)) { milestone in
                         let days = milestone.elapsed(on: entry.today)
                         VStack(alignment: .leading, spacing: 0) {
-                            Title(milestone.title)
+                            Title(milestone.title, for: .words)
                             Spacer(minLength: 0)
                             Figure(text: String(days))
                             Caption("\(days == 1 ? "day" : "days") since \(milestone.date.shortDate(seenFrom: entry.today))")

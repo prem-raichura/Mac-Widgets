@@ -19,6 +19,7 @@ struct LockScreenPage: View {
     @State private var selection: StudioKind?
     @State private var wallpaper: URL?
     @Environment(WallpaperKeeper.self) private var keeper: WallpaperKeeper?
+    @Environment(WeatherService.self) private var weather: WeatherService?
     @State private var saver = SaverInstaller.State.missing
     /// Nil when macOS does not say it.
     @State private var isSaverChosen: Bool?
@@ -91,8 +92,8 @@ struct LockScreenPage: View {
             HStack(spacing: 8) {
                 if let item = settings.shown.first(where: { $0.kind == selection }) {
                     Text(item.kind.name).designType(.button).foregroundStyle(Color.token(.textPrimary, in: appearance)).lineLimit(1)
-                    if item.kind.cardSizes.count > 1 {
-                        CrystalSegmented("Size", selection: Binding(get: { item.size }, set: { resize(item.kind, to: $0) }), options: item.kind.cardSizes.map { ($0, $0.name) }).fixedSize()
+                    if settings.sizes(of: item.kind).count > 1 {
+                        CrystalSegmented("Size", selection: Binding(get: { item.size }, set: { resize(item.kind, to: $0) }), options: settings.sizes(of: item.kind).map { ($0, $0.name) }).fixedSize()
                     }
                     if settings.layout == .calm {
                         arrow("arrow.left", "Move left", item.kind, -1, 0)
@@ -119,8 +120,10 @@ struct LockScreenPage: View {
         case .calm: return "Drag a widget where you want it. Click one for its size."
         case .corner: return "Click a widget for its size."
         case .sentence:
-            let names = settings.unsaid.map(\.name)
-            return names.isEmpty ? "Your widgets are said in one sentence." : "\(names.formatted(.list(type: .and))) cannot be said in a sentence and \(names.count == 1 ? "rests" : "rest")."
+            let said = LockSentence.make(settings.said, data: model.data, at: model.date, today: model.today, github: gitHub.activity, weather: weather?.weather)
+            // On its way, the weather only has nothing to say for a moment.
+            let isComing = model.data.weather.place != nil && weather?.problem == nil
+            return LockSentence.hint(unsaid: settings.unsaid, crowded: said.crowded, silent: said.silent.filter { !($0.usesWeather && isComing) })
         }
     }
 
@@ -132,7 +135,10 @@ struct LockScreenPage: View {
     private func resize(_ kind: StudioKind, to size: CardSize) {
         var fits = true
         change { fits = $0.resize(kind, to: size) }
-        if !fits { note = "There is no room for this size. Make another widget smaller or remove one." }
+        if !fits {
+            note = settings.layout == .corner ? "There is no room for this size in Calm clock. Move or remove a widget there first."
+                                              : "There is no room for this size. Make another widget smaller or remove one."
+        }
     }
 
     // MARK: Rows
@@ -174,6 +180,8 @@ struct LockScreenPage: View {
     private var picture: some View {
         VStack(alignment: .leading, spacing: 8) {
             Text("Picture").designType(.body).foregroundStyle(Color.token(.textPrimary, in: appearance))
+            // Before the choice: the app cannot bring every old wallpaper back.
+            QuietText("A picture also becomes the wallpaper of every desktop, as long as all this is shown.")
             HStack(alignment: .top, spacing: 10) {
                 PictureTile(name: "Your wallpaper", isChosen: !settings.hasPicture) { change { $0.hasPicture = false } } art: { Wallpaper(file: wallpaper) }
                 ForEach(SnowScene.allCases) { scene in
@@ -182,7 +190,6 @@ struct LockScreenPage: View {
                     } art: { ThemeArt(.snow, scene: scene, day: model.today) }
                 }
             }
-            if settings.hasPicture { QuietText("It becomes the wallpaper of every desktop too, as long as all this is shown.") }
             if let problem = keeper?.problem { RowNote(line: LiveLine(problem, isProblem: true)) { _ in } }
             if !settings.hasPicture, MacWallpaper().scene(of: wallpaper) != nil {
                 QuietText("To get your old wallpaper back, choose it in System Settings > Wallpaper.")
@@ -207,7 +214,7 @@ struct LockScreenPage: View {
     }
 
     @ViewBuilder private var screenSaver: some View {
-        SettingRow(saver == .installed ? "Installed" : "Not installed", note: Self.saverDescription(settings, vibe: vibe, on: model.today)) {
+        SettingRow(saver == .installed ? "Installed" : "Not installed", note: Self.saverDescription(settings, vibe: vibe, on: model.today), isSpoken: true) {
             if saver == .installed {
                 Button("Remove") { attempt { try SaverInstaller().remove() } }.crystalButton(.secondary, small: true).accessibilityLabel("Remove the screen saver")
             } else {

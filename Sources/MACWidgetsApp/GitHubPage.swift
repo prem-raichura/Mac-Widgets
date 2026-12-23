@@ -171,7 +171,7 @@ struct GitHubPage: View {
         }
         if isConnected { privateTotals.arrives(6) }
         if isConnected || gitHub.state == .needsAccess || gitHub.state == .needsReconnect {
-            SettingRow("Connection", note: isConnected ? "GitHub can take up to 24 hours to count a commit. The app checks every half hour." : nil) {
+            SettingRow("Connection", note: isConnected ? "GitHub can take up to 24 hours to count a commit. The app checks every half hour." : nil, isSpoken: true) {
                 Button("Disconnect GitHub") { model.ask(.disconnectGitHub, from: .disconnect) }.crystalButton(.secondary, small: true).takesFocusBack(model, as: .disconnect)
             }
             .arrives(7)

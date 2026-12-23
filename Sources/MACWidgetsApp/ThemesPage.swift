@@ -54,7 +54,7 @@ struct ThemesPage: View {
                 .focused($focus, equals: .automatic)
                 .help("Follow the seasons")
                 .accessibilityAddTraits(vibe.theme == .automatic ? .isSelected : [])
-            Button("Options") { model.ask(.themeOptions, from: .themeOptions) }
+            Button("Options") { model.ask(.themeOptions(shown), from: .themeOptions) }
                 .crystalButton(.secondary, small: true)
                 .takesFocusBack(model, as: .themeOptions)
                 .help("Where the theme shows, and how much of it")
@@ -114,6 +114,7 @@ private struct ThemePreview: View {
         data.studio.vibe.theme = theme
         return WidgetCard(kind: .goal1, entry: GoalEntry(date: model.today.startOfDay(), data: data, photo: model.photo(data.studio.look(.goal1).photo)),
                           family: .systemSmall, preview: true)
+            .modifier(DesktopColours(model: model))
             .shadow(color: .black.opacity(0.2), radius: 12, y: 6)
     }
 }

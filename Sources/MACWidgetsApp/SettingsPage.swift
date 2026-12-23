@@ -12,6 +12,7 @@ struct SettingsPage: View {
     @State private var isBlocked = false
     @State private var copied = false
     @Environment(\.openURL) private var openURL
+    @Environment(\.pageScroll) private var scroll
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
@@ -26,7 +27,7 @@ struct SettingsPage: View {
                 SettingRow("Colours") {
                     CrystalSegmented("Colours", selection: binding(\.appearance.scheme), options: AppearanceSettings.Scheme.allCases.map { ($0, $0.name) }).fixedSize()
                 }
-                SettingRow("Text size") {
+                SettingRow("Text size", note: "Widgets keep their size.") {
                     CrystalSegmented("Text size", selection: binding(\.appearance.textSize), options: [(.smaller, "Smaller"), (.standard, "Default"), (.larger, "Larger"), (.largest, "Largest")]).fixedSize()
                 }
                 SettingToggle("High-contrast glass", isOn: binding(\.appearance.highContrastGlass), note: "Solid surfaces with darker text and edges.")
@@ -37,43 +38,52 @@ struct SettingsPage: View {
                 SettingToggle("New versions", isOn: Binding(get: { model.data.notifiesAboutUpdates }, set: changeNotifications))
                     .disabled(!model.data.checksForUpdates)
                 if isBlocked, model.data.notifiesAboutUpdates {
-                    SettingRow("macOS blocks notifications") { Button("Open settings") { openURL(UpdateNotice.settings) }.crystalButton(.secondary, small: true) }
+                    SettingRow("macOS blocks notifications", isSpoken: true) { Button("Open settings") { openURL(UpdateNotice.settings) }.crystalButton(.secondary, small: true) }
                 }
                 SettingToggle("End of a focus session", isOn: binding(\.focusSettings.notifies))
             }
             .arrives(2)
             Group {
                 RowCaption("Privacy")
-                SettingRow("Your data", note: "Everything stays on this Mac. Only what you switch on is sent: your city’s position for the weather, and requests to GitHub.") {
+                SettingRow("Your data", note: "Everything stays on this Mac. Once a day the app asks GitHub for its newest version, which you can switch off below. If you use them, GitHub gives your activity, and Open-Meteo gets the city you search for and its position.", isSpoken: true) {
                     Button("Show in Finder") { NSWorkspace.shared.activateFileViewerSelecting([Store().fileURL]) }.crystalButton(.secondary, small: true)
                 }
                 SettingRow("Accessibility access", note: "Only Nimbus can use it, for positions of the Dock and the text cursor.") {
-                    Button(model.data.pet.seesSystem ? "On, open Nimbus" : "Off, open Nimbus") { model.show(.nimbus) }.crystalButton(.secondary, small: true)
+                    Button(model.data.pet.seesSystem ? "On, open Nimbus" : "Off, open Nimbus") { model.show(.nimbus, at: .nimbusPrivacy) }.crystalButton(.secondary, small: true)
+                        .accessibilityLabel("Accessibility access, \(model.data.pet.seesSystem ? "on" : "off"), open Nimbus")
                 }
             }
             .arrives(3)
             Group {
-                RowCaption("Updates")
+                RowCaption("Updates").id(Self.updates)
                 if let version = updates.available { newVersion(version) }
                 SettingToggle("Look for updates every day", isOn: Binding(get: { model.data.checksForUpdates }, set: { updates.setChecking($0) }))
-                SettingRow(answer ?? "Version \(updates.current.description)") {
+                SettingRow(answer ?? "Version \(updates.current.description)", isSpoken: true) {
                     Button("Check now", action: check).crystalButton(.secondary, small: true).buttonFeedback(isChecking ? .loading : .none)
                 }
             }
             .arrives(4)
             Group {
                 RowCaption("About")
-                SettingRow("MAC Widgets \(updates.current.description)", note: "By Prem Raichura. Free and open, under the MIT licence.") {
+                SettingRow("MAC Widgets \(updates.current.description)", note: "By Prem Raichura. Free and open, under the MIT licence.", isSpoken: true) {
                     Button("View on GitHub") { openURL(URL(string: "https://github.com/prem-raichura/Mac-Widgets")!) }.crystalButton(.secondary, small: true)
                 }
             }
             .arrives(5)
         }
+        // Somebody came for the new version, which is far down.
+        .task(id: model.target) {
+            guard model.target == .update, (try? await Task.sleep(for: .milliseconds(80))) != nil else { return }
+            scroll?.scrollTo(Self.updates, anchor: .top)
+            model.takeTarget(.update)
+        }
     }
+
+    private static let updates = "updates"
 
     private func newVersion(_ version: AppVersion) -> some View {
         let method = InstallMethod()
-        return SettingRow("Version \(version.description) is ready", note: copied ? "Copied. \(method.place)" : "Copy the command, then paste it into Terminal.") {
+        return SettingRow("Version \(version.description) is ready", note: copied ? "Copied. \(method.place)" : "Copy the command, then paste it into Terminal.", isSpoken: true) {
             HStack(spacing: 8) {
                 Button("What’s new") { if let page = updates.page { openURL(page) } }.crystalButton(.secondary, small: true)
                 Button("Copy update command") {

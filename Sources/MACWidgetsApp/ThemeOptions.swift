@@ -7,6 +7,8 @@ import UniformTypeIdentifiers
 /// Where a theme shows and how much of it moves, in the sheet over the Themes page (D-023).
 struct ThemeOptions: View {
     let model: AppModel
+    /// The theme in the big picture. The landscapes and the picture to save are its own; everything else is about the theme in use.
+    let shown: VibeTheme
     /// Saved after a short rest, so that the widgets are not redrawn at every step.
     @State private var intensity: Double?
     @State private var problem: String?
@@ -15,6 +17,8 @@ struct ThemeOptions: View {
 
     private var vibe: VibeSettings { model.data.studio.vibe }
     private var current: VibeTheme { vibe.theme(on: model.today) }
+    /// As in the big picture: a festival on its own day.
+    private var day: Day { shown.festival.map { Festival.previewDay($0, from: model.today) } ?? model.today }
     /// For the skies. Festivals fall like the seasons.
     private var isSky: Bool { current.skyPalette != nil && current.festival == nil && !current.isRetro }
 
@@ -26,8 +30,11 @@ struct ThemeOptions: View {
             place(.desktop, isSky ? "In the sky of the desktop" : "Falling on the desktop")
             place(.saver, "In the screen saver")
             place(.wallpaper, "As wallpaper", note: "Covers yours while the app runs.")
-            if current.skyPalette == nil, current != .none { scenes }
-            SettingRow("Picture for another Mac") { Button("Save picture…", action: savePicture).crystalButton(.secondary, small: true).disabled(current == .none) }
+            if vibe.theme == .none, !vibe.festivals { QuietText("Nothing shows until you use a theme.").padding(.horizontal, 14) }
+            if shown.skyPalette == nil, shown != .none { scenes }
+            SettingRow("Picture for another Mac", note: shown == .none ? "Choose a theme first." : shown.name, isSpoken: true) {
+                Button("Save picture…", action: savePicture).crystalButton(.secondary, small: true).disabled(shown == .none)
+            }
             if let problem { RowNote(line: LiveLine(problem, isProblem: true)) { _ in } }
             RowCaption("Movement")
             SettingRow(isSky ? "Brightness" : "Amount") {
@@ -65,7 +72,7 @@ struct ThemeOptions: View {
     }
 
     private func place(_ place: VibeSettings.Place, _ title: String, note: String? = nil) -> some View {
-        SettingToggle(title, isOn: Binding(get: { vibe.shows(place) }, set: { on in model.update { $0.studio.vibe.set(place, shown: on) } }), note: note)
+        SettingToggle(title, isOn: Binding(get: { vibe.places.contains(place) }, set: { on in model.update { $0.studio.vibe.set(place, shown: on) } }), note: note)
     }
 
     /// The hills behind the seasons.
@@ -75,7 +82,7 @@ struct ThemeOptions: View {
             HStack(alignment: .top, spacing: 10) {
                 ForEach(SnowScene.allCases) { scene in
                     PictureTile(name: scene.name, isChosen: scene == vibe.scene) { model.update { $0.studio.vibe.scene = scene } } art: {
-                        ThemeArt(current, scene: scene, day: model.today)
+                        ThemeArt(shown, scene: scene, day: day)
                     }
                 }
             }
@@ -93,9 +100,9 @@ struct ThemeOptions: View {
     private func savePicture() {
         problem = nil
         let screen = NSScreen.main, size = screen?.frame.size ?? CGSize(width: 1920, height: 1200)
-        let renderer = ImageRenderer(content: ThemeArt(current, scene: vibe.scene, day: model.today).frame(width: size.width, height: size.height))
+        let renderer = ImageRenderer(content: ThemeArt(shown, scene: vibe.scene, day: day).frame(width: size.width, height: size.height))
         renderer.scale = screen?.backingScaleFactor ?? 2
-        FilePanel.save(as: current.skyPalette != nil ? "\(current.name).png" : "\(current.name) \(vibe.scene.name).png", [.png]) { url in
+        FilePanel.save(as: shown.skyPalette != nil ? "\(shown.name).png" : "\(shown.name) \(vibe.scene.name).png", [.png]) { url in
             do {
                 guard let image = renderer.cgImage, let data = NSBitmapImageRep(cgImage: image).representation(using: .png, properties: [:]) else { throw CocoaError(.fileWriteUnknown) }
                 try data.write(to: url, options: .atomic)

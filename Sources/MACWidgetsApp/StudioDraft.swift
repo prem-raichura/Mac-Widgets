@@ -24,6 +24,11 @@ final class StudioDraft {
         set { settings.setLook(newValue, for: kind) }
     }
 
+    /// Whether `kind` looks or shows something else than on the desktop.
+    func isChanged(_ kind: StudioKind) -> Bool { settings.look(kind) != opened.look(kind) || settings.pin(for: kind) != opened.pin(for: kind) }
+    /// Whether going back would change more than the widget on the stage.
+    var changesOthers: Bool { StudioKind.allCases.contains { $0 != kind && isChanged($0) } }
+
     /// Something was saved, here or elsewhere: a target, a deleted goal, the theme. What was changed here stays on top.
     func follow(_ saved: StudioSettings) {
         settings = saved.applying(settings, openedAs: opened)
@@ -39,8 +44,11 @@ final class StudioDraft {
     func take(photo bytes: Data) {
         let id = UUID()
         imports[id] = bytes
-        look.photo = id
-        look.background = .photo
+        // Together: a photo without its background is thrown away.
+        var next = look
+        next.photo = id
+        next.background = .photo
+        look = next
         imports = imports.filter { settings.photos.contains($0.key) }
     }
 }

@@ -148,16 +148,9 @@ public struct VibeSettings: Codable, Equatable, Sendable {
     /// Whether a place shows a theme on `day`.
     public func shows(_ place: Place, on day: Day) -> Bool { theme(on: day) != .none && places.contains(place) }
 
-    /// Without a theme (and without festivals), the first switch starts the snow in that one place only.
+    /// Where a theme shows, also before one is chosen.
     public mutating func set(_ place: Place, shown: Bool) {
-        if shown, theme == .none, !festivals {
-            theme = .snow
-            places = [place]
-        } else if shown {
-            places.insert(place)
-        } else {
-            places.remove(place)
-        }
+        if shown { places.insert(place) } else { places.remove(place) }
     }
 }
 

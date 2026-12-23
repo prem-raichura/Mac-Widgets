@@ -162,6 +162,7 @@ import SceneKit
         let pointer = controller.pointerPosition ?? NSEvent.mouseLocation
         let body = Self.bodyRect(feet: feet, size: controller.size, hold: controller.held ? .held : controller.body.hold)
         bubble.follow(body, on: panel.frame)
+        controller.bubbleIsHovered = bubble.isHovered
         let cover = controller.held ? [] : controller.cover
         let passThrough = !controller.held && !Self.takesClick(at: pointer, body: body, cover: cover)
         if panel.ignoresMouseEvents != passThrough { panel.ignoresMouseEvents = passThrough }

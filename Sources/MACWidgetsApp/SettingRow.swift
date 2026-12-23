@@ -6,20 +6,23 @@ import SwiftUI
 struct SettingRow<Control: View>: View {
     let title: String
     let note: String?
+    let isSpoken: Bool
     @ViewBuilder let control: Control
     @Environment(\.designAppearance) private var appearance
 
-    /// `note` is a quiet line under the title and its control.
-    init(_ title: String, note: String? = nil, @ViewBuilder control: () -> Control) {
+    /// `note` is a quiet line under the title and its control. VoiceOver hears the title from the control, which has it as
+    /// its name; `isSpoken` is for a title that says something the control does not.
+    init(_ title: String, note: String? = nil, isSpoken: Bool = false, @ViewBuilder control: () -> Control) {
         self.title = title
         self.note = note
+        self.isSpoken = isSpoken
         self.control = control()
     }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
             HStack(spacing: 12) {
-                Text(title).designType(.body).foregroundStyle(Color.token(.textPrimary, in: appearance)).lineLimit(1).layoutPriority(1).accessibilityHidden(true)
+                Text(title).designType(.body).foregroundStyle(Color.token(.textPrimary, in: appearance)).lineLimit(1).layoutPriority(1).accessibilityHidden(!isSpoken)
                 Spacer(minLength: 0)
                 control
             }

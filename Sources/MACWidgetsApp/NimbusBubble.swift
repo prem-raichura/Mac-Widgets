@@ -15,6 +15,8 @@ final class NimbusBubble {
     init(model: AppModel) { self.model = model }
 
     var isVisible: Bool { panel?.isVisible ?? false }
+    /// Nimbus then waits for the click.
+    var isHovered: Bool { shown != nil && state.isHovered }
 
     /// Called with every step of Nimbus. `body` and `screen` are in screen coordinates.
     func follow(_ body: CGRect, on screen: CGRect) {
@@ -25,6 +27,7 @@ final class NimbusBubble {
         if shown != notice {
             shown = notice
             state.leaves = false
+            state.isHovered = false
             let view = NSHostingView(rootView: BubbleView(notice: notice, model: model, state: state).modifier(AppLook(model: model)))
             panel.contentView = view
             panel.setContentSize(view.fittingSize)
@@ -58,6 +61,7 @@ private final class BubbleState {
     var tail: CGFloat = 40
     var isAbove = true
     var leaves = false
+    var isHovered = false
 }
 
 /// Never takes the keyboard from the app in use. The menu bar panel has the same notices for the keyboard.
@@ -84,7 +88,6 @@ private struct BubbleView: View {
     let model: AppModel
     let state: BubbleState
     @State private var isHere = false
-    @State private var hovering = false
     @Environment(\.designAppearance) private var appearance
     @Environment(\.designTextSize) private var textSize
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -123,8 +126,8 @@ private struct BubbleView: View {
         .opacity(isHere && !state.leaves ? 1 : 0)
         .animation(reduceMotion ? .easeOut(duration: MotionTiming.reducedFade) : .token(.pop, lowPower: appearance.lowPower), value: isHere)
         .animation(.easeOut(duration: MotionTiming.reducedFade), value: state.leaves)
-        .onHover { hovering = $0 }
-        .modifier(EndsByItself(notice: notice, isHeld: hovering, model: model))
+        .onHover { state.isHovered = $0 }
+        .modifier(EndsByItself(notice: notice, isHeld: state.isHovered, model: model))
         .onAppear {
             isHere = true
             AccessibilityNotification.Announcement(notice.text).post()

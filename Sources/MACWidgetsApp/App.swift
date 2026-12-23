@@ -183,7 +183,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
         model.openNotice = { [unowned self] action in
             switch action {
             case .github: model.show(.github)
-            case .update: model.show(.settings)
+            case .update: model.show(.settings, at: .update)
             case .undo: return
             }
             openEditor()
@@ -206,6 +206,17 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
         }
     }
 
+    private static func notice(of version: AppVersion) -> Notice { Notice(text: "Version \(version.description) is ready.", action: .update, stays: true) }
+
+    /// Opens Settings at the new version. False while a sheet is in the way; the notice then waits until it closes.
+    private func showUpdate() -> Bool {
+        let isBusy = model.isEditing
+        if isBusy, let version = updates.available { model.say(Self.notice(of: version)) }
+        model.show(.settings, at: .update)
+        openEditor()
+        return !isBusy
+    }
+
     private func followUpdates() {
         let version = withObservationTracking { updates.available } onChange: { [weak self] in
             Task { @MainActor in self?.followUpdates() }
@@ -213,7 +224,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
         guard version != toldVersion else { return }
         toldVersion = version
         if let version {
-            model.say(Notice(text: "Version \(version.description) is ready.", action: .update, stays: true))
+            model.say(Self.notice(of: version))
         } else {
             model.clearNotices(.update)
         }
@@ -235,6 +246,22 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
         }
     }
 
+    func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
+        let mayQuit = model.mayQuit {
+            let alert = NSAlert()
+            alert.messageText = "Save your changes?"
+            alert.informativeText = "The styles on the Widgets page are not on your desktop yet."
+            for title in ["Save", "Cancel", "Don’t Save"] { alert.addButton(withTitle: title) }
+            NSApp.activate()
+            return switch alert.runModal() {
+            case .alertFirstButtonReturn: .save
+            case .alertThirdButtonReturn: .discard
+            default: .cancel
+            }
+        }
+        return mayQuit ? .terminateNow : .terminateCancel
+    }
+
     func applicationWillTerminate(_ notification: Notification) { songs.quit() }
 
     // MARK: Updates
@@ -244,8 +271,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
         let alert = NSAlert()
         switch await updates.check() {
         case .available:
-            model.show(.settings)
-            return openEditor()
+            if showUpdate() { return }
+            alert.messageText = "A new version is ready"
+            alert.informativeText = "Finish what is open, then choose Update."
         case .current:
             alert.messageText = "You have the newest version"
             alert.informativeText = "MAC Widgets \(updates.current) is up to date."
@@ -266,7 +294,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
             switch target {
             case .page(.moods): model.askAboutToday()
             case .page(let page): model.show(page)
-            case .update: model.show(.settings)
+            case .update: _ = showUpdate()
             }
             openEditor()
         }

@@ -43,7 +43,8 @@ public extension VibeSettings {
 
     mutating func setAllFestivals(_ shown: Bool) {
         festivals = shown
-        festivalChoices = Set(Festival.allCases)
+        // Those that somebody chose come back with the switch.
+        if festivalChoices.isEmpty { festivalChoices = Set(Festival.allCases) }
     }
 }
 

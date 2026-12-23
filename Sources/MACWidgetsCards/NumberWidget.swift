@@ -39,7 +39,7 @@ private struct NumberCard: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            Title(goal.title)
+            Title(goal.title, for: .words)
             Spacer(minLength: 0)
             // Long numbers do not fit beside their target, so they get a line of their own.
             ViewThatFits(in: .horizontal) {

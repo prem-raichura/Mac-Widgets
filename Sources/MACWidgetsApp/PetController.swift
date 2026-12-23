@@ -270,6 +270,7 @@ struct PetSenses {
         if freeChoice, canReact, appReactionUntil > contextTime { respondToApp() }
         senseTyping()
         sensePointer(dt)
+        waitForAnswer()
         if !held, var current = trip {
             showing = current.step(&body, world: world, size: size, dt: dt, random: &random, gravity: preferences.fallAcceleration)
             if plan.activity == .slideRoundEdge { showing = .slideRoundEdge }
@@ -424,17 +425,33 @@ struct PetSenses {
 
     /// A little hop for something big (D-038). With Reduce Motion, or while somebody focuses, the words are enough.
     private func celebrate() {
+        // The reading of the last second would still say so when a session has just ended.
+        if signals?.isFocusing == true { sinceRead = 0; readSignals() }
         let focuses = model.data.pet.quietFocus && signals?.isFocusing == true
-        guard visible, !held, !model.data.pet.quietMode, !focuses, !senses.reduceMotion(), front != .presentation else { return }
+        guard visible, !held, !model.data.pet.quietMode, !focuses, !sleepsNow, !isAsleep, !senses.reduceMotion(), front != .presentation else { return }
         let isMinimal = model.data.pet.personality == .minimal
         start(PetPlan(activity: isMinimal ? .wave : .hop, seconds: isMinimal ? 1.5 : 1.2, direction: plan.direction, speed: 1))
     }
 
     var isAsleep: Bool { [.sleep, .nap, .dream].contains(showing) }
+    /// Its hours of sleep, in which it only wakes for a moment. With somebody who focuses at night it reads instead.
+    private var sleepsNow: Bool { signals?.sleepsNow == true && !(signals?.isFocusing == true && model.data.pet.quietFocus) }
+
+    /// The pointer is on what Nimbus says.
+    var bubbleIsHovered = false
+    /// Somebody may be about to click in the bubble, which follows Nimbus.
+    private var isAwaited: Bool { model.noticePlace == .nimbus && (bubbleIsHovered || model.notice?.canUndo == true) }
+
+    /// Stands still where it is. In the air or on a wall it first comes to an end there.
+    private func waitForAnswer() {
+        guard isAwaited, !held, arriving == nil, body.support != nil, body.hold == .standing, trip != nil || !plan.activity.isStill else { return }
+        followUps.removeAll()
+        quietIdle()
+    }
 
     /// Hidden, asleep, in Quiet mode or over a presentation, somebody else has to tell the news (D-035).
     var presence: NimbusPresence {
-        NimbusPresence(speaks: visible && !isAsleep && !model.data.pet.quietMode && front != .presentation, isAsleep: isAsleep, feeling: mind.feeling)
+        NimbusPresence(speaks: visible && !isAsleep && !sleepsNow && !model.data.pet.quietMode && front != .presentation, isAsleep: isAsleep, feeling: mind.feeling)
     }
 
     /// "Call Nimbus" on its page: it wakes, comes to the window if it can, and waves.
@@ -776,6 +793,7 @@ struct PetSenses {
             } else { quietIdle() }
             return
         }
+        if isAwaited { quietIdle(); return }
         if !followUps.isEmpty { start(followUps.removeFirst()); return }
         if canReact && appReactionUntil > contextTime { respondToApp(); return }
         if front.quiet && signals?.sleepsNow != true && !(signals?.isFocusing == true && model.data.pet.quietFocus) {

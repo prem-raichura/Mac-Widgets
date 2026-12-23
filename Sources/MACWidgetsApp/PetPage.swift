@@ -69,7 +69,10 @@ struct PetPage: View {
             }
             .arrives(2)
         }
-        .onAppear { draft = pet.name }
+        .onAppear {
+            draft = pet.name
+            if model.takeTarget(.nimbusPrivacy) { section = .privacy }
+        }
         .onDisappear { if draft != pet.name { saveName() } }
         .onChange(of: section) { if draft != pet.name { saveName() } }
         .background(PetWindowReporter { frame in
@@ -159,7 +162,7 @@ struct PetPage: View {
         RowCaption("Focus")
         toggle("Stay still while I focus", \.quietFocus)
         if pet.quietFocus {
-            SettingRow("Follow macOS Focus", note: "Use these links in Shortcuts automations for when Focus turns on and off.") {
+            SettingRow("Follow macOS Focus", note: "Use these links in Shortcuts automations for when Focus turns on and off.", isSpoken: true) {
                 HStack(spacing: 6) {
                     Button("Copy “on” link") { copy(DeepLink.petFocus(true).url) }.crystalButton(.secondary, small: true)
                     Button("Copy “off” link") { copy(DeepLink.petFocus(false).url) }.crystalButton(.secondary, small: true)
@@ -189,7 +192,7 @@ struct PetPage: View {
         SettingRow("During presentations") {
             CrystalSegmented("During presentations", selection: binding(\.visibility), options: [(.contextual, "Hide"), (.always, "Stay")]).fixedSize()
         }
-        toggle("See the Dock and the text cursor", \.seesSystem, note: "macOS asks for Accessibility access. Only positions are read, never text.").disabled(pet.privacyMode)
+        toggle("See the Dock and the text cursor", \.seesSystem, note: pet.privacyMode ? "Rests while Privacy mode is on." : "macOS asks for Accessibility access. Only positions are read, never text.").disabled(pet.privacyMode)
     }
 
     @ViewBuilder private var sleep: some View {

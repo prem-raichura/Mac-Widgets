@@ -15,7 +15,7 @@ struct HeatmapView: View {
                     ForEach(habits.prefix(3)) { habit in
                         VStack(spacing: 5) {
                             HStack {
-                                Title(habit.title)
+                                Title(habit.title, for: .words)
                                 Spacer()
                                 Caption("\(habit.streak(on: entry.today)) day streak")
                             }
@@ -50,7 +50,7 @@ struct HabitCalendarView: View {
                 let layout = large ? AnyLayout(VStackLayout(spacing: 8)) : AnyLayout(HStackLayout(spacing: 12))
                 layout {
                     VStack(alignment: .leading, spacing: 3) {
-                        Title(habit.title)
+                        Title(habit.title, for: .words)
                         if !large { Spacer(minLength: 0) }
                         Figure(text: "\(total)", size: large ? 34 : 50)
                         Caption("\(total == 1 ? "day" : "days") in \(entry.date.formatted(.dateTime.month(.wide)))")

@@ -12,6 +12,8 @@ struct SentenceCard: View {
     let isSmall: Bool
     /// The largest letters to try.
     var largest: CGFloat?
+    /// Tried last, when the largest ones follow the text size of the app.
+    var smallest: CGFloat?
     @Environment(\.widgetRenderingMode) private var mode
     @Environment(\.widgetLook) private var look
     @Environment(\.colorScheme) private var scheme
@@ -36,6 +38,7 @@ struct SentenceCard: View {
             flow((base * 0.89).rounded())
             flow((base * 0.78).rounded())
             flow((base * 0.67).rounded())
+            if let smallest, smallest < (base * 0.67).rounded() { flow(smallest) }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         // VoiceOver hears the sentence once; the button stays its own element.
@@ -97,16 +100,21 @@ struct SentenceCard: View {
 public struct LockSentenceView: View {
     let sentence: Sentence
     let scale: Double
+    let textSize: TextSize
 
-    public init(_ sentence: Sentence, scale: Double) {
+    public init(_ sentence: Sentence, scale: Double, textSize: TextSize = .standard) {
         self.sentence = sentence
         self.scale = scale
+        self.textSize = textSize
     }
 
     public var body: some View {
-        SentenceCard(sentence: sentence, hasButtons: false, linksWork: false, isSmall: false, largest: 27 * scale)
+        SentenceCard(sentence: sentence, hasButtons: false, linksWork: false, isSmall: false, largest: 27 * scale * textSize.rawValue, smallest: (18 * scale).rounded())
             .foregroundStyle(.white)
             .environment(\.colorScheme, .dark)
+            .environment(\.cardIsInApp, true)
+            // One shadow around the words and chips, and none behind the words on a chip.
+            .compositingGroup()
             // The wallpaper can have any colour, also white.
             .shadow(color: .black.opacity(0.55), radius: 2.5 * scale, y: 1)
             .shadow(color: .black.opacity(0.35), radius: 14 * scale)

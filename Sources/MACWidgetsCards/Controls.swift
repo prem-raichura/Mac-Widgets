@@ -432,13 +432,15 @@ public struct CrystalSlider: View {
     @Binding var value: Double
     let range: ClosedRange<Double>
     let step: Double
+    /// The mouse stops at each step too.
+    private let snaps: Bool
     @FocusState private var focused: Bool
     @Environment(\.designAppearance) private var appearance
     private static let track = 5.0, knob = 16.0
 
-    /// `step` is one press of an arrow key; without it, a twentieth of the way.
+    /// `step` is one press of an arrow key, and what the mouse can reach. Without it, the keys go a twentieth of the way.
     public init(_ label: String, value: Binding<Double>, in range: ClosedRange<Double>, step: Double? = nil) {
-        self.label = label; self._value = value; self.range = range
+        self.label = label; self._value = value; self.range = range; snaps = step != nil
         self.step = step ?? (range.upperBound - range.lowerBound) / 20
     }
 
@@ -476,7 +478,13 @@ public struct CrystalSlider: View {
     }
 
     private func set(to fraction: Double) {
-        value = range.lowerBound + min(max(fraction, 0), 1) * (range.upperBound - range.lowerBound)
+        let new = Self.value(at: fraction, in: range, step: snaps ? step : nil)
+        if new != value { value = new }
+    }
+
+    static func value(at fraction: Double, in range: ClosedRange<Double>, step: Double?) -> Double {
+        let way = min(max(fraction, 0), 1) * (range.upperBound - range.lowerBound)
+        return min(range.lowerBound + (step.map { (way / $0).rounded() * $0 } ?? way), range.upperBound)
     }
 
     private func move(_ direction: Double) -> KeyPress.Result {

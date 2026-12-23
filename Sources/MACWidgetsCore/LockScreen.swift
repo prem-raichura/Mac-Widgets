@@ -238,13 +238,25 @@ public struct LockScreenSettings: Codable, Equatable, Sendable {
 
     @discardableResult
     public mutating func resize(_ kind: StudioKind, to size: CardSize) -> Bool {
-        guard kind.cardSizes.contains(size), let index = items.firstIndex(where: { $0.kind == kind }),
-              let spot = nearestSpot(for: size, column: Double(items[index].column), row: Double(items[index].row), except: kind)
-        else { return false }
-        items[index].size = size
-        items[index].column = spot.column
-        items[index].row = spot.row
+        guard kind.cardSizes.contains(size), let index = items.firstIndex(where: { $0.kind == kind }) else { return false }
+        if let spot = nearestSpot(for: size, column: Double(items[index].column), row: Double(items[index].row), except: kind) {
+            items[index].size = size
+            items[index].column = spot.column
+            items[index].row = spot.row
+            return true
+        }
+        // Places that nobody chose by hand may all change, as when a widget is added.
+        guard arranged() == items else { return false }
+        var next = self
+        next.items[index].size = size
+        guard let arranged = next.arranged() else { return false }
+        items = arranged
         return true
+    }
+
+    /// The sizes that make a difference in this layout.
+    public func sizes(of kind: StudioKind) -> [CardSize] {
+        layout == .sentence && kind == .song ? kind.cardSizes.filter { $0 != .large } : kind.cardSizes
     }
 
     public var canTidyUp: Bool { arranged().map { $0 != items } ?? false }

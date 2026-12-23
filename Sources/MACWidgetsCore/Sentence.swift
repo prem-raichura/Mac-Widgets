@@ -206,11 +206,28 @@ public enum LockSentence {
     /// More would be a text to read and no longer a glance.
     public static let most = 4
 
+    /// `crowded` has no room in the sentence, and `silent` has nothing to say yet.
     public static func make(_ kinds: [StudioKind], data: AppData, at date: Date, today: Day, github: GitHubActivity?, weather: Weather?,
-                            calendar: Calendar = .current) -> Sentence {
-        let greeting = Sentence.Part.words("Good \(part(of: calendar.component(.hour, from: date))).")
-        let said = kinds.lazy.compactMap { Sentences.make($0, data: data, at: date, today: today, github: github, song: nil, weather: weather) }.prefix(most)
-        return Sentence([greeting] + said.flatMap { ended($0.parts) })
+                            calendar: Calendar = .current) -> (sentence: Sentence, crowded: [StudioKind], silent: [StudioKind]) {
+        var parts = [Sentence.Part.words("Good \(part(of: calendar.component(.hour, from: date))).")], said = 0, crowded: [StudioKind] = [], silent: [StudioKind] = []
+        for kind in kinds {
+            if let sentence = Sentences.make(kind, data: data, at: date, today: today, github: github, song: nil, weather: weather) {
+                if said < most { parts += ended(sentence.parts); said += 1 } else { crowded.append(kind) }
+            } else {
+                silent.append(kind)
+            }
+        }
+        return (Sentence(parts), crowded, silent)
+    }
+
+    /// Which of the chosen widgets are not in the sentence, and why.
+    public static func hint(unsaid: [StudioKind], crowded: [StudioKind], silent: [StudioKind]) -> String {
+        func names(_ kinds: [StudioKind]) -> String { kinds.map(\.name).formatted(.list(type: .and)) }
+        var lines: [String] = []
+        if !unsaid.isEmpty { lines.append("\(names(unsaid)) cannot be said in a sentence and \(unsaid.count == 1 ? "rests" : "rest").") }
+        if !crowded.isEmpty { lines.append("There is room for four. \(names(crowded)) \(crowded.count == 1 ? "rests" : "rest").") }
+        if !silent.isEmpty { lines.append("\(names(silent)) \(silent.count == 1 ? "has" : "have") nothing to say yet.") }
+        return lines.isEmpty ? "Your widgets are said in one sentence." : lines.joined(separator: " ")
     }
 
     static func part(of hour: Int) -> String {

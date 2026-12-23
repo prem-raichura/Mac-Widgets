@@ -23,6 +23,9 @@ final class AppModel {
     var windowIsSeen = false
     /// Notices that somebody has seen in the menu bar panel.
     private var seenInMenuBar: Set<Notice.ID> = []
+    private(set) var panelIsOpen = false
+    /// Keeps its place at the top of the panel. Later ones stand below the tiles, which must not move under the pointer.
+    private(set) var noticeAtOpening: Notice?
     /// Goes up when Nimbus should celebrate.
     private(set) var cheers = 0
     @ObservationIgnored private var lastCheer: Date?
@@ -98,8 +101,16 @@ final class AppModel {
         alert("Your goals could not be loaded", startupProblem)
     }
 
-    func show(_ page: AppPage) {
+    /// The place on a page that somebody came for.
+    enum PageTarget { case update, nimbusPrivacy }
+    private(set) var target: PageTarget?
+    /// The notice whose button somebody pressed while "Save your changes?" was still to be answered.
+    @ObservationIgnored private var answered: Notice.ID?
+
+    func show(_ page: AppPage, at target: PageTarget? = nil) {
         guard !isEditing else { return }
+        self.target = target
+        answered = nil
         if self.page == .widgets, page != .widgets, style.isChanged {
             leaving = page
             return ask(.unsavedStyle, from: .style)
@@ -114,6 +125,28 @@ final class AppModel {
         leaving = nil
         editor = nil
         page = next
+        if let answered { endNotice(answered) }
+        answered = nil
+    }
+
+    /// True once, on the page that has it.
+    @discardableResult
+    func takeTarget(_ target: PageTarget) -> Bool {
+        guard self.target == target else { return false }
+        self.target = nil
+        return true
+    }
+
+    enum QuitAnswer { case save, discard, cancel }
+
+    /// Styles that nobody has saved would be gone with the app, so `ask` is asked first.
+    func mayQuit(_ ask: () -> QuitAnswer) -> Bool {
+        guard style.isChanged else { return true }
+        switch ask() {
+        case .save: return saveStyle()
+        case .discard: return true
+        case .cancel: return false
+        }
     }
 
     @discardableResult
@@ -301,26 +334,43 @@ extension AppModel {
 
     func nimbusIs(_ presence: NimbusPresence) { if nimbus != presence { nimbus = presence } }
 
-    func say(_ notice: Notice) { notices.add(notice) }
+    func say(_ notice: Notice) { changeNotices { $0.add(notice) } }
 
-    func clearNotices(_ action: Notice.Action) { notices.clear(action) }
+    func clearNotices(_ action: Notice.Action) { changeNotices { $0.clear(action) } }
 
     func endNotice(_ id: Notice.ID) {
         if notices.quick?.id == id { removal = nil }
-        notices.end(id)
+        changeNotices { $0.end(id) }
+    }
+
+    /// What shows while the panel is open has been seen, whenever it came.
+    private func changeNotices(_ change: (inout NoticeBoard) -> Void) {
+        change(&notices)
+        if panelIsOpen, let notice { seenInMenuBar.insert(notice.id) }
     }
 
     func act(on notice: Notice) {
         guard let action = notice.action else { return }
         if action == .undo { return undoDelete() }
-        endNotice(notice.id)
         openNotice(action)
+        // A sheet or a question can be in the way. The notice then waits as well.
+        if editor == .unsavedStyle {
+            if leaving == (action == .github ? .github : .settings) { answered = notice.id }
+        } else if !isEditing {
+            endNotice(notice.id)
+        }
     }
 
-    func menuBarOpened() { if let notice { seenInMenuBar.insert(notice.id) } }
+    func menuBarOpened() {
+        panelIsOpen = true
+        noticeAtOpening = notice
+        if let notice { seenInMenuBar.insert(notice.id) }
+    }
 
     /// Quick news has then been read. In the panel no clock runs for it.
     func menuBarClosed() {
+        panelIsOpen = false
+        noticeAtOpening = nil
         if let quick = notices.quick, seenInMenuBar.contains(quick.id) { endNotice(quick.id) }
     }
 
@@ -385,7 +435,7 @@ extension AppModel {
         closeEditor()
         // On its own page the new row says it already.
         if draft.editor.isNew, let section = draft.editor.section, page != AppPage(section) {
-            show(Notice(text: "\(Notice.name(draft.title)) added."), undoing: nil)
+            say(Notice(text: "\(Notice.name(draft.title)) added."))
         }
         return true
     }
@@ -399,18 +449,14 @@ extension AppModel {
         var removed: Removal?
         guard update({ removed = $0.remove(id) }), let removed else { return }
         closeEditor()
-        show(Notice(text: "\(Notice.name(removed.title)) deleted.", action: .undo), undoing: removed)
+        say(Notice(text: "\(Notice.name(removed.title)) deleted.", action: .undo))
+        removal = removed
     }
 
     func undoDelete() {
         guard let removal, update({ $0.restore(removal) }) else { return }
         self.removal = nil
-        notices.clear(.undo)
-    }
-
-    private func show(_ notice: Notice, undoing removal: Removal?) {
-        notices.add(notice)
-        self.removal = removal
+        clearNotices(.undo)
     }
 
     /// Moves an item up or down in its list, as far as the list goes.

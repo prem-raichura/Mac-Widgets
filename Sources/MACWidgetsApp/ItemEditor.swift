@@ -60,7 +60,8 @@ enum ItemEditor: Equatable, Identifiable {
     /// Questions about GitHub. They hold nothing to type.
     case disconnectGitHub, privateTotals
     /// Where a theme shows, and how much of it.
-    case themeOptions
+    /// With the theme in the big picture.
+    case themeOptions(VibeTheme)
     /// What the lock screen shows.
     case lockWidgets
     /// Leaving the Widgets page before the style was saved.

@@ -31,10 +31,27 @@ final class FloatingTimer {
         guard let first = screens.first else { return .zero }
         if let saved {
             let frame = NSRect(origin: saved, size: size)
-            if screens.contains(where: { $0.intersection(frame).width >= size.width * 0.6 && $0.intersection(frame).height >= size.height * 0.6 }) { return saved }
+            if screens.contains(where: { $0.intersection(frame).width >= size.width * 0.6 && $0.intersection(frame).height >= size.height * 0.6 }) {
+                let screen = screens.max { $0.intersection(frame).width * $0.intersection(frame).height < $1.intersection(frame).width * $1.intersection(frame).height }
+                return clamped(frame, to: screen ?? first).origin
+            }
         }
         // 16 pt from the side and 12 pt from the top, measured from the glass and not from its shadow.
         return NSPoint(x: first.maxX - size.width - 16 + TimerPanel.shadow.trailing, y: first.maxY - size.height - 12 + TimerPanel.shadow.top)
+    }
+
+    /// All of the glass on the screen. Its shadow may stick out.
+    static func clamped(_ frame: NSRect, to screen: NSRect) -> NSRect {
+        let edges = TimerPanel.shadow
+        let x = max(min(frame.minX, screen.maxX - frame.width + edges.trailing), screen.minX - edges.leading)
+        let y = max(min(frame.minY, screen.maxY - frame.height + edges.top), screen.minY - edges.bottom)
+        return NSRect(origin: NSPoint(x: x, y: y), size: frame.size)
+    }
+
+    /// Another text size makes another pill. The top stays, and the side that is nearer to the edge of the screen.
+    static func resized(_ frame: NSRect, to size: NSSize, on screen: NSRect) -> NSRect {
+        let x = frame.midX > screen.midX ? frame.maxX - size.width : frame.minX
+        return clamped(NSRect(x: x, y: frame.maxY - size.height, width: size.width, height: size.height), to: screen)
     }
 
     static func savedSpot(in defaults: UserDefaults) -> NSPoint? { defaults.string(forKey: spotKey).map(NSPointFromString) }
@@ -51,12 +68,12 @@ final class FloatingTimer {
         }
     }
 
-    /// Another text size makes another pill. Its left top corner stays.
     private func resize(for textSize: TextSize) {
         guard let panel, let view = panel.contentView else { return }
         view.layoutSubtreeIfNeeded()
-        let size = view.fittingSize, top = panel.frame.maxY
-        if size != panel.frame.size { panel.setFrame(NSRect(x: panel.frame.minX, y: top - size.height, width: size.width, height: size.height), display: true) }
+        let size = view.fittingSize
+        guard size != panel.frame.size, let screen = panel.screen ?? NSScreen.main else { return }
+        panel.setFrame(Self.resized(panel.frame, to: size, on: screen.visibleFrame), display: true)
     }
 
     private func show(_ isShown: Bool) {

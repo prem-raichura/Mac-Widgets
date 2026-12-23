@@ -41,7 +41,7 @@ private struct HabitCard: View {
         let streak = habit.streak(on: today)
         VStack(alignment: .leading, spacing: 0) {
             HStack {
-                Title(habit.title)
+                Title(habit.title, for: .words)
                 Spacer(minLength: 4)
                 DoneMark(isDone: habit.doneDays.contains(today))
             }

@@ -52,14 +52,16 @@ struct LiveSentence: View {
     let model: AppModel
     let gitHub: GitHubAccount
     let scale: Double
-    @State private var weather: Weather?
+    @State private var kept: Weather?
+    @Environment(WeatherService.self) private var service: WeatherService?
 
     var body: some View {
         TimelineView(.everyMinute) { time in
-            LockSentenceView(LockSentence.make(kinds, data: model.data, at: time.date, today: Day(time.date), github: gitHub.activity, weather: weather), scale: scale)
+            LockSentenceView(LockSentence.make(kinds, data: model.data, at: time.date, today: Day(time.date), github: gitHub.activity, weather: service?.weather ?? kept).sentence,
+                             scale: scale, textSize: model.data.appearance.textSize)
         }
         // The lock screen has no weather service. The kept weather is as new.
-        .task { if kinds.contains(where: \.usesWeather) { weather = Store().loadWeather() } }
+        .task(id: kinds) { if kinds.contains(where: \.usesWeather) { kept = Store().loadWeather() } }
     }
 }
 
@@ -324,7 +326,9 @@ final class LockScreen: NSObject {
         let panel = prepare(Panel(contentRect: Self.flip(grid.frame(of: LockScreenSettings.sentenceArea), on: screen), styleMask: [.borderless, .nonactivatingPanel],
                                   backing: .buffered, defer: false))
         panel.ignoresMouseEvents = true
-        panel.contentView = NSHostingView(rootView: LiveSentence(kinds: kinds, model: model, gitHub: gitHub, scale: grid.scale))
+        let view = NSHostingView(rootView: LiveSentence(kinds: kinds, model: model, gitHub: gitHub, scale: grid.scale))
+        view.sizingOptions = []   // The area is fixed. Asked for its smallest size, a sentence would want one word a line.
+        panel.contentView = view
         return panel
     }
 

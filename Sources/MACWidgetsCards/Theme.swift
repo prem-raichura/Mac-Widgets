@@ -6,11 +6,16 @@ import WidgetKit
 struct Title: View {
     @Environment(\.widgetLook) private var look
     let text: String
+    let kind: CardText
 
-    init(_ text: String) { self.text = text }
+    /// A name that somebody typed is words, also with a number in it, as in the lists of names.
+    init(_ text: String, for kind: CardText? = nil) {
+        self.text = text
+        self.kind = kind ?? .of(text)
+    }
 
     var body: some View {
-        Text(text).cardFont(13, emphasis: true, for: .of(text))
+        Text(text).cardFont(13, emphasis: true, for: kind)
             .foregroundStyle(look.accent == .blue ? .quiet : .planner).lineLimit(1)
     }
 }

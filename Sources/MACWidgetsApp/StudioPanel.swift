@@ -64,7 +64,8 @@ struct StudioPanel: View {
 
     @ViewBuilder private var background: some View {
         let current = draft.look.background
-        let surfaces = WidgetLook.Surface.allCases.filter { ($0 != .theme || draft.settings.vibe.shows(.widgets)) && ($0 != .cover || draft.kind == .song) }
+        // Photo comes last: stepping onto it with an arrow key asks for a file, and nothing may lie behind that.
+        let surfaces = WidgetLook.Surface.allCases.filter { $0 != .photo && ($0 != .theme || draft.settings.vibe.shows(.widgets)) && ($0 != .cover || draft.kind == .song) } + [.photo]
         CrystalSegmented("Background", selection: Binding(get: { current }, set: { surface in
             if surface == .photo, !hasPhoto || draft.look.photo == nil { choosePhoto() } else { draft.look.background = surface }
         }), options: surfaces.map { ($0, $0.title) })

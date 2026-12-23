@@ -26,7 +26,7 @@ struct CountdownCard: View {
     var body: some View {
         let status = goal.status(on: today)
         VStack(alignment: .leading, spacing: 0) {
-            Title(goal.title)
+            Title(goal.title, for: .words)
             Spacer(minLength: 0)
             Figure(text: status.count.map { $0.formatted(.number.grouping(.never)) } ?? status.unit)
             HStack {

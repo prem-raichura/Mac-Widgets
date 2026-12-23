@@ -57,10 +57,10 @@ struct WidgetsPage: View {
             .accessibilityLabel("Widget, \(draft.kind.name)")
             Spacer(minLength: 12)
             more
-            Button("Revert") { withAnimation(motion) { draft.revert() }; onSave = true }
+            Button(draft.changesOthers ? "Revert all" : "Revert") { withAnimation(motion) { draft.revert() }; onSave = true }
                 .crystalButton(.secondary, small: true)
                 .disabled(!draft.isChanged)
-                .help("Back to what was saved")
+                .help(draft.changesOthers ? "All widgets go back to what was saved" : "Back to what was saved")
             Button("Save", action: save)
                 .crystalButton(draft.isChanged ? .primary : .secondary, small: true)
                 .buttonFeedback(isSaved ? .success("Saved") : .none)
@@ -128,7 +128,7 @@ struct WidgetsPage: View {
                 .transition(.opacity)
                 .accessibilityElement(children: .combine)
                 .accessibilityLabel("Preview of \(kind.name)")
-            Text(showsSample ? "Sample data" : showsTomorrow ? "Tomorrow" : "Every \(kind.name) widget on your desktop looks like this.")
+            Text(showsSample ? "Sample data" : showsTomorrow ? "Tomorrow" : draft.isChanged ? "Save to use your changes on the desktop." : "Every \(kind.name) widget on your desktop looks like this.")
                 .designType(.callout).foregroundStyle(Color.token(.textSecondary, in: appearance))
         }
         .padding(.vertical, 18)
@@ -143,6 +143,7 @@ struct WidgetsPage: View {
                               song: showsSample ? .sample : songs.song, cover: showsSample ? nil : model.cover(songs.song),
                               weather: showsSample ? .sample : weather?.weather)
         return WidgetCard(kind: kind, entry: entry, family: family, preview: true)
+            .modifier(DesktopColours(model: model))
             .overlay { RoundedRectangle(cornerRadius: 24).strokeBorder(.primary.opacity(0.08)) }
     }
 
