@@ -27,9 +27,9 @@ struct SongsPage: View {
             if LockScreenPage.isAvailable { lockScreen.arrives(2) }
             if isOn, let shows = model.data.studio.showsCoverBehindSentence {
                 Toggle("Cover behind the sentence", isOn: Binding(get: { shows }, set: { Self.setCover($0, in: model) }))
-                    .toggleStyle(CrystalToggleStyle()).row().help("In the Now Playing widget").arrives(3)
+                    .toggleStyle(CrystalToggleStyle()).row().help("In the \(StudioKind.song.name) widget").arrives(3)
             }
-            if isOn, let player = songs.song?.player { ValueRow("Player", value: player, help: "macOS chooses which player counts").arrives(4) }
+            if isOn, let player = songs.song?.player { ValueRow("Player", value: player, help: "macOS chooses which player is shown").arrives(4) }
         }
         .task(id: songs.song?.cover) { cover = model.cover(songs.song) }
         .onChange(of: model.data.lockScreen) { isLockScreenFull = false }

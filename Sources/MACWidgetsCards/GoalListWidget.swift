@@ -9,7 +9,7 @@ struct GoalListView: View {
     var body: some View {
         if let goals = entry.data?.dateGoals {
             if goals.isEmpty {
-                Notice(title: "No goals yet", action: "Click to add a date goal.", section: .dates)
+                Notice(title: "No dates yet", action: "Click to add one.", section: .dates)
             } else {
                 GoalList(goals: goals, today: entry.today, limit: family == .systemLarge ? 8 : 3)
             }

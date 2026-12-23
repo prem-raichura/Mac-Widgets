@@ -27,7 +27,7 @@ struct ThemeOptions: View {
             RowCaption("Show it")
             place(.app, "In this window")
             place(.widgets, "On widgets", note: "Widgets with a style of their own keep it.")
-            place(.desktop, isSky ? "In the sky of the desktop" : "Falling on the desktop")
+            place(.desktop, "Moving on the desktop")
             place(.saver, "In the screen saver")
             place(.wallpaper, "As wallpaper", note: "Covers yours while the app runs.")
             if vibe.theme == .none, !vibe.festivals { QuietText("Nothing shows until you use a theme.").padding(.horizontal, 14) }
@@ -46,13 +46,13 @@ struct ThemeOptions: View {
                 if !Task.isCancelled { saveIntensity() }
             }
             .onDisappear(perform: saveIntensity)
-            toggle("Move on battery too", isOn: \.movesOnBattery, note: "Motion always rests in Low Power Mode and with Reduce Motion.")
+            toggle("Move on battery too", isOn: \.movesOnBattery, note: "Motion always pauses in Low Power Mode and with Reduce Motion.")
             RowCaption("Seasons and festivals")
-            SettingRow("Seasons of") {
-                CrystalSegmented("Seasons of", selection: binding(\.hemisphere), options: [(.north, "The north"), (.south, "The south")]).fixedSize()
+            SettingRow("Hemisphere") {
+                CrystalSegmented("Hemisphere", selection: binding(\.hemisphere), options: [(.north, "North"), (.south, "South")]).fixedSize()
             }
             SettingToggle("Festivals on their days", isOn: Binding(get: { vibe.festivals }, set: { on in model.update { $0.studio.vibe.setAllFestivals(on) } }),
-                          note: "A festival’s picture replaces your theme on its days. Choose single ones in the strip. Moving dates are known to \(String(Festival.lastKnownYear)), for New Delhi.")
+                          note: "A festival replaces your theme on its days. Choose which ones on the Themes page. Dates that change each year are for New Delhi, up to \(String(Festival.lastKnownYear)).")
             HStack {
                 Spacer(minLength: 0)
                 Button("Done") { model.closeEditor() }.crystalButton(.primary).keyboardShortcut(.defaultAction).focused($onDone)
@@ -107,7 +107,7 @@ struct ThemeOptions: View {
                 guard let image = renderer.cgImage, let data = NSBitmapImageRep(cgImage: image).representation(using: .png, properties: [:]) else { throw CocoaError(.fileWriteUnknown) }
                 try data.write(to: url, options: .atomic)
             } catch {
-                problem = "The picture could not be saved. \(error.localizedDescription)"
+                problem = "\(error.localizedDescription) Save it somewhere else."
             }
         }
     }

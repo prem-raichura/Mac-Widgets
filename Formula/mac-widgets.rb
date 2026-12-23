@@ -1,5 +1,5 @@
 class MacWidgets < Formula
-  desc "Goals, habits and deadlines on your desktop"
+  desc "Goals, habits, music and weather on your desktop"
   homepage "https://github.com/prem-raichura/Mac-Widgets"
   url "https://github.com/prem-raichura/Mac-Widgets.git",
       tag:      "v2.21.0",

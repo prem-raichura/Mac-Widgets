@@ -46,7 +46,7 @@ public struct WeatherLines: Equatable, Sendable {
         lines.degrees = degrees.map { "\($0)°" } ?? "–°"
         lines.symbol = condition.symbol(isDay: now.isDay)
         lines.sentence = where_ + (today.map { " High \($0.high)°, low \($0.low)°." } ?? "")
-        lines.spoken = (degrees.map { "\($0) degrees \(settings.unit.name). " } ?? "") + where_ + (today.map { " High \($0.high), low \($0.low)." } ?? "")
+        lines.spoken = (degrees.map { "\($0) \(abs($0) == 1 ? "degree" : "degrees") \(settings.unit.name). " } ?? "") + where_ + (today.map { " High \($0.high), low \($0.low)." } ?? "")
         lines.hours = hours(weather, at: date, calendar: city, locale: locale)
         lines.days = days(weather, at: date, calendar: city, locale: locale)
         let time = moment(weather.fetchedAt, seenFrom: date, calendar: calendar, locale: locale)
@@ -88,7 +88,7 @@ public struct WeatherLines: Equatable, Sendable {
         return chosen.compactMap { hour in
             guard let degrees = Weather.wholeDegrees(hour.temperature) else { return nil }
             let title = hour.time.formatted(isShort ? style.hour() : style.hour().minute()), condition = WeatherCondition(code: hour.code)
-            return Slot(title: title, value: "\(degrees)°", symbol: condition.symbol(isDay: hour.isDay), spoken: "\(title), \(degrees) degrees, \(condition.name.lowercased())")
+            return Slot(title: title, value: "\(degrees)°", symbol: condition.symbol(isDay: hour.isDay), spoken: "\(title), \(degrees) \(abs(degrees) == 1 ? "degree" : "degrees"), \(condition.name.lowercased())")
         }
     }
 

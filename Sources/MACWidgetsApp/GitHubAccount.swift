@@ -233,7 +233,7 @@ final class GitHubAccount {
             announce("GitHub is connected.")
             await use(saved)
         case .success(nil): connection = activity != nil ? .needsReconnect : .off
-        case .failure: signInProblem = "macOS did not allow it. Try again and enter your Mac password, or connect again."
+        case .failure: signInProblem = "macOS did not allow access. Try again and enter your Mac password, or reconnect GitHub."
         }
     }
 
@@ -254,7 +254,7 @@ final class GitHubAccount {
             try store.deleteGitHub()
         } catch {
             // The sign-in matters more, so its words stay.
-            signInProblem = signInProblem ?? "The saved counts could not be removed. \(error.localizedDescription)"
+            signInProblem = signInProblem ?? "The saved counts could not be removed. Quit the app, open it again and disconnect GitHub once more."
         }
         reload()
     }
@@ -367,15 +367,15 @@ final class GitHubAccount {
 
     // MARK: Words
 
-    private static let notSaved = "The sign-in could not be saved in the Keychain. It works until you quit the app."
+    private static let notSaved = "The sign-in could not be saved in the Keychain. You may need to reconnect GitHub after you quit the app."
 
     /// A sign-in is not repeated by itself, so its words say what to do.
     private static func signInText(for error: any Error) -> String {
         switch error as? GitHubError {
         case .offline: "No connection to GitHub. Try again when you are online."
-        case .denied: "The request was declined on GitHub. Connect again to get a new code."
-        case .codeExpired: "The code was not used in time. Connect again to get a new one."
-        case .limited(let date): "GitHub asks to wait until \(date.formatted(date: .omitted, time: .shortened))."
+        case .denied: "The request was declined on GitHub. Try again to get a new code."
+        case .codeExpired: "The code was not used in time. Try again to get a new one."
+        case .limited(let date): "GitHub asks you to wait until \(date.formatted(date: .omitted, time: .shortened))."
         case .unavailable: "GitHub has a problem at the moment. Try again later."
         case .signInEnded, .unexpected, nil: "GitHub did not answer as expected. Try again later."
         }
@@ -384,13 +384,13 @@ final class GitHubAccount {
     private func text(for error: any Error) -> String {
         switch error as? GitHubError {
         case .offline: activity == nil ? "No connection to GitHub." : "No connection to GitHub. The last counts stay until it is back."
-        case .signInEnded: "The sign-in has ended. Connect again to keep counting."
+        case .signInEnded: "Your GitHub sign-in has ended. Reconnect GitHub to keep counting."
         case .denied: "The request was declined on GitHub."
-        case .codeExpired: "The code was not used in time. Connect again to get a new one."
-        case .limited(let date): "GitHub asks to wait until \(date.formatted(date: .omitted, time: .shortened))."
+        case .codeExpired: "The code was not used in time. Try again to get a new one."
+        case .limited(let date): "GitHub asks you to wait until \(date.formatted(date: .omitted, time: .shortened))."
         case .unavailable: "GitHub has a problem at the moment. The app tries again later."
         case .unexpected: "GitHub did not answer as expected. The app tries again later."
-        case nil: "The counts could not be saved. \(error.localizedDescription)"
+        case nil: "The counts could not be saved. Check that your disk has free space."
         }
     }
 }

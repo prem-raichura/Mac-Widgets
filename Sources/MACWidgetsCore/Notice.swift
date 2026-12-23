@@ -5,12 +5,13 @@ import Foundation
 public struct Notice: Identifiable, Equatable, Sendable {
     /// The one thing somebody can do about it.
     public enum Action: String, Equatable, Sendable {
-        case undo, github, update
+        case undo, github, reconnect, update
 
         public var title: String {
             switch self {
             case .undo: "Undo"
-            case .github: "Open GitHub"
+            case .github: "Allow access"
+            case .reconnect: "Reconnect GitHub"
             case .update: "Update"
             }
         }
@@ -164,12 +165,12 @@ public struct NimbusStatus: Equatable, Sendable {
         func here(_ state: String, _ detail: String) -> NimbusStatus { NimbusStatus(headline: "\(pet.name) is \(state).", detail: detail, isHidden: false) }
 
         if !pet.roams { return hidden("Hidden from the desktop.") }
-        if pet.hidesWhileSharing { return hidden("Hidden while you share your screen.") }
+        if pet.hidesWhileSharing { return hidden("Hidden by “Hide while I share my screen”.") }
         if let until = pet.hiddenUntil, until > date { return hidden("Hidden until \(time(until)).") }
         let schedule = pet.sleepSchedule, sleeps = pet.sleepsAtNight && schedule.start != schedule.end
-        if sleeps, schedule.contains(calendar.component(.hour, from: date)) { return here("asleep", "Wakes at \(time(schedule.end)).") }
+        if sleeps, !(isFocusing && pet.quietFocus), schedule.contains(calendar.component(.hour, from: date)) { return here("asleep", "Wakes at \(time(schedule.end)).") }
         let later = sleeps ? " Sleeps at \(time(schedule.start))." : ""
-        if presence.isAsleep { return here("napping", "Wakes when you come back.") }
+        if presence.isAsleep { return here("napping", "Wakes in a moment.") }
         if isFocusing, pet.quietFocus { return here("reading", "Quiet while you focus.") }
         if pet.quietMode { return here("quiet", "Quiet mode is on.") }
         return here(presence.feeling.word, "Watching you work.\(later)")

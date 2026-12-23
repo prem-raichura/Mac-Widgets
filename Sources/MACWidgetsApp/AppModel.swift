@@ -67,7 +67,7 @@ final class AppModel {
         do {
             try store.migrateLegacyDirectory()
         } catch {
-            return blockSaving("Your goals could not be moved from the old GoalWidgets folder. "
+            return blockSaving("Your data could not be moved from the old GoalWidgets folder. "
                 + "\(error.localizedDescription) Nothing was changed. Reopen the app to try again.")
         }
         do {
@@ -98,7 +98,7 @@ final class AppModel {
     func showStartupProblem() {
         guard let startupProblem else { return }
         self.startupProblem = nil
-        alert("Your goals could not be loaded", startupProblem)
+        alert("Your data could not be loaded", startupProblem)
     }
 
     /// The place on a page that somebody came for.
@@ -239,7 +239,7 @@ final class AppModel {
             if let win { celebrate(win) }
             return true
         } catch {
-            if !quietly { alert("The change was not saved", error.localizedDescription) }
+            if !quietly { alert("The change was not saved", "\(error.localizedDescription) Try again.") }
             return false
         }
     }
@@ -320,6 +320,7 @@ final class AppModel {
         let alert = NSAlert()
         alert.messageText = title
         alert.informativeText = text
+        alert.addButton(withTitle: "Close")
         alert.runModal()
     }
 }
@@ -355,7 +356,7 @@ extension AppModel {
         openNotice(action)
         // A sheet or a question can be in the way. The notice then waits as well.
         if editor == .unsavedStyle {
-            if leaving == (action == .github ? .github : .settings) { answered = notice.id }
+            if leaving == (action == .update ? .settings : .github) { answered = notice.id }
         } else if !isEditing {
             endNotice(notice.id)
         }
@@ -499,7 +500,7 @@ extension AppModel {
                 created.insert(id)
             }
         } catch {
-            alert("Could not save the background", error.localizedDescription)
+            alert("Your changes were not saved", "\(error.localizedDescription) Try again, or choose another photo.")
             return false
         }
         committed = update { data in

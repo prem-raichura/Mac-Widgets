@@ -104,6 +104,6 @@ private struct DayCells: View {
 
 extension Habit {
     fileprivate func spokenSummary(on today: Day) -> String {
-        "\(title), \(streak(on: today)) day streak, \(doneDays.contains(today) ? "done today" : "not done today")"
+        "\(title), \(ItemChip.streak(self, on: today).spoken), \(doneDays.contains(today) ? "done today" : "not done today")"
     }
 }

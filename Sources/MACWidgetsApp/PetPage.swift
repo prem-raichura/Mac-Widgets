@@ -17,6 +17,40 @@ enum PetGallery {
         case .restBetweenWidgets: return "Rest between widgets"
         case .dockSkate: return "Skate on the Dock"
         case .dockRest: return "Rest on the Dock"
+        case .followPointer: return "Follow the pointer"
+        case .edgeSit: return "Sit on an edge"
+        case .lookOver: return "Look over an edge"
+        case .reachTop: return "Reach the top"
+        case .rideWindow: return "Ride a window"
+        case .tripRecover: return "Trip and recover"
+        case .landPuff: return "Land softly"
+        case .widgetHop: return "Hop between widgets"
+        case .hideBehind: return "Hide behind a window"
+        case .peekSide: return "Peek from the side"
+        case .slideRoundEdge: return "Slide round an edge"
+        case .wallLean: return "Lean on a wall"
+        case .wallCling: return "Cling to a wall"
+        case .ceilingHang: return "Hang from the ceiling"
+        case .ceilingWalk: return "Walk on the ceiling"
+        case .dropFromCeiling: return "Drop from the ceiling"
+        case .peekEdge: return "Peek past the edge"
+        case .rollFloor: return "Roll on the floor"
+        case .cornerSit: return "Sit in a corner"
+        case .stretchLong: return "Long stretch"
+        case .sitUnderMenuBar: return "Sit under the menu bar"
+        case .notchPeek: return "Peek round the notch"
+        case .hugSelf: return "Hug itself"
+        case .confusedLook: return "Look confused"
+        case .glassesOn: return "Put on glasses"
+        case .coffeeSip: return "Sip coffee"
+        case .curiousPause: return "Stop and wonder"
+        case .notebookWrite: return "Write in a notebook"
+        case .brushPaint: return "Paint"
+        case .cinemaSit: return "Watch a film"
+        case .musicSway: return "Sway to music"
+        case .pointerChase: return "Chase the pointer"
+        case .pointerCatch: return "Catch the pointer"
+        case .sitBesidePointer: return "Sit by the pointer"
         default:
             let words = action.rawValue.replacingOccurrences(of: "([a-z])([A-Z])", with: "$1 $2", options: .regularExpression)
             return words.prefix(1).uppercased() + words.dropFirst().lowercased()
@@ -131,7 +165,7 @@ struct PetPage: View {
         .onChange(of: editingName) { _, editing in if !editing { saveName() } }
         SettingRow("Size") { CrystalSegmented("Size", selection: binding(\.size), options: [(.small, "Small"), (.medium, "Medium"), (.large, "Large")]).fixedSize() }
         SettingRow("Shape") { ChoiceMenu("Shape", selection: binding(\.shape), options: [(nil, "Automatic")] + PetShape.allCases.map { ($0, $0.name) }) }
-        SettingRow("Look") { ChoiceMenu("Look", selection: binding(\.look), options: [(nil, "Automatic")] + PetLook.allCases.map { ($0, $0.name) }) }
+        SettingRow("Colours") { ChoiceMenu("Colours", selection: binding(\.look), options: [(nil, "Automatic")] + PetLook.allCases.map { ($0, $0.name) }) }
         SettingRow("Entrance") { ChoiceMenu("Entrance", selection: binding(\.entrance), options: [(nil, "Random")] + PetEntrance.allCases.map { ($0, $0.name) }) }
         SettingRow("Try a movement", note: reduceMotion ? "Reduce Motion shows a still pose for each." : "Shown above. On your desktop \(pet.name) goes on as it likes.") {
             HStack(spacing: 6) {
@@ -148,7 +182,7 @@ struct PetPage: View {
         }
         slider("Movement", \.movement)
         slider("Expression", \.intensity)
-        toggle("Calm", \.calm, note: "Lively for about two minutes in ten.")
+        toggle("Rest most of the time", \.calm, note: "Lively for about two minutes in ten.")
         toggle("Quiet mode", \.quietMode, note: "Rests, and doesn’t react or speak.")
         toggle("Sound when clicked", \.sounds).disabled(pet.quietMode)
         RowCaption("Reactions")
@@ -158,7 +192,7 @@ struct PetPage: View {
             toggle("React to apps", \.appReactions)
         }
         .disabled(pet.privacyMode || pet.quietMode)
-        if pet.privacyMode || pet.quietMode { QuietText("These rest while \(pet.quietMode ? "Quiet mode" : "Privacy mode") is on.").padding(.horizontal, 14) }
+        if pet.privacyMode || pet.quietMode { QuietText("These are paused while \(pet.quietMode ? "Quiet mode" : "Privacy mode") is on.").padding(.horizontal, 14) }
         RowCaption("Focus")
         toggle("Stay still while I focus", \.quietFocus)
         if pet.quietFocus {
@@ -170,16 +204,16 @@ struct PetPage: View {
                 .fixedSize()
             }
         }
-        toggle("Remind me of a break", \.breakReminder, note: "After 90 minutes of work.")
+        toggle("Remind me to take a break", \.breakReminder, note: "\(pet.name) stretches after 90 minutes of work.")
     }
 
     @ViewBuilder private var places: some View {
-        SettingRow("Explore") { CrystalSegmented("Explore", selection: binding(\.range), options: [(.oneDisplay, "This display"), (.all, "All displays")]).fixedSize() }
+        SettingRow("Explore") { CrystalSegmented("Explore", selection: binding(\.range), options: [(.oneDisplay, "One display"), (.all, "All displays")]).fixedSize() }
         toggle("Walk on windows", \.usesWindows)
         toggle("Sit on widgets", \.usesWidgets)
         toggle("Climb walls and hang from the top", \.climbs)
         slider("Gravity", \.gravity, in: 0.5...1.5)
-        SettingRow("Rest", note: pet.privacyMode ? "Favourite places rest while Privacy mode is on." : "Favourite places stay on this Mac.") {
+        SettingRow("Rest", note: pet.privacyMode ? "Favourite places are paused while Privacy mode is on." : "Favourite places stay on this Mac.") {
             ChoiceMenu("Rest", selection: binding(\.restingPlace), options: [(.anywhere, "Anywhere"), (.favourite, "Favourite places"), (.corner, "A nearby corner")])
         }
         SettingRow("Favourite places") { Button("Forget") { model.forgetFavourites() }.crystalButton(.secondary, small: true).accessibilityLabel("Forget favourite places") }
@@ -188,15 +222,15 @@ struct PetPage: View {
 
     @ViewBuilder private var privacy: some View {
         toggle("Privacy mode", \.privacyMode, note: "No typing, pointer or app reactions, and no favourite places.")
-        toggle("Hide while I share my screen", \.hidesWhileSharing, note: "Switch it on before you share, and off afterwards.")
+        toggle("Hide while I share my screen", \.hidesWhileSharing, note: "Turn it on before you share, and off afterwards.")
         SettingRow("During presentations") {
             CrystalSegmented("During presentations", selection: binding(\.visibility), options: [(.contextual, "Hide"), (.always, "Stay")]).fixedSize()
         }
-        toggle("See the Dock and the text cursor", \.seesSystem, note: pet.privacyMode ? "Rests while Privacy mode is on." : "macOS asks for Accessibility access. Only positions are read, never text.").disabled(pet.privacyMode)
+        toggle("See the Dock and the text cursor", \.seesSystem, note: pet.privacyMode ? "Paused while Privacy mode is on." : "Needs Accessibility access in System Settings. Only positions are read, never text.").disabled(pet.privacyMode)
     }
 
     @ViewBuilder private var sleep: some View {
-        toggle("Sleep when the Mac locks", \.sleepsOnSaver)
+        toggle("Sleep on the lock screen and screen saver", \.sleepsOnSaver)
         toggle("Sleep at night", \.sleepsAtNight)
         if pet.sleepsAtNight {
             SettingRow("From", note: pet.sleepSchedule.start == pet.sleepSchedule.end ? "Choose two different hours." : nil) {
@@ -207,13 +241,13 @@ struct PetPage: View {
                 }
             }
         }
-        toggle("Save battery", \.batterySaving, note: "Moves less smoothly. Also on by itself in Low Power Mode, when the Mac is hot, and on battery below 20%.")
+        toggle("Save battery", \.batterySaving, note: "Moves less smoothly. Always on in Low Power Mode, when the Mac is hot, and on battery at 20% or less.")
     }
 
     // MARK: Rows
 
     private func hour(_ title: String, _ path: WritableKeyPath<PetSettings, Int>) -> some View {
-        ChoiceMenu(title, selection: binding(path), options: (0..<24).map { ($0, String(format: "%02d:00", $0)) })
+        ChoiceMenu(title, selection: binding(path), options: (0..<24).map { ($0, Date(timeIntervalSinceReferenceDate: Double($0) * 3600).formatted(Date.FormatStyle(timeZone: .gmt).hour().minute())) })
     }
 
     private func toggle(_ title: String, _ path: WritableKeyPath<PetSettings, Bool>, note: String? = nil) -> some View {

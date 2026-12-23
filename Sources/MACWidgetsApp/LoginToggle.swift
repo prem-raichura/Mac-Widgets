@@ -16,11 +16,11 @@ struct LoginToggle: View {
         do {
             if on { try SMAppService.mainApp.register() } else { try SMAppService.mainApp.unregister() }
         } catch {
-            problem = error.localizedDescription
+            problem = "Open at login could not be changed. Change it in System Settings > General > Login Items & Extensions."
         }
         refresh()
         if on, SMAppService.mainApp.status == .requiresApproval {
-            problem = "Allow MAC Widgets in System Settings > General > Login Items."
+            problem = "Allow MAC Widgets in System Settings > General > Login Items & Extensions."
         }
     }
 

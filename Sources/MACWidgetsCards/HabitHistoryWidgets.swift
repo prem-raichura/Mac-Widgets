@@ -9,7 +9,7 @@ struct HeatmapView: View {
     var body: some View {
         if let habits = entry.data?.selectedHabits(for: .habitMap) {
             if habits.isEmpty {
-                Notice(title: "Habit Heatmap", action: "Add your first habit.", section: .habits)
+                Notice(title: "No habits yet", action: "Click to add one.", section: .habits)
             } else if family == .systemLarge {
                 VStack(spacing: 14) {
                     ForEach(habits.prefix(3)) { habit in
@@ -17,7 +17,7 @@ struct HeatmapView: View {
                             HStack {
                                 Title(habit.title, for: .words)
                                 Spacer()
-                                Caption("\(habit.streak(on: entry.today)) day streak")
+                                Caption(ItemChip.streak(habit, on: entry.today).text)
                             }
                             HabitHeatmap(habits: [habit], today: entry.today,
                                          weeks: habits.count >= 3 ? 26 : 16, alignment: .leading)
@@ -83,11 +83,11 @@ struct HabitCalendarView: View {
                     .frame(width: large ? nil : 184)
                 }
                 .accessibilityElement(children: .ignore)
-                .accessibilityLabel("\(habit.title), \(total) days done this month")
+                .accessibilityLabel("\(habit.title), \(total) \(total == 1 ? "day" : "days") done this month")
                 .accessibilityAddTraits(.isImage)
                 .widgetURL(DeepLink.show(.habits).url)
             } else {
-                Notice(title: "Habit Calendar", action: "Add your first habit.", section: .habits)
+                Notice(title: "No habits yet", action: "Click to add one.", section: .habits)
             }
         } else {
             Notice.broken

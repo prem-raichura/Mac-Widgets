@@ -117,7 +117,7 @@ enum ItemEditor: Equatable, Identifiable {
     var title: String {
         switch self {
         case .date, .number, .habit, .milestone: "\(isNew ? "Add" : "Edit") \(section?.itemName ?? "")"
-        case .focusGoal: "Focus on"
+        case .focusGoal: "Choose goal"
         case .city: "Choose city"
         case .disconnectGitHub: "Disconnect GitHub?"
         case .privateTotals: "Include private totals?"
@@ -206,7 +206,11 @@ struct ItemDraft {
                 errors[.start] = noDate
             }
         case .number:
-            if (Double(typed: current) ?? -1) < 0 { errors[.current] = noNumber }
+            if let number = Double(typed: current) {
+                if number < 0 { errors[.current] = "Type 0 or more." }
+            } else {
+                errors[.current] = noNumber
+            }
             if let number = Double(typed: target) {
                 if number <= 0 { errors[.target] = "Type a number above 0." }
             } else {

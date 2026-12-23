@@ -65,5 +65,5 @@ struct Notice: View {
         .widgetURL((link ?? .show(section)).url)
     }
 
-    static let broken = Notice(title: "Goals could not be read", action: "Open MAC Widgets to fix your data.")
+    static let broken = Notice(title: "Your data could not be read", action: "Open MAC Widgets to fix it.")
 }

@@ -72,7 +72,7 @@ struct StudioPanel: View {
         if let photoProblem { RowNote(line: LiveLine(photoProblem, isProblem: true)) { _ in } }
         if current == .photo {
             if !hasPhoto { QuietText("The photo is gone. Choose another one.") }
-            CrystalSegmented("Crop", selection: look(\.position), options: [(.start, "Start"), (.center, "Center"), (.end, "End")])
+            CrystalSegmented("Crop", selection: look(\.position), options: [(.start, "Start"), (.center, "Centre"), (.end, "End")])
             Button("Choose photo…", action: choosePhoto).crystalButton(.secondary, small: true)
         }
     }

@@ -22,13 +22,13 @@ public enum Festival: String, Codable, CaseIterable, Identifiable, Sendable {
     /// The days, in words, for the Themes page.
     public var days: String {
         switch self {
-        case .christmas: "24 to 26 December"
-        case .newYear: "31 December and 1 January"
-        case .diwali: "Five days, Dhanteras to Bhai Dooj"
+        case .christmas: "3 days"
+        case .newYear: "2 days"
+        case .diwali: "5 days, Dhanteras to Bhai Dooj"
         case .holi: "Holika Dahan and Holi"
-        case .ganeshChaturthi: "Eleven days, to Anant Chaturdashi"
-        case .navratri: "Nine nights and Dussehra"
-        case .rakshaBandhan: "One day"
+        case .ganeshChaturthi: "Until Anant Chaturdashi"
+        case .navratri: "Until Dussehra"
+        case .rakshaBandhan: "1 day"
         }
     }
 

@@ -17,10 +17,10 @@ struct StudioContent: View {
 
     var body: some View {
         switch kind {
-        case .goal1, .goal2, .goal3: chooser("Date", data.dateGoals, \.title, automatic: "By their order")
+        case .goal1, .goal2, .goal3: chooser("Date", data.dateGoals, \.title, automatic: kind == .goal1 ? "The first one" : kind == .goal2 ? "The second one" : "The third one")
         case .heatmap:
             chooser("Date", data.dateGoals, \.title, automatic: "The first one")
-            QuietText("It also leads on Today and in the menu bar.")
+            QuietText("A chosen date also leads on Today and in the menu bar.")
         case .study: study
         case .streak, .calendar: chooser("Habit", data.habits, \.title, automatic: "The first one")
         case .habitMap: chooser("Habit", data.habits, \.title, automatic: "All habits")
@@ -31,7 +31,7 @@ struct StudioContent: View {
             line("Sign-in and targets") { Button("Open GitHub") { model.show(.github) }.crystalButton(.secondary, small: true) }
         case .greeting:
             CrystalField("Name", text: Binding(get: { draft.settings.greetingName ?? "" }, set: { draft.settings.greetingName = $0 }), prompt: "Your first name")
-            QuietText("Shown after “hi”. It stays on this Mac.")
+            QuietText("Used in this widget and on Today. It stays on this Mac.")
         case .song, .weather, .moon, .focus, .moods, .today, .list, .deadlines, .year: EmptyView()
         }
     }
@@ -66,7 +66,7 @@ struct StudioContent: View {
     }
 
     @ViewBuilder private var study: some View {
-        chooser("Date", data.dateGoals, \.title, automatic: "The main one")
+        chooser("Date", data.dateGoals, \.title, automatic: "Same as \(StudioKind.heatmap.name)")
         HStack(spacing: 5) {
             ForEach(0..<7, id: \.self) { offset in
                 WeekdayButton(day: (draft.settings.weekStart.weekday - 1 + offset) % 7 + 1, days: setting(\.study.weekdays))
@@ -80,8 +80,8 @@ struct StudioContent: View {
     @ViewBuilder private var weekly: some View {
         chooser("Habit", data.habits, \.title, automatic: "The first one")
         if let habit = data.habits.leading(draft.settings.pin(for: kind)).first {
-            line("Target a week") {
-                CrystalStepper("Target a week", value: Binding(get: { draft.settings.target(for: habit.id) }, set: { draft.settings.setTarget($0, for: habit.id) }), range: 1...7, unit: "days", one: "day")
+            line("Weekly target") {
+                CrystalStepper("Weekly target", value: Binding(get: { draft.settings.target(for: habit.id) }, set: { draft.settings.setTarget($0, for: habit.id) }), range: 1...7, unit: "days", one: "day")
             }
         }
         line("Week starts") {

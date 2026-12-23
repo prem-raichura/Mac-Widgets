@@ -4,6 +4,28 @@ All notable changes to MAC Widgets. Versions follow [Semantic Versioning](https:
 
 ## Unreleased
 
+### Added
+
+- A new window with a page for everything in its sidebar: Today, Dates, Numbers, Habits, Milestones, Focus, Music, Weather, Moods, GitHub, Themes, Widgets, Lock screen, Nimbus and Settings.
+- Nimbus tells you news in a speech bubble. While it is hidden, asleep or in Quiet mode, the window or the menu bar panel does.
+- Undo after you delete a date, number, habit or milestone.
+- A floating timer while you focus, and an evening reminder on days without a mood. Both are off until you turn them on.
+- Three layouts for the lock screen: Calm clock, Sentence and Corner. The screen saver now shows the same widgets.
+- Settings for light or dark colours, text size and high-contrast glass.
+
+### Changed
+
+- A new icon, and a new mark in the menu bar. Its small companion grows and turns peach while something waits for you.
+- Work and Vibe are gone. Songs is now Music, Pet is Nimbus, and Widget Studio is the Widgets page. Command-comma now opens Settings.
+- Widgets look like crystal glass, with words written by hand and numbers in a rounded face. A typeface, photo or gradient that you chose stays.
+- The pictures of the themes and the colours of the widgets are calmer.
+- Widgets have clearer names: Goal 1 is now Date 1, Goal Heatmap is Date heatmap, Goal list is Date list, Number goal is Number and Weekly Deadlines is Next 7 days. Widgets on your desktop stay as they are.
+- The menu bar panel has tiles for up to six habits and numbers, Focus, the theme and the song. Its other switches moved: Run in background is in Settings, and where a theme shows is in Themes › Options.
+
+### Removed
+
+- Today no longer has the squares of your main date, buttons for your numbers, the list of the next dates and how much of the year is gone. The Date heatmap widget, Numbers, Dates and the Year and month widget show them.
+
 ## 2.21.0 (2026-12-22)
 
 ### Added

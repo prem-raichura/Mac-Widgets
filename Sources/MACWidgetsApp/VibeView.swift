@@ -198,7 +198,7 @@ struct LiveCards: View {
             VStack(alignment: .leading, spacing: 4) {
                 Text("Themes").font(.system(size: 13, weight: .medium)).opacity(0.92)
                 Spacer()
-                Text(theme == .none ? "Let it snow" : theme.name).font(.system(size: 28))
+                Text(theme == .none ? "No theme" : theme.name).font(.system(size: 28))
                 Text(theme == .none ? "Choose a theme for your Mac" : "Change the theme").font(.system(size: 12)).opacity(0.92)
             }
             .foregroundStyle(.white)

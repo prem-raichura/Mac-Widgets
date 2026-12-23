@@ -89,7 +89,7 @@ private struct MarkButton: View {
         }
         .crystalButton(isDone ? .primary : .secondary, small: true)
         .accessibilityLabel(isDone ? "\(title), done today" : "Mark \(title) done today")
-        .help(isDone ? "Undo today’s check-in" : "Mark done today")
+        .help(isDone ? "Mark not done today" : "Mark done today")
     }
 }
 

@@ -22,7 +22,7 @@ struct MoodsCard: View {
             HStack(alignment: .firstTextBaseline) {
                 Text(family == .systemLarge ? String(today.year) : today.startOfDay().formatted(.dateTime.month(.wide))).cardFont(13, emphasis: true, for: family == .systemLarge ? .number : .words)
                 Spacer()
-                Caption(todayMood.map { "Today: \($0.name)" } ?? "How was today?")
+                Caption(todayMood.map { "Today: \($0.name)" } ?? "How is today?")
             }
             if family == .systemLarge {
                 yearGrid(data, today).frame(height: 136)
@@ -129,7 +129,7 @@ struct MoodsCard: View {
                     }
                 }
                 .accessibilityElement(children: .ignore)
-                .accessibilityLabel("Today's mood: \(level.name)")
+                .accessibilityLabel("Set today’s mood to \(level.name)")
                 .accessibilityAddTraits(chosen == level ? .isSelected : [])
             }
         }

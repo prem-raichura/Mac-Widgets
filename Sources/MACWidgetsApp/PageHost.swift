@@ -187,8 +187,8 @@ private struct PageFrame: View {
             Button("Add", systemImage: "plus") { model.beginAdding(section) }
                 .crystalButton(.primary)
                 .keyboardShortcut("n", modifiers: .command)
-                .help("Add a \(section.itemName)")
-                .accessibilityLabel("Add a \(section.itemName)")
+                .help("Add \(section.itemName)")
+                .accessibilityLabel("Add \(section.itemName)")
                 .takesFocusBack(model, as: .add)
         }
     }

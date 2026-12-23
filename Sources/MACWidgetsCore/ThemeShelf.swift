@@ -52,10 +52,9 @@ public extension Festival {
     /// "Next: 27 October – 31 October 2027 · Five days", or "Now" while it lasts.
     func when(from today: Day, calendar: Calendar = .current, locale: Locale = .current) -> String {
         guard let dates = Festival.next(self, from: today) else { return "\(days). Dates known to \(String(Festival.lastKnownYear))." }
-        let style = Date.FormatStyle(locale: locale, calendar: calendar, timeZone: calendar.timeZone).day().month(.wide)
-        func text(_ day: Day) -> String { day.startOfDay(calendar: calendar).formatted(style) }
-        let span = dates.lowerBound == dates.upperBound ? text(dates.lowerBound) : "\(text(dates.lowerBound)) – \(text(dates.upperBound))"
-        return "\(dates.contains(today) ? "Now" : "Next"): \(span) \(String(dates.lowerBound.year)) · \(days)"
+        let style = Date.IntervalFormatStyle(date: .abbreviated, time: .omitted, locale: locale, calendar: calendar, timeZone: calendar.timeZone)
+        let span = style.format(dates.lowerBound.startOfDay(calendar: calendar)..<dates.upperBound.startOfDay(calendar: calendar))
+        return "\(dates.contains(today) ? "Now" : "Next"): \(span) · \(days)"
     }
 }
 
@@ -88,7 +87,7 @@ public struct ThemeHeader: Equatable, Sendable {
         var notes: [String] = []
         if let festival = picked.festival { notes.append(festival.when(from: today, calendar: calendar, locale: locale)) }
         if let festival = current.festival, picked.festival == nil {
-            notes.append("\(festival.name) shows today. Your theme comes back after it.")
+            notes.append("\(festival.name) shows today." + (vibe.theme == .none ? "" : " Your theme comes back after it."))
         } else if vibe.theme == .automatic, picked.festival == nil {
             let style = Date.FormatStyle(locale: locale, calendar: calendar, timeZone: calendar.timeZone).month(.wide)
             notes.append("Automatic follows the seasons. In \(today.startOfDay(calendar: calendar).formatted(style)) that is \(current.name).")

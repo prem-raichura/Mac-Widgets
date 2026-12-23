@@ -107,7 +107,7 @@ public enum Sentences {
         case .streak:
             guard let habit = data.selectedHabits(for: .streak).first else { return nil }
             let streak = habit.streak(on: today)
-            let done = Sentence.Part.button("Done", symbol: habit.doneDays.contains(today) ? "checkmark.circle.fill" : "circle",
+            let done = Sentence.Part.button(habit.doneDays.contains(today) ? "Done" : "Mark done", symbol: habit.doneDays.contains(today) ? "checkmark.circle.fill" : "circle",
                                             link: .markHabitDone(habit.id))
             return Sentence(streak > 0 ? [.chip(days(streak)), .words("of \(habit.title) in a row"), done]
                                        : [.words("No streak on \(habit.title) yet"), done])
@@ -120,7 +120,7 @@ public enum Sentences {
             guard let habit = data.selectedHabits(for: .weekly).first else { return nil }
             let week = data.week(for: habit, on: today), count = "\(week.completed) of \(week.target)"
             return Sentence(week.remaining == 0 ? [.words("\(habit.title):"), .chip(count, after: ","), .words("target met")]
-                                                : [.words("\(habit.title):"), .chip(count), .words("days this week")])
+                                                : [.words("\(habit.title):"), .chip(count), .words(week.target == 1 ? "day this week" : "days this week")])
         case .study:
             guard let goal = data.studyGoal else { return nil }
             guard goal.target > today else { return Sentence(countdown(goal.title, goal.status(on: today))) }
@@ -167,7 +167,7 @@ public enum Sentences {
             return Sentence([.chip(moon.phase.name, after: ","), .words("\(name) in"), .chip(days(left))])
         case .focus:
             let timer = data.focusTimer.settled(at: date, settings: data.focusSettings)
-            let toggle = Sentence.Part.button(timer.phase == .idle ? "Start" : timer.isPaused ? "Go on" : "Pause",
+            let toggle = Sentence.Part.button(timer.phase == .idle ? "Start" : timer.isPaused ? "Resume" : "Pause",
                                               symbol: timer.phase != .idle && !timer.isPaused ? "pause.fill" : "play.fill", link: .focus(.toggle))
             let left = timer.remaining ?? timer.endsAt.map { $0.timeIntervalSince(date) } ?? 0
             let minutes = "\(max(1, Int((left / 60).rounded(.up)))) min"
@@ -224,10 +224,10 @@ public enum LockSentence {
     public static func hint(unsaid: [StudioKind], crowded: [StudioKind], silent: [StudioKind]) -> String {
         func names(_ kinds: [StudioKind]) -> String { kinds.map(\.name).formatted(.list(type: .and)) }
         var lines: [String] = []
-        if !unsaid.isEmpty { lines.append("\(names(unsaid)) cannot be said in a sentence and \(unsaid.count == 1 ? "rests" : "rest").") }
-        if !crowded.isEmpty { lines.append("There is room for four. \(names(crowded)) \(crowded.count == 1 ? "rests" : "rest").") }
+        if !unsaid.isEmpty { lines.append("\(names(unsaid)) \(unsaid.count == 1 ? "has no sentence, so it is" : "have no sentence, so they are") not shown.") }
+        if !crowded.isEmpty { lines.append("There is room for \(most) widgets. \(names(crowded)) \(crowded.count == 1 ? "is" : "are") not shown.") }
         if !silent.isEmpty { lines.append("\(names(silent)) \(silent.count == 1 ? "has" : "have") nothing to say yet.") }
-        return lines.isEmpty ? "Your widgets are said in one sentence." : lines.joined(separator: " ")
+        return lines.isEmpty ? "Your widgets read as one sentence." : lines.joined(separator: " ")
     }
 
     static func part(of hour: Int) -> String {

@@ -24,19 +24,19 @@ private struct DesktopCard: View {
 }
 
 struct FirstGoalWidget: Widget {
-    var body: some WidgetConfiguration { configuration(.goal1, "A countdown for your first slot in Widget Studio.") }
+    var body: some WidgetConfiguration { configuration(.goal1, "Counts down to your first date, or one chosen on the Widgets page.") }
 }
 
 struct SecondGoalWidget: Widget {
-    var body: some WidgetConfiguration { configuration(.goal2, "A countdown for your second slot in Widget Studio.") }
+    var body: some WidgetConfiguration { configuration(.goal2, "Counts down to your second date, or one chosen on the Widgets page.") }
 }
 
 struct ThirdGoalWidget: Widget {
-    var body: some WidgetConfiguration { configuration(.goal3, "A countdown for your third slot in Widget Studio.") }
+    var body: some WidgetConfiguration { configuration(.goal3, "Counts down to your third date, or one chosen on the Widgets page.") }
 }
 
 struct GoalHeatmapWidget: Widget {
-    var body: some WidgetConfiguration { configuration(.heatmap, "See the days from start to deadline. Today is outlined.") }
+    var body: some WidgetConfiguration { configuration(.heatmap, "See the days from the start to your date. Today is outlined.") }
 }
 
 struct HabitHeatmapWidget: Widget {
@@ -44,11 +44,11 @@ struct HabitHeatmapWidget: Widget {
 }
 
 struct GreetingWidget: Widget {
-    var body: some WidgetConfiguration { configuration(.greeting, "Says hi with the date, the time, the weather and your next goal.") }
+    var body: some WidgetConfiguration { configuration(.greeting, "Says hi with the day, the time, the weather and your next date.") }
 }
 
 struct TodayWidget: Widget {
-    var body: some WidgetConfiguration { configuration(.today, "Your daily check-ins and next deadline.") }
+    var body: some WidgetConfiguration { configuration(.today, "Today’s habits and your next date.") }
 }
 
 struct NumberWidget: Widget {
@@ -56,7 +56,7 @@ struct NumberWidget: Widget {
 }
 
 struct HabitCalendarWidget: Widget {
-    var body: some WidgetConfiguration { configuration(.calendar, "See a month of check-ins for your chosen habit.") }
+    var body: some WidgetConfiguration { configuration(.calendar, "See which days this month you did your chosen habit.") }
 }
 
 struct HabitWidget: Widget {
@@ -64,15 +64,15 @@ struct HabitWidget: Widget {
 }
 
 struct YearWidget: Widget {
-    var body: some WidgetConfiguration { configuration(.year, "See how much of the year and month have passed.") }
+    var body: some WidgetConfiguration { configuration(.year, "See how much of the year and the month has passed.") }
 }
 
 struct GoalListWidget: Widget {
-    var body: some WidgetConfiguration { configuration(.list, "Your next goals, nearest first.") }
+    var body: some WidgetConfiguration { configuration(.list, "Your dates, nearest first.") }
 }
 
 struct WeeklyDeadlinesWidget: Widget {
-    var body: some WidgetConfiguration { configuration(.deadlines, "Deadlines for the next seven days.") }
+    var body: some WidgetConfiguration { configuration(.deadlines, "Dates and numbers that are due in the next 7 days.") }
 }
 
 struct DaysSinceWidget: Widget {
@@ -80,15 +80,15 @@ struct DaysSinceWidget: Widget {
 }
 
 struct StudyDaysWidget: Widget {
-    var body: some WidgetConfiguration { configuration(.study, "Count your chosen study days before a deadline.") }
+    var body: some WidgetConfiguration { configuration(.study, "Count your chosen study days before a date.") }
 }
 
 struct WeeklyTargetWidget: Widget {
-    var body: some WidgetConfiguration { configuration(.weekly, "Track a weekly habit goal. Click to check in today.") }
+    var body: some WidgetConfiguration { configuration(.weekly, "Track a habit’s weekly target. Click to mark it done today.") }
 }
 
 struct GitHubCommitsWidget: Widget {
-    var body: some WidgetConfiguration { configuration(.commits, "Your commits today and this week, next to your goals.") }
+    var body: some WidgetConfiguration { configuration(.commits, "Your commits today and this week, next to your targets.") }
 }
 
 struct GitHubContributionsWidget: Widget {
@@ -104,14 +104,14 @@ struct WeatherWidget: Widget {
 }
 
 struct MoonWidget: Widget {
-    var body: some WidgetConfiguration { configuration(.moon, "The phase of the moon and the next full moon.") }
+    var body: some WidgetConfiguration { configuration(.moon, "The phase of the moon and the next new or full moon.") }
 }
 
 struct FocusWidget: Widget {
-    var body: some WidgetConfiguration { configuration(.focus, "A focus timer with rests, started from the desktop.") }
+    var body: some WidgetConfiguration { configuration(.focus, "Focus sessions with breaks, started from the desktop.") }
 }
 
 struct MoodsWidget: Widget {
-    var body: some WidgetConfiguration { configuration(.moods, "One coloured square per day for how it felt. Set today's mood with one click.") }
+    var body: some WidgetConfiguration { configuration(.moods, "One coloured square per day for how it felt. Set today’s mood with one click.") }
 }
 

@@ -32,11 +32,11 @@ private struct Counter: View {
     var body: some View {
         HStack(spacing: 6) {
             Button { add(-1) } label: { Image(systemName: "minus") }
-                .crystalButton(.icon).disabled(goal.current <= 0).accessibilityLabel("Less \(goal.title)")
+                .crystalButton(.icon).disabled(goal.current <= 0).accessibilityLabel("Subtract 1 from \(goal.title)")
                 .onTapGesture {}   // At 0 a click would go through to the row and open it.
                 .opacity(isActive || focused ? 1 : 0).accessibilityHidden(false)
             Button { add(1) } label: { Image(systemName: "plus") }
-                .crystalButton(.icon).accessibilityLabel("More \(goal.title)")
+                .crystalButton(.icon).accessibilityLabel("Add 1 to \(goal.title)")
                 // VoiceOver has no pointer to bring them out, and what is see-through does not exist for it otherwise.
                 .opacity(isActive || focused ? 1 : 0).accessibilityHidden(false)
             // Last, so that the numbers line up with the chips of the other pages.

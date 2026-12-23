@@ -25,7 +25,7 @@ struct ItemSheetHost: ViewModifier {
                                         onConfirm: { model.closeEditor(); gitHub.disconnect() }, onCancel: { model.closeEditor() })
                 case .privateTotals:
                     ConfirmationContent(question: "GitHub asks for permission to read your profile.",
-                                        detail: "The app then learns how many private contributions you made each day, but no names and no code.",
+                                        detail: "The app then learns how many private contributions you made each day, but no repository names and no code.",
                                         actionTitle: "Continue to GitHub", isDestructive: false,
                                         onConfirm: { model.closeEditor(); gitHub.connect(includePrivate: true) }, onCancel: { model.closeEditor() })
                 case .themeOptions(let theme): ThemeOptions(model: model, shown: theme).id(model.openings)
@@ -98,7 +98,7 @@ private struct ItemForm: View {
                  limits: Day.earliest...(draft.parsedDay ?? Day.latest), choices: [("Today", today), ("1 month ago", today.addingMonths(-1))])
             .focused($field, equals: .start)
         Toggle("Keep on Today", isOn: $draft.keepsOnToday).toggleStyle(CrystalToggleStyle())
-            .help("Today and Goal Heatmap show this date, also when another one is closer")
+            .help("Today and the \(StudioKind.heatmap.name) widget show this date even when another one is closer")
     }
 
     @ViewBuilder private func numberFields(_ errors: [ItemDraft.Field: String]) -> some View {
@@ -170,7 +170,7 @@ struct DayEntry: View {
         let day = Day(typed: text, today: today, past: past)
         VStack(alignment: .leading, spacing: 5) {
             CrystalField(label, text: $text, error: error, prompt: prompt,
-                         button: FieldButton(symbol: "calendar", label: "Pick \(label.lowercased()) in a calendar") { picks = true })
+                         button: FieldButton(symbol: "calendar", label: "Open calendar for “\(label)”") { picks = true })
                 .popover(isPresented: $picks, arrowEdge: .trailing) {
                     DayPicker(selection: Binding(get: { (day ?? today).clamped(to: limits) }, set: { text = $0.typedText(today: today, past: past) }),
                               today: today, limits: limits, choices: choices) { picks = false }

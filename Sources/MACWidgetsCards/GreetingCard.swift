@@ -32,7 +32,7 @@ struct GreetingCard: View {
                 Text(greeting.weekday).cardFont(20, emphasis: true)
             }
             HStack(spacing: 7) {
-                Text("It's").cardFont(20, emphasis: true)
+                Text("It’s").cardFont(20, emphasis: true)
                 ClockFace(hands: greeting.hands).frame(width: 26, height: 26)
                 Text(greeting.time).cardFont(20, emphasis: true, for: .number).monospacedDigit()
                 Text("and").cardFont(20, emphasis: true)

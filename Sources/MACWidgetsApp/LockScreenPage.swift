@@ -53,7 +53,7 @@ struct LockScreenPage: View {
                 RowCaption("Screen saver")
                 screenSaver
                 RowCaption("While your Mac is locked")
-                toggle("Show all this", isOn: \.isOn, note: "The app has to be running. Control-Command-Q locks your Mac.")
+                toggle("Show this lock screen", isOn: \.isOn, note: "The app has to be running. Control-Command-Q locks your Mac.")
                 LoginToggle()
             }
             .arrives(3)
@@ -77,7 +77,7 @@ struct LockScreenPage: View {
         let before = model.data.lockScreen
         guard model.update({ $0.lockScreen = next }) else { return }
         undo?.registerUndo(withTarget: model) { model in save(before, in: model, undo: undo) }
-        undo?.setActionName("Lock Screen Change")
+        undo?.setActionName("lock screen change")
     }
 
     private func toggle(_ title: String, isOn path: WritableKeyPath<LockScreenSettings, Bool>, note: String? = nil) -> some View {
@@ -117,8 +117,8 @@ struct LockScreenPage: View {
     private var hint: String {
         if settings.items.isEmpty { return "Choose your widgets below." }
         switch settings.layout {
-        case .calm: return "Drag a widget where you want it. Click one for its size."
-        case .corner: return "Click a widget for its size."
+        case .calm: return "Drag a widget where you want it. Click one to resize or remove it."
+        case .corner: return "Click a widget to resize or remove it."
         case .sentence:
             let said = LockSentence.make(settings.said, data: model.data, at: model.date, today: model.today, github: gitHub.activity, weather: weather?.weather)
             // On its way, the weather only has nothing to say for a moment.
@@ -152,7 +152,7 @@ struct LockScreenPage: View {
 
     private var widgets: some View {
         let count = settings.widgets.count
-        return SettingRow("Widgets", note: count == 0 ? nil : "Everybody near your Mac can read them, also on the screen saver.") {
+        return SettingRow("Widgets", note: count == 0 ? nil : "Anybody near your Mac can read them on the lock screen and the screen saver.") {
             Button(count == 0 ? "Choose" : "\(count) chosen") { model.ask(.lockWidgets, from: .lockWidgets) }
                 .crystalButton(.secondary, small: true)
                 .takesFocusBack(model, as: .lockWidgets)
@@ -170,7 +170,7 @@ struct LockScreenPage: View {
     }
 
     @ViewBuilder private var snow: some View {
-        toggle("Snow", isOn: \.hasSnow, note: settings.hasSnow ? rest.map { "The snow is resting \($0)." } : nil)
+        toggle("Snow", isOn: \.hasSnow, note: settings.hasSnow ? rest.map { "The snow is paused \($0)." } : nil)
         if settings.hasSnow {
             // The same setting as in the theme options.
             SettingToggle("Move on battery too", isOn: Binding(get: { vibe.movesOnBattery }, set: { on in model.update { $0.studio.vibe.movesOnBattery = on } }))
@@ -181,7 +181,7 @@ struct LockScreenPage: View {
         VStack(alignment: .leading, spacing: 8) {
             Text("Picture").designType(.body).foregroundStyle(Color.token(.textPrimary, in: appearance))
             // Before the choice: the app cannot bring every old wallpaper back.
-            QuietText("A picture also becomes the wallpaper of every desktop, as long as all this is shown.")
+            QuietText("A picture also replaces the wallpaper of every desktop while “Show this lock screen” is on. The app cannot bring your old one back.")
             HStack(alignment: .top, spacing: 10) {
                 PictureTile(name: "Your wallpaper", isChosen: !settings.hasPicture) { change { $0.hasPicture = false } } art: { Wallpaper(file: wallpaper) }
                 ForEach(SnowScene.allCases) { scene in
@@ -211,7 +211,7 @@ struct LockScreenPage: View {
         if vibe.shows(.saver, on: day) {
             return "The screen saver follows your \(vibe.theme(on: day).name) theme. To change it, open Themes." + widgets
         }
-        return "The screen saver uses \(settings.scene.name) and the Snow setting. To use a seasonal scene, open Themes." + widgets
+        return "The screen saver shows the picture \(settings.scene.name)\(settings.hasSnow ? " with snow" : ""). To show a theme, open Themes > Options." + widgets
     }
 
     @ViewBuilder private var screenSaver: some View {
@@ -225,7 +225,7 @@ struct LockScreenPage: View {
         if let saverProblem { RowNote(line: LiveLine(saverProblem, isProblem: true)) { _ in }.row() }
         if saver == .installed, isSaverChosen != true {
             SettingRow("Choose it", note: "In System Settings, click Screen Saver… at the top of the page, then MAC Widgets.") {
-                Button("Open…") { NSWorkspace.shared.open(URL(string: "x-apple.systempreferences:com.apple.Wallpaper-Settings.extension")!) }
+                Button("Open System Settings") { NSWorkspace.shared.open(URL(string: "x-apple.systempreferences:com.apple.Wallpaper-Settings.extension")!) }
                     .crystalButton(.secondary, small: true).accessibilityLabel("Open System Settings")
             }
         }

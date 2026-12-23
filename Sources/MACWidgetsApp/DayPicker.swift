@@ -112,7 +112,7 @@ struct MonthCalendar: View {
             } label: {
                 MenuTitle(month.startOfDay().formatted(.dateTime.month(.wide)))
             }
-            .accessibilityLabel("Month")
+            .accessibilityLabel("Month, \(month.startOfDay().formatted(.dateTime.month(.wide)))")
             Menu {
                 ForEach(years, id: \.self) { year in
                     Button(String(year)) { show(month.addingMonths((year - month.year) * 12)) }
@@ -120,7 +120,7 @@ struct MonthCalendar: View {
             } label: {
                 MenuTitle(String(month.year))
             }
-            .accessibilityLabel("Year")
+            .accessibilityLabel("Year, \(String(month.year))")
             Spacer(minLength: 0)
             Button("Previous month", systemImage: "chevron.left") { show(month.addingMonths(-1)) }
                 .disabled(grid.days[0] <= limits.lowerBound)

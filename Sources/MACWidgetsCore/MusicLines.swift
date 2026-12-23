@@ -20,7 +20,7 @@ public struct MusicLines: Equatable, Sendable {
     public static func make(isOn: Bool, isUnavailable: Bool, isPlayerGone: Bool, song: Song?, at date: Date) -> MusicLines {
         var lines = MusicLines()
         guard isOn else {
-            lines.hero = LiveLine("Music is off.", detail: "Shows what plays in any app or browser tab. Titles stay on this Mac and are deleted when you turn this off.",
+            lines.hero = LiveLine("Music is off.", detail: "Shows what is playing in any app or browser tab. Titles stay on this Mac and are deleted when you turn this off.",
                                   action: .turnOnMusic)
             return lines
         }
@@ -59,7 +59,7 @@ public struct MusicLines: Equatable, Sendable {
         guard settings.widgets.contains(.song) else {
             return isFull ? LiveLine("Your lock screen is full. Remove a widget there first.", action: .openLockScreen, isProblem: true) : nil
         }
-        return settings.isOn ? LiveLine("Anybody near your Mac can read it while it is locked.") : LiveLine("The lock screen is off.", action: .openLockScreen)
+        return settings.isOn ? LiveLine("Anybody near your Mac can read it on the lock screen and the screen saver.") : LiveLine("Lock screen widgets are off.", action: .openLockScreen)
     }
 
     /// "2:59", or "1:02:03" from an hour on. Whole seconds that have passed.

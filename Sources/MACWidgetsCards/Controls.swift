@@ -402,7 +402,7 @@ public struct CrystalStepper: View {
             Button { change(-step) } label: { Image(systemName: "minus") }
                 .crystalButton(.icon)
                 .disabled(value <= range.lowerBound)
-                .accessibilityLabel("Less \(label)")
+                .accessibilityLabel("Decrease \(label)")
             // As wide as its longest number, so that the + stays where it is.
             CrystalChip(text(value), tone: .quiet, widest: [text(range.lowerBound), text(range.upperBound)].max { $0.count < $1.count })
                 .accessibilityLabel(label)
@@ -417,7 +417,7 @@ public struct CrystalStepper: View {
             Button { change(step) } label: { Image(systemName: "plus") }
                 .crystalButton(.icon)
                 .disabled(value >= range.upperBound)
-                .accessibilityLabel("More \(label)")
+                .accessibilityLabel("Increase \(label)")
         }
         .buttonRepeatBehavior(repeats ? .enabled : .disabled)
         .accessibilityElement(children: .contain)

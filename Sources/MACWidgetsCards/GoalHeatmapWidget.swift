@@ -21,7 +21,7 @@ struct GoalHeatmapView: View {
                 }
                 .widgetURL(DeepLink.show(.dates).url)
             } else {
-                Notice(title: "Goal Heatmap", action: "Add a date goal.", section: .dates)
+                Notice(title: "No dates yet", action: "Click to add one.", section: .dates)
             }
         } else {
             Notice.broken
@@ -97,7 +97,7 @@ extension GoalDayGrid {
 extension View {
     fileprivate func spoken(_ goal: DateGoal, on today: Day) -> some View {
         accessibilityElement(children: .ignore)
-            .accessibilityLabel("\(goal.title), Goal heatmap, \(goal.status(on: today).label)")
+            .accessibilityLabel("\(goal.title), date heatmap, \(goal.status(on: today).label)")
             .accessibilityAddTraits(.isImage)
     }
 }

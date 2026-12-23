@@ -357,8 +357,8 @@ import SceneKit
     func menu() -> NSMenu {
         let menu = NSMenu()
         let hide = NSMenuItem(title: "Hide \(model.data.pet.name) for 1 hour", action: #selector(hideForAnHour), keyEquivalent: ""); hide.target = self
-        let settings = NSMenuItem(title: "Pet settings…", action: #selector(showSettings), keyEquivalent: ""); settings.target = self
-        // A checking tool, not a setting: it shows in place of "Pet settings…" while Option is held.
+        let settings = NSMenuItem(title: "\(model.data.pet.name)’s settings…", action: #selector(showSettings), keyEquivalent: ""); settings.target = self
+        // A checking tool, not a setting: it shows in place of "Nimbus’s settings…" while Option is held.
         let outline = NSMenuItem(title: "Show what \(model.data.pet.name) sees", action: #selector(toggleOutline), keyEquivalent: "")
         outline.target = self; outline.isAlternate = true; outline.keyEquivalentModifierMask = .option
         outline.state = model.data.pet.showsWhatItSees ? .on : .off

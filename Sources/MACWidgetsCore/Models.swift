@@ -135,7 +135,7 @@ public struct NumberGoal: Codable, Equatable, Identifiable, Sendable {
             return left < 1 ? "\(left.formatted(.number.precision(.significantDigits(1...2)))) left"
                 : "1 every \(Int(Double(daysLeft) / left)) days"
         }
-        return deadline == nil ? "\(fraction.wholePercent)% done" : "Deadline passed"
+        return deadline == nil ? "\(fraction.wholePercent)% done" : "Date passed"
     }
 }
 

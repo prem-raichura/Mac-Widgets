@@ -16,23 +16,23 @@ Use these scripts instead of `swift build`. They choose the macOS 26 SDK, becaus
 | Folder | Contents |
 |---|---|
 | `Sources/MACWidgetsCore` | Dates, goals, habits, settings, saving, and the drawing that the app and the widgets share |
-| `Sources/MACWidgetsCards` | The widgets as SwiftUI views, also used for previews in the app |
+| `Sources/MACWidgetsCards` | The widgets as SwiftUI views, also used in the app, on the lock screen and in the screen saver, and the look and controls of the app's own pages |
 | `Sources/MACWidgetsScenes` | The moving part of the themes, for the app and the screen saver |
 | `Sources/MACWidgetsSaver` | The screen saver that macOS loads. The app contains it and copies it to `~/Library/Screen Savers` |
 | `Sources/MACWidgetsApp` | The window, the menu bar panel, the lock screen, the GitHub connection, the weather, the focus timer, Nimbus on the screen (`PetController.swift`, `PetPanel.swift`), the moods and the update check. `Network.swift` is the only way online. `LockScreen.swift` uses functions of macOS that Apple does not document, and shows nothing when they are missing |
 | `Sources/MediaBridge` | A small library that tells the app what is playing. macOS allows this only to its own `perl`, so the app runs it there. `scripts/build.sh` compiles it |
 | `Sources/MACWidgetsExtension` | WidgetKit configurations and timelines |
-| `Support` | Logo, pictures, property lists and the widgets' permissions |
+| `Support` | Logo, pictures, the Caveat typeface, property lists and the widgets' permissions |
 | `Formula` | The Homebrew formula |
 
-The app writes `data.json`, `github.json`, `song.json` and `weather.json` in `~/Library/Application Support/MAC Widgets`. The widgets read them in a sandbox without network access.
+The app writes `data.json`, `github.json`, `song.json`, `weather.json` and `link-key` in `~/Library/Application Support/MAC Widgets`. `link-key` is the secret that lets widget buttons change something. The widgets read them in a sandbox without network access.
 
 ## Rules
 
 - No third-party packages, and nothing that needs Xcode, such as App Intents or `#Preview`.
 - Widget names and descriptions are plain strings. With text put together at run time, macOS stops all widgets of the app.
 - Keep `data.json` readable for older files. New fields need a default value, and a value that cannot be read must not reset the others.
-- Use the colours in `Palette.swift`: `.planner` for progress and `.quiet` for supporting text.
+- In widgets, use the colours in `Palette.swift`: `.planner` for progress and `.quiet` for supporting text. In the app, use `Color.token`, `designType` and `glass` from `DesignSystem.swift`.
 - Never log a GitHub token or save it outside the Keychain.
 
 ## Before you open a pull request
@@ -48,7 +48,7 @@ open -a "MAC Widgets" --args -pretendVersion 1.0.0
 
 ## Your own version of the app
 
-The GitHub connection uses a public client ID, `GitHubClient.appID`. If you publish your own version, please use your own ID: on GitHub, open **Settings > Developer settings > OAuth Apps**, create an app and switch on **Device Flow**. It needs no client secret. Change the address in `Updates.swift` too.
+The GitHub connection uses a public client ID, `GitHubClient.appID`. If you publish your own version, please use your own ID: on GitHub, open **Settings > Developer settings > OAuth Apps**, create an app and switch on **Device Flow**. It needs no client secret. Change the address of the repository too: search the files for `prem-raichura`.
 
 ## Releases
 

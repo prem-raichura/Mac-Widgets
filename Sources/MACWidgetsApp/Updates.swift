@@ -129,10 +129,10 @@ enum UpdateNotice {
     static func post(_ version: AppVersion) async {
         guard await isAllowed() else { return }
         let center = UNUserNotificationCenter.current()
-        let button = UNNotificationAction(identifier: turnOff, title: "Turn Off Notifications")
+        let button = UNNotificationAction(identifier: turnOff, title: "Turn off update notifications")
         center.setNotificationCategories([UNNotificationCategory(identifier: category, actions: [button], intentIdentifiers: [])])
         let content = UNMutableNotificationContent()
-        content.title = "MAC Widgets \(version) is available"
+        content.title = "MAC Widgets \(version) is ready"
         content.body = "Click to see what is new and how to update."
         content.categoryIdentifier = category
         try? await center.add(UNNotificationRequest(identifier: "update-\(version)", content: content, trigger: nil))

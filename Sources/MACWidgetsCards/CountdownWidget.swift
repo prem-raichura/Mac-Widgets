@@ -11,7 +11,7 @@ struct CountdownView: View {
             if let goal = data.countdown(slot) {
                 CountdownCard(goal: goal, today: entry.today)
             } else {
-                Notice(title: "Goal \(slot + 1) is empty", action: "Click to add a date goal.", section: .dates)
+                Notice(title: "No date here yet", action: "Click to add one.", section: .dates)
             }
         } else {
             Notice.broken

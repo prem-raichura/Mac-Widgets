@@ -72,7 +72,7 @@ final class WallpaperKeeper {
             problem = nil
             changes += 1
         } catch {
-            problem = error.localizedDescription
+            problem = error is MacWallpaper.Problem ? error.localizedDescription : "Your wallpaper could not be changed. \(error.localizedDescription)"
         }
     }
 }

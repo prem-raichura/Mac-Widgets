@@ -46,10 +46,10 @@ public enum LiveAction: CaseIterable, Sendable {
         case .connectGitHub: "Connect GitHub"
         case .reconnectGitHub: "Reconnect GitHub"
         case .allowGitHub: "Allow access"
-        case .syncGitHub: "Sync now"
+        case .syncGitHub: "Update now"
         case .openLockScreen: "Open Lock screen"
         case .openNotifications: "Open System Settings"
-        case .connectAgain: "Connect again"
+        case .connectAgain: "Reconnect GitHub"
         case .stopGitHub: "Stop"
         case .openGitHubAccess: "Open GitHub settings"
         }

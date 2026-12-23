@@ -120,7 +120,7 @@ struct MenuView: View {
                 }
                 .help("Open Themes")
             } else {
-                let state = vibe.theme == .automatic ? "Automatic, \(now.name)" : vibe.theme == .none ? "None" : vibe.theme.name
+                let state = vibe.theme == .automatic ? "Automatic, \(now.name)" : vibe.theme == .none ? "No theme" : vibe.theme.name
                 MenuTile(title: "Theme", state: state, isOn: false, spoken: state) { model.update { $0.studio.vibe.theme = ThemeShelf.next(after: vibe.theme) } }
                     .help("Next theme")
             }
@@ -137,7 +137,7 @@ struct MenuView: View {
             // A break ends with Skip, as on the Focus page.
             let end = timer.phase == .rest ? (name: "Skip break", symbol: "forward.end.fill", action: FocusAction.skip) : (name: "Stop", symbol: "stop.fill", action: .stop)
             MenuTile(title: timer.phase == .rest ? "Break" : "Focus", state: state, isOn: runs, spoken: state, room: timer.phase == .idle ? 0 : 32) { focus?.perform(.toggle) }
-                .help(timer.phase == .idle ? "Start focus" : timer.isPaused ? "Go on" : "Pause")
+                .help(timer.phase == .idle ? "Start focus" : timer.isPaused ? "Resume" : "Pause")
                 .accessibilityActions { if timer.phase != .idle { Button(end.name) { focus?.perform(end.action) } } }
                 .overlay(alignment: .trailing) {
                     if timer.phase != .idle { TileButton(name: end.name, symbol: end.symbol, isOn: runs) { focus?.perform(end.action) }.padding(.trailing, 8) }
@@ -325,7 +325,7 @@ private struct NumberTile: View {
     }
 
     private func step(_ amount: Double, _ symbol: String) -> some View {
-        TileButton(name: amount < 0 ? "One less" : "One more", symbol: symbol) { _ = add(amount) }
+        TileButton(name: amount < 0 ? "Subtract 1" : "Add 1", symbol: symbol) { _ = add(amount) }
             .padding(-3)   // Without a taller tile.
     }
 
@@ -346,7 +346,7 @@ private struct SongTile: View {
     var body: some View {
         let isGone = songs.isPlayerGone, artist = song.artist ?? ""
         // Buttons that do nothing need a reason.
-        let state = isGone ? "The player is closed." : artist.isEmpty ? (song.isPlaying ? "Playing" : "Paused") : artist
+        let state = isGone ? "Playback ended." : artist.isEmpty ? (song.isPlaying ? "Playing" : "Paused") : artist
         Button { songs.perform(.playPause) } label: {
             HStack(spacing: 10) {
                 SongCover(picture: cover, side: 36, style: SongCover.Style(songs.model.data.studio.vibe, in: .app, on: songs.model.today))
@@ -364,7 +364,7 @@ private struct SongTile: View {
         .focused($focused)
         .focusEffectDisabled()
         .accessibilityLabel("\(song.title)\(artist.isEmpty ? "" : ", \(artist)")")
-        .accessibilityValue(isGone ? "The player is closed" : song.isPlaying ? "Playing" : "Paused")
+        .accessibilityValue(isGone ? "Playback ended" : song.isPlaying ? "Playing" : "Paused")
         .accessibilityActions {
             if !isGone {
                 Button("Next song") { songs.perform(.next) }

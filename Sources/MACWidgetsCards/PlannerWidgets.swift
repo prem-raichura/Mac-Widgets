@@ -20,7 +20,7 @@ struct TodaySummary: View {
                         let days = entry.today.days(to: next.date)
                         Figure(text: days == 0 ? "Today" : GoalStatus.upcoming(days).label, size: 26)
                     } else {
-                        Text("No upcoming deadlines").cardFont(14, emphasis: true).lineLimit(2)
+                        Text("No upcoming dates").cardFont(14, emphasis: true).lineLimit(2)
                     }
                     if family == .systemSmall {
                         Caption(count > 0 ? "\(done) of \(count) habits done" : "Add a habit").padding(.top, 4)
@@ -34,7 +34,7 @@ struct TodaySummary: View {
                             Circle().trim(from: 0, to: CGFloat(done) / CGFloat(max(count, 1)))
                                 .stroke(.planner, style: StrokeStyle(lineWidth: 5, lineCap: .round))
                                 .rotationEffect(.degrees(-90)).widgetAccentable()
-                            Figure(text: "\(done)/\(count)", size: 24).padding(8)
+                            Figure(text: "\(done)/\(count)", size: 24).padding(8).accessibilityLabel("\(done) of \(count)")
                         }
                         .frame(width: 74, height: 74)
                         Caption(count > 0 ? "Habits done" : "Add a habit")
@@ -64,7 +64,7 @@ struct WeeklyDeadlines: View {
                     if deadlines.count > limit { Caption("+\(deadlines.count - limit) more") }
                 }
                 if deadlines.isEmpty {
-                    Text("No deadlines this week").cardFont(14)
+                    Text("Nothing due").cardFont(14)
                 }
                 ForEach(deadlines.prefix(limit)) { deadline in
                     HStack(spacing: 9) {
@@ -92,7 +92,7 @@ struct MilestoneSummary: View {
     var body: some View {
         if let items = entry.data?.milestones.leading(entry.data?.studio.pin(for: .milestone)) {
             if items.isEmpty {
-                Notice(title: "Days since", action: "Add a milestone.", section: .milestones)
+                Notice(title: "No milestones yet", action: "Click to add one.", section: .milestones)
             } else {
                 HStack(spacing: 18) {
                     ForEach(items.prefix(family == .systemMedium ? 2 : 1)) { milestone in

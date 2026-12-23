@@ -84,7 +84,7 @@ private struct GoalName: View {
         .focused($focused)
         .focusEffectDisabled()
         .onHover { hovering = $0 }
-        .help("Choose what Focus is for")
+        .help("Choose another goal")
         .accessibilityLabel("\(title), choose another goal")
     }
 }

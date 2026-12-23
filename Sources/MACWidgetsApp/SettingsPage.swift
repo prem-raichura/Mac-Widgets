@@ -30,7 +30,7 @@ struct SettingsPage: View {
                 SettingRow("Text size", note: "Widgets keep their size.") {
                     CrystalSegmented("Text size", selection: binding(\.appearance.textSize), options: [(.smaller, "Smaller"), (.standard, "Default"), (.larger, "Larger"), (.largest, "Largest")]).fixedSize()
                 }
-                SettingToggle("High-contrast glass", isOn: binding(\.appearance.highContrastGlass), note: "Solid surfaces with darker text and edges.")
+                SettingToggle("High-contrast glass", isOn: binding(\.appearance.highContrastGlass), note: "Solid surfaces with stronger text and edges.")
             }
             .arrives(1)
             Group {
@@ -38,18 +38,18 @@ struct SettingsPage: View {
                 SettingToggle("New versions", isOn: Binding(get: { model.data.notifiesAboutUpdates }, set: changeNotifications))
                     .disabled(!model.data.checksForUpdates)
                 if isBlocked, model.data.notifiesAboutUpdates {
-                    SettingRow("macOS blocks notifications", isSpoken: true) { Button("Open settings") { openURL(UpdateNotice.settings) }.crystalButton(.secondary, small: true) }
+                    SettingRow("Notifications are off for MAC Widgets", isSpoken: true) { Button("Open System Settings") { openURL(UpdateNotice.settings) }.crystalButton(.secondary, small: true) }
                 }
-                SettingToggle("End of a focus session", isOn: binding(\.focusSettings.notifies))
+                SettingToggle("End of a focus session or break", isOn: binding(\.focusSettings.notifies))
             }
             .arrives(2)
             Group {
                 RowCaption("Privacy")
-                SettingRow("Your data", note: "Everything stays on this Mac. Once a day the app asks GitHub for its newest version, which you can switch off below. If you use them, GitHub gives your activity, and Open-Meteo gets the city you search for and its position.", isSpoken: true) {
+                SettingRow("Your data", note: "Everything you add stays on this Mac. Once a day the app asks GitHub if there is a new version. You can turn this off below. If you connect GitHub, the app reads your activity. For weather, Open-Meteo gets the city you search for and its position.", isSpoken: true) {
                     Button("Show in Finder") { NSWorkspace.shared.activateFileViewerSelecting([Store().fileURL]) }.crystalButton(.secondary, small: true)
                 }
-                SettingRow("Accessibility access", note: "Only Nimbus can use it, for positions of the Dock and the text cursor.") {
-                    Button(model.data.pet.seesSystem ? "On, open Nimbus" : "Off, open Nimbus") { model.show(.nimbus, at: .nimbusPrivacy) }.crystalButton(.secondary, small: true)
+                SettingRow("Accessibility access, \(model.data.pet.seesSystem ? "on" : "off")", note: "Only Nimbus can use it, to find the Dock and the text cursor. Text is never read.") {
+                    Button("Open Nimbus") { model.show(.nimbus, at: .nimbusPrivacy) }.crystalButton(.secondary, small: true)
                         .accessibilityLabel("Accessibility access, \(model.data.pet.seesSystem ? "on" : "off"), open Nimbus")
                 }
             }
@@ -57,7 +57,7 @@ struct SettingsPage: View {
             Group {
                 RowCaption("Updates").id(Self.updates)
                 if let version = updates.available { newVersion(version) }
-                SettingToggle("Look for updates every day", isOn: Binding(get: { model.data.checksForUpdates }, set: { updates.setChecking($0) }))
+                SettingToggle("Check for updates every day", isOn: Binding(get: { model.data.checksForUpdates }, set: { updates.setChecking($0) }))
                 SettingRow(answer ?? "Version \(updates.current.description)", isSpoken: true) {
                     Button("Check now", action: check).crystalButton(.secondary, small: true).buttonFeedback(isChecking ? .loading : .none)
                 }
@@ -86,7 +86,7 @@ struct SettingsPage: View {
         let method = InstallMethod()
         return SettingRow("Version \(version.description) is ready", note: copied ? "Copied. \(method.place)" : "Copy the command, then paste it into Terminal.", isSpoken: true) {
             HStack(spacing: 8) {
-                Button("What’s new") { if let page = updates.page { openURL(page) } }.crystalButton(.secondary, small: true)
+                Button("See what’s new") { if let page = updates.page { openURL(page) } }.crystalButton(.secondary, small: true)
                 Button("Copy update command") {
                     NSPasteboard.general.clearContents()
                     copied = NSPasteboard.general.setString(method.command, forType: .string)

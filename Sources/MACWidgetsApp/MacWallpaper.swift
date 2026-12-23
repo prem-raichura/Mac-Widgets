@@ -11,8 +11,8 @@ struct MacWallpaper {
         case notDrawn, partly
         var errorDescription: String? {
             switch self {
-            case .notDrawn: "The picture could not be drawn. Your wallpaper was not changed."
-            case .partly: "Only some of your displays have the new wallpaper. Try it again."
+            case .notDrawn: "The picture could not be drawn. Your wallpaper was not changed. Choose another picture."
+            case .partly: "Only some of your displays have the new wallpaper. Choose another picture, then this one again."
             }
         }
     }

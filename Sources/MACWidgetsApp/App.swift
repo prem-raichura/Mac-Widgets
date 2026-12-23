@@ -22,7 +22,7 @@ struct MACWidgetsApp: App {
         .menuBarExtraStyle(.window)
         .commands {
             CommandGroup(after: .appInfo) {
-                Button("Check for Updates…") { Task { await delegate.checkForUpdates() } }
+                Button("Check for updates…") { Task { await delegate.checkForUpdates() } }
             }
             CommandGroup(replacing: .appSettings) {
                 Button("Settings…") {
@@ -164,7 +164,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
     private func followNews() {
         model.openNotice = { [unowned self] action in
             switch action {
-            case .github: model.show(.github)
+            case .github, .reconnect: model.show(.github)
             case .update: model.show(.settings, at: .update)
             case .undo: return
             }
@@ -182,9 +182,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
         guard state != toldGitHub else { return }
         toldGitHub = state
         switch state {
-        case .needsAccess: model.say(Notice(text: "GitHub needs access again.", action: .github, stays: true))
-        case .needsReconnect: model.say(Notice(text: "GitHub needs you to sign in again.", action: .github, stays: true))
-        case .off, .waiting, .connected: model.clearNotices(.github)
+        case .needsAccess:
+            model.clearNotices(.reconnect)
+            model.say(Notice(text: "GitHub needs access again.", action: .github, stays: true))
+        case .needsReconnect:
+            model.clearNotices(.github)
+            model.say(Notice(text: "Your GitHub sign-in has ended.", action: .reconnect, stays: true))
+        case .off, .waiting, .connected:
+            model.clearNotices(.github)
+            model.clearNotices(.reconnect)
         }
     }
 
@@ -233,7 +239,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
             let alert = NSAlert()
             alert.messageText = "Save your changes?"
             alert.informativeText = "The styles on the Widgets page are not on your desktop yet."
-            for title in ["Save", "Cancel", "Don’t Save"] { alert.addButton(withTitle: title) }
+            for title in ["Save", "Cancel", "Don’t save"] { alert.addButton(withTitle: title) }
+            // macOS gives Command-D only to a button that it calls "Don’t Save" itself.
+            alert.buttons[2].keyEquivalent = "d"
+            alert.buttons[2].keyEquivalentModifierMask = .command
             NSApp.activate()
             return switch alert.runModal() {
             case .alertFirstButtonReturn: .save
@@ -258,11 +267,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
             alert.informativeText = "Finish what is open, then choose Update."
         case .current:
             alert.messageText = "You have the newest version"
-            alert.informativeText = "MAC Widgets \(updates.current) is up to date."
+            alert.informativeText = "Version \(updates.current)"
         case .failed:
-            alert.messageText = "The check did not work"
+            alert.messageText = "Could not check for updates"
             alert.informativeText = "GitHub could not be reached. Try again later."
         }
+        alert.addButton(withTitle: "Close")
         NSApp.activate()
         alert.runModal()
     }
@@ -310,7 +320,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
     /// Shown with a right-click on the Dock icon.
     func applicationDockMenu(_ sender: NSApplication) -> NSMenu? {
         let menu = NSMenu()
-        menu.addItem(withTitle: "Run in Background", action: #selector(runInBackground), keyEquivalent: "").target = self
+        menu.addItem(withTitle: "Run in background", action: #selector(runInBackground), keyEquivalent: "").target = self
         return menu
     }
 

@@ -113,7 +113,7 @@ struct GitHubPage: View {
                 .designType(.callout).foregroundStyle(Color.token(.textSecondary, in: appearance))
             }
             HStack(spacing: 8) {
-                Button("Open GitHub") { openURL(DeviceCode.page) }.crystalButton(.primary)
+                Button("Open github.com") { openURL(DeviceCode.page) }.crystalButton(.primary)
                 Button("Copy code") { gitHub.copyCode() }.crystalButton(.secondary)
                 Button("Stop") { gitHub.cancel() }.crystalButton(.secondary).keyboardShortcut(.cancelAction)
             }
@@ -160,7 +160,7 @@ struct GitHubPage: View {
         if hasCounts {
             let isCommits = targets.goal.measure == .commits
             SettingRow("Count", note: isCommits ? "Public commits only. GitHub does not say how much of your private work is commits."
-                                                : "Commits, pull requests, issues, reviews and private totals.") {
+                                                : gitHub.includesPrivate ? "Commits, pull requests, issues, reviews and private totals." : "Commits, pull requests, issues and reviews.") {
                 CrystalSegmented("Count", selection: $targets.goal.measure, options: [(.commits, "Commits"), (.contributions, "All contributions")]).fixedSize()
                     .focused($focus, equals: .count)
             }
@@ -185,7 +185,7 @@ struct GitHubPage: View {
                     .accessibilityLabel("Account, \(login)")
             }
             if isConnected {
-                Button("Sync now") { perform(.syncGitHub) }.crystalButton(.secondary, small: true).fixedSize()
+                Button("Update now") { perform(.syncGitHub) }.crystalButton(.secondary, small: true).fixedSize()
                     .disabled(gitHub.isSyncing || !gitHub.canSync).help("At most once a minute")
             }
         }

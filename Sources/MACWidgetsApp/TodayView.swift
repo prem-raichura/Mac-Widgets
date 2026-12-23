@@ -20,7 +20,7 @@ struct TodayView: View {
     /// The day of the clock, which can be a moment ahead of the model's at midnight.
     static func day(_ model: AppModel) -> Day { Day(model.date) }
 
-    static func focusButton(_ model: AppModel) -> String { model.data.focusTimer.phase == .idle ? "Start focus" : "Open focus" }
+    static func focusButton(_ model: AppModel) -> String { model.data.focusTimer.phase == .idle ? "Start focus" : "Open Focus" }
 
     static func openFocus(_ model: AppModel, _ focus: FocusController?) {
         if model.data.focusTimer.phase == .idle { focus?.perform(.toggle) }
@@ -56,8 +56,8 @@ struct TodayView: View {
         VStack(alignment: .leading, spacing: 12) {
             Text("Add a date to count down to, or a habit to keep.").designType(.body).foregroundStyle(Color.token(.textSecondary, in: appearance))
             HStack(spacing: 8) {
-                Button("Add a date") { model.beginAdding(.dates, from: .firstDate) }.crystalButton(.primary).takesFocusBack(model, as: .firstDate)
-                Button("Add a habit") { model.beginAdding(.habits, from: .firstHabit) }.crystalButton(.secondary).takesFocusBack(model, as: .firstHabit)
+                Button("Add date") { model.beginAdding(.dates, from: .firstDate) }.crystalButton(.primary).takesFocusBack(model, as: .firstDate)
+                Button("Add habit") { model.beginAdding(.habits, from: .firstHabit) }.crystalButton(.secondary).takesFocusBack(model, as: .firstHabit)
             }
         }
     }
@@ -95,7 +95,7 @@ private struct HabitChip: View {
 
     var body: some View {
         let look = ControlLook.chip(isDone ? .accent : .quiet, in: appearance)
-        ChipButton(help: isDone ? "Undo today’s check-in" : "Mark done today", action: toggle) {
+        ChipButton(help: isDone ? "Mark not done today" : "Mark done today", action: toggle) {
             HStack(spacing: 5) {
                 if isDone { Tick(isDrawn: true).transition(.identity) }
                 Text(habit.title).designType(.chip).lineLimit(1)

@@ -46,7 +46,7 @@ public struct GoalHeatmap: View {
             }
         }
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel("Goal heatmap")
+        .accessibilityLabel("Date heatmap")
         .accessibilityValue("\(grid.elapsed) days elapsed, \(grid.remaining) remaining")
     }
 

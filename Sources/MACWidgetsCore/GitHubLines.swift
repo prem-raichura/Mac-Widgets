@@ -25,7 +25,7 @@ public struct GitHubLines: Equatable, Sendable {
                             isAskingMac: Bool, isSyncing: Bool, signInProblem: String?, problem: String?, at date: Date, locale: Locale = .current) -> GitHubLines {
         var lines = GitHubLines()
         guard isAvailable else {
-            lines.hero = LiveLine("This copy of the app has no GitHub ID.", detail: "The README explains how to add one.")
+            lines.hero = LiveLine("This copy of the app has no GitHub ID.", detail: "CONTRIBUTING.md explains how to add one.")
             return lines
         }
         guard stage != .waiting else { return lines }
@@ -38,7 +38,7 @@ public struct GitHubLines: Equatable, Sendable {
             lines.today = "\(progress.today.formatted(.number.locale(locale))) \(unit)\(progress.today == 1 ? "" : "s") today"
             lines.week = "\(progress.week.formatted(.number.locale(locale))) of \(goal.weekly) this week"
             // One day is no row, and a row as long as everything known may be longer.
-            if streak > 1 { lines.streak = "\(streak) days\(streak >= max(300, counts.knownDays) ? " or more" : "") in a row with contributions." }
+            if streak > 1 { lines.streak = "\(streak) days\(streak >= max(300, counts.knownDays) ? " or more" : "") in a row with contributions" }
         }
 
         let refusal = signInProblem.map { LiveLine($0, isProblem: true) }
@@ -67,7 +67,7 @@ public struct GitHubLines: Equatable, Sendable {
         case .needsAccess:
             return LiveLine("GitHub needs access again.", detail: "macOS asks for your Mac password.", action: .allowGitHub, isProblem: true)
         case .needsReconnect:
-            return LiveLine("Your GitHub sign-in has ended.", detail: activity.map { _ in "The last counts stay until you connect again." },
+            return LiveLine("Your GitHub sign-in has ended.", detail: activity.map { _ in "The last counts stay until you reconnect." },
                             action: .reconnectGitHub, isProblem: true)
         case .waiting: return nil
         case .connected:

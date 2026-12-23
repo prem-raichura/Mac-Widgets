@@ -21,7 +21,7 @@ struct NumberView: View {
                 }
                 .widgetURL(DeepLink.show(.numbers).url)
             } else {
-                Notice(title: "No number goals yet", action: "Click to add one.", section: .numbers)
+                Notice(title: "No numbers yet", action: "Click to add one.", section: .numbers)
             }
         } else {
             Notice.broken

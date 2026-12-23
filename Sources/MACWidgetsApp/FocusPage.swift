@@ -54,16 +54,16 @@ struct FocusPage: View {
                     .accessibilityLabel("Linked goal, \(model.data.focusGoalTitle ?? "none"), choose")
             }
             .arrives(7)
-            Toggle("Tell me when a session ends", isOn: binding(\.notifies)).toggleStyle(CrystalToggleStyle()).row().arrives(8)
+            Toggle("Tell me when a session or break ends", isOn: binding(\.notifies)).toggleStyle(CrystalToggleStyle()).row().arrives(8)
             VStack(alignment: .leading, spacing: 2) {
                 Toggle("Show a floating timer while focusing", isOn: binding(\.showsFloatingTimer)).toggleStyle(CrystalToggleStyle())
                 if settings.showsFloatingTimer, model.data.pet.hidesWhileSharing {
-                    Text("Hidden for now, together with \(model.data.pet.name), by “Hide while I share my screen”.")
+                    Text("“Hide while I share my screen” on the Nimbus page hides it for now.")
                         .designType(.callout).foregroundStyle(Color.token(.textSecondary, in: appearance))
                 }
             }
             .row().arrives(9)
-            Text("A new length counts from the next session.").designType(.callout).foregroundStyle(Color.token(.textSecondary, in: appearance))
+            Text("A new length counts from the next session or break.").designType(.callout).foregroundStyle(Color.token(.textSecondary, in: appearance))
                 .frame(maxWidth: .infinity, alignment: .leading).padding(.leading, 14).arrives(10)
         }
     }

@@ -45,7 +45,7 @@ public struct HabitHeatmap: View {
         ActivityGrid(weeks: grid.weeks, today: today, alignment: alignment)
             .accessibilityElement(children: .ignore)
             .accessibilityLabel("Habit activity for \(grid.weeks.count) weeks")
-            .accessibilityValue("\(grid.weeks.joined().count { ($0.fraction ?? 0) > 0 }) active days")
+            .accessibilityValue("Active days: \(grid.weeks.joined().count { ($0.fraction ?? 0) > 0 })")
     }
 }
 

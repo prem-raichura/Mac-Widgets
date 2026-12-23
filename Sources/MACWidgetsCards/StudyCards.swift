@@ -29,18 +29,18 @@ struct StudyDaysCard: View {
                     if family == .systemMedium {
                         let first = data.studio.weekStart.weekday
                         VStack(alignment: .leading, spacing: 10) {
-                            Title("Study schedule")
+                            Title("Study days")
                             WeekStrip(days: (0..<7).map { (first - 1 + $0) % 7 + 1 },
                                       selected: plan.weekdays, current: entry.today.weekday)
-                            Caption(plan.includeToday ? "Includes scheduled days" : "Excludes today")
+                            Caption(goal.start > entry.today ? "Counts from \(goal.start.shortDate(seenFrom: entry.today))" : plan.includeToday ? "Counts from today" : "Counts from tomorrow")
                         }.frame(width: 160)
                     }
                 }
                 .accessibilityElement(children: .ignore)
-                .accessibilityLabel("\(goal.title), \(label), deadline \(goal.target.description)")
+                .accessibilityLabel("\(goal.title), \(label), \(goal.target.shortDate(seenFrom: entry.today))")
                 .widgetURL(DeepLink.show(.dates).url)
             } else {
-                Notice(title: "Study Days", action: "Add a date goal.", section: .dates)
+                Notice(title: "No dates yet", action: "Click to add one.", section: .dates)
             }
         } else { Notice.broken }
     }
@@ -63,7 +63,7 @@ struct WeeklyTargetCard: View {
                         Spacer(minLength: 0)
                         HStack(alignment: .firstTextBaseline, spacing: 4) {
                             Figure(text: "\(week.completed)", size: 38)
-                            Caption("of \(week.target) days")
+                            Caption("of \(week.target) \(week.target == 1 ? "day" : "days")")
                         }
                         if family == .systemSmall {
                             WeekStrip(days: week.days.map(\.weekday), selected: completed, current: entry.today.weekday)
@@ -73,17 +73,17 @@ struct WeeklyTargetCard: View {
                     .frame(maxWidth: .infinity, alignment: .leading)
                     if family == .systemMedium {
                         VStack(alignment: .leading, spacing: 12) {
-                            Title(done ? "Done today" : "Click to check in")
+                            Title(done ? "Done today" : "Click to mark done")
                             WeekStrip(days: week.days.map(\.weekday), selected: completed, current: entry.today.weekday)
                             Meter(week.fraction)
                         }.frame(width: 154)
                     }
                 }
                 .accessibilityElement(children: .ignore)
-                .accessibilityLabel("\(habit.title), \(week.completed) of \(week.target) days, \(done ? "done today" : "click to check in")")
+                .accessibilityLabel("\(habit.title), \(week.completed) of \(week.target) \(week.target == 1 ? "day" : "days"), \(done ? "done today" : "click to mark done")")
                 .widgetURL(DeepLink.markHabitDone(habit.id).url)
             } else {
-                Notice(title: "Weekly Target", action: "Add a habit.", section: .habits)
+                Notice(title: "No habits yet", action: "Click to add one.", section: .habits)
             }
         } else { Notice.broken }
     }

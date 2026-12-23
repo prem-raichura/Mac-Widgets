@@ -46,8 +46,8 @@ public enum PetPersonality: String, CaseIterable, Codable, Sendable {
 
     public var blurb: String {
         switch self {
-        case .calm: "Sits a lot and walks slowly."
-        case .curious: "Looks over edges and checks out new windows."
+        case .calm: "Sits a lot and plays little."
+        case .curious: "Looks around a lot and peeks over edges."
         case .playful: "Hops, rolls, spins and dances."
         case .sleepy: "Naps and lies on wide ledges."
         case .explorer: "Climbs walls, walks the ceiling, visits widgets."

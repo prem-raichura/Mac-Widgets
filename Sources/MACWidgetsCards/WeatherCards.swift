@@ -24,10 +24,10 @@ struct WeatherCard: View {
                 if let weather = entry.weather, weather.isFor(place) {
                     content(weather).widgetURL(DeepLink.vibe(.weather).url)
                 } else {
-                    Notice(title: place.name, action: "The weather is on its way.", link: .vibe(.weather))
+                    Notice(title: place.name, action: "No weather yet. Click to see why.", link: .vibe(.weather))
                 }
             } else {
-                Notice(title: "Weather", action: "Choose your city in the app.", link: .vibe(.weather))
+                Notice(title: "No city yet", action: "Click to choose one.", link: .vibe(.weather))
             }
         } else { Notice.broken }
     }
@@ -57,9 +57,9 @@ struct WeatherCard: View {
             Spacer(minLength: 2)
             Figure(text: degrees(current.temperature), size: 44)
             Text(condition.name).cardFont(13).lineLimit(1).minimumScaleFactor(0.8)
-            if let today { Caption("H \(degrees(today.high))  L \(degrees(today.low))") }
+            if let today { Caption("H \(degrees(today.high))  L \(degrees(today.low))").accessibilityLabel("High \(degrees(today.high)), low \(degrees(today.low))") }
             // The licence of the data asks for this wherever it is shown.
-            Text(weather.isStale(at: entry.date) ? "As of \(weather.time(weather.fetchedAt, .dateTime.hour().minute())) · Open-Meteo" : "Open-Meteo")
+            Text(weather.isStale(at: entry.date) ? "As of \(Day(weather.fetchedAt) == entry.today ? weather.fetchedAt.formatted(.dateTime.hour().minute()) : Day(weather.fetchedAt).shortDate(seenFrom: entry.today)) · Open-Meteo" : "Open-Meteo")
                 .cardFont(9).foregroundStyle(.quiet).lineLimit(1).minimumScaleFactor(0.75).padding(.top, 3)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -103,7 +103,7 @@ struct MoonCard: View {
     var body: some View {
         let moon = Moon(at: entry.date)
         VStack(alignment: .leading, spacing: 0) {
-            MoonDisc(moon: moon).frame(width: 62, height: 62)
+            MoonDisc(moon: moon).frame(width: 62, height: 62).accessibilityHidden(true)
             Spacer(minLength: 4)
             Text(moon.phase.name).cardFont(14, emphasis: true).lineLimit(1).minimumScaleFactor(0.8)
             Caption(next(moon))
@@ -198,7 +198,7 @@ struct FocusCard: View {
                     if hasButtons {
                         HStack(spacing: 0) {
                             button(.toggle, toggleSymbol(timer), toggleLabel(timer))
-                            button(.skip, "forward.end.fill", "Skip")
+                            button(.skip, "forward.end.fill", timer.phase == .rest ? "Skip break" : "Skip")
                             button(.stop, "stop.fill", "Stop")
                         }
                     }
@@ -217,19 +217,19 @@ struct FocusCard: View {
         return switch timer.phase {
         case .idle: "Focus"
         case .focus: "Focus"
-        case .rest: "Rest"
+        case .rest: "Break"
         }
     }
 
     private func toggleSymbol(_ timer: FocusTimer) -> String { timer.phase != .idle && !timer.isPaused ? "pause.fill" : "play.fill" }
 
     private func toggleLabel(_ timer: FocusTimer) -> String {
-        timer.phase == .idle ? "Start" : timer.isPaused ? "Go on" : "Pause"
+        timer.phase == .idle ? "Start focus" : timer.isPaused ? "Resume" : "Pause"
     }
 
     private func rounds(_ timer: FocusTimer) -> String {
         let count = timer.rounds(on: Day(entry.date))
-        return count == 1 ? "1 round today" : "\(count) rounds today"
+        return count == 1 ? "1 session today" : "\(count) sessions today"
     }
 
     @ViewBuilder private func clock(_ timer: FocusTimer, _ settings: FocusSettings, size: CGFloat) -> some View {
@@ -237,8 +237,7 @@ struct FocusCard: View {
             if let end = timer.endsAt {
                 Text(timerInterval: entry.date...max(entry.date, end), countsDown: true)
             } else {
-                let seconds = Int(timer.remaining ?? Double(settings.focusMinutes) * 60)
-                Text(String(format: "%d:%02d", seconds / 60, seconds % 60))
+                Text(FocusLines.clock(timer, settings, at: entry.date))
             }
         }
         .cardFont(size, for: .number).monospacedDigit().lineLimit(1).minimumScaleFactor(0.5)

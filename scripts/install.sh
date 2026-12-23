@@ -23,7 +23,7 @@ unregister_legacy() {
 }
 
 if [[ -e "$INSTALLED" ]] && ! is_our_app "$INSTALLED"; then
-    echo "An unrelated app already exists at $INSTALLED." >&2
+    echo "Another app is already at $INSTALLED. Move or rename it, then try again." >&2
     exit 1
 fi
 
@@ -32,7 +32,7 @@ previous="$INSTALL_STAGE/previous.app"
 cleanup_install() {
     if [[ -d "$previous" && ! -e "$INSTALLED" ]]; then
         mv "$previous" "$INSTALLED" || {
-            echo "The previous app is available at $previous." >&2
+            echo "The old app could not be put back. Move it from $previous to $INSTALLED." >&2
             return
         }
     fi
@@ -52,7 +52,7 @@ for _ in {1..50}; do
     sleep 0.1
 done
 if pgrep -x "MAC Widgets" >/dev/null; then
-    echo "MAC Widgets is still running. Quit it and run this script again." >&2
+    echo "MAC Widgets is still running. Quit it, then try again." >&2
     exit 1
 fi
 if [[ -e "$INSTALLED" ]]; then

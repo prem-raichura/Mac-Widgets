@@ -45,8 +45,8 @@ public struct TodayPage: Equatable, Sendable {
     private static func aboutHabits(_ habits: [Habit], on today: Day) -> [PageLine.Part]? {
         guard let first = habits.first else { return nil }
         let done = habits.count { $0.doneDays.contains(today) }
-        if habits.count == 1 { return [.words("\(PageLine.shortened(first.title)) is \(done == 1 ? "done" : "open") today.")] }
-        return [.chip("\(done) of \(habits.count)", .accent), .words("habits are done today.")]
+        if habits.count == 1 { return [.words("\(PageLine.shortened(first.title)) is \(done == 1 ? "done" : "still open") today.")] }
+        return [.chip("\(done) of \(habits.count)", .accent), .words("habits done today.")]
     }
 
     private static func aboutNumbers(_ goals: [NumberGoal]) -> [PageLine.Part]? {

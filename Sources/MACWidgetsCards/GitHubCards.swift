@@ -14,7 +14,7 @@ struct GitHubCommitsCard: View {
                                                  firstWeekday: data.studio.weekStart.weekday)
                 HStack(spacing: 22) {
                     VStack(alignment: .leading, spacing: 0) {
-                        Title(data.studio.github.measure == .commits ? "GitHub Commits" : "GitHub Activity")
+                        Title(data.studio.github.measure == .commits ? "GitHub commits" : "GitHub activity")
                         Spacer(minLength: 2)
                         Figure(text: progress.today.formatted(), size: 46)
                         Caption("of \(progress.goal.daily) today")
@@ -30,7 +30,7 @@ struct GitHubCommitsCard: View {
                 .accessibilityLabel(label(progress, activity))
                 .widgetURL(DeepLink.vibe(.github).url)
             } else {
-                Notice(title: "GitHub Commits", action: "Connect GitHub to see your commits.", link: .vibe(.github))
+                Notice(title: "GitHub commits", action: "Connect GitHub to see your commits.", link: .vibe(.github))
             }
         } else { Notice.broken }
     }
@@ -38,8 +38,8 @@ struct GitHubCommitsCard: View {
     private func label(_ progress: GitHubProgress, _ activity: GitHubActivity) -> String {
         let goal = progress.goal
         let status = activity.status(at: entry.date).map { " \($0)." } ?? ""
-        return "\(progress.today) \(goal.measure.rawValue) today, goal \(goal.daily). "
-            + "\(progress.week) this week, goal \(goal.weekly).\(status)"
+        return "GitHub \(goal.measure.rawValue): \(progress.today) of \(goal.daily) today, "
+            + "\(progress.week) of \(goal.weekly) this week.\(status)"
     }
 }
 
@@ -107,7 +107,7 @@ struct GitHubContributionsCard: View {
                 case .systemMedium:
                     VStack(alignment: .leading, spacing: 7) {
                         HStack {
-                            Title("GitHub Contributions")
+                            Title("GitHub contributions")
                             Spacer()
                             Caption(status ?? "\(activity.total.formatted()) in a year")
                         }
@@ -117,12 +117,12 @@ struct GitHubContributionsCard: View {
                 }
             }
             .accessibilityElement(children: .ignore)
-            .accessibilityLabel("\(activity.total.formatted()) GitHub contributions in the last year."
+            .accessibilityLabel("\(activity.total.formatted()) GitHub \(activity.total == 1 ? "contribution" : "contributions") in the last year."
                 + (status.map { " \($0)." } ?? ""))
             .accessibilityAddTraits(.isImage)
             .widgetURL(DeepLink.vibe(.github).url)
         } else {
-            Notice(title: "GitHub Contributions", action: "Connect GitHub to see your year.", link: .vibe(.github))
+            Notice(title: "GitHub contributions", action: "Connect GitHub to see your year.", link: .vibe(.github))
         }
     }
 
@@ -141,7 +141,7 @@ struct GitHubContributionsCard: View {
         let weeks = cells(activity, weeks: 52)
         return VStack(alignment: .leading, spacing: 0) {
             HStack {
-                Title("GitHub Contributions")
+                Title("GitHub contributions")
                 Spacer()
                 if let status { Caption(status) }
             }

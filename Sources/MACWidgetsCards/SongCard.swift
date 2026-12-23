@@ -14,8 +14,8 @@ public extension SongAction {
     func label(isPlaying: Bool) -> String {
         switch self {
         case .playPause: isPlaying ? "Pause" : "Play"
-        case .next: "Next"
-        case .previous: "Previous"
+        case .next: "Next song"
+        case .previous: "Previous song"
         }
     }
 }
@@ -33,11 +33,11 @@ struct SongCard: View {
     var body: some View {
         if let data = entry.data {
             if !data.showsSongs {
-                Notice(title: "Now Playing", action: "Switch it on in the app.", link: .vibe(.songs))
+                Notice(title: "Music is off", action: "Click to turn it on.", link: .vibe(.songs))
             } else if let song = entry.song {
                 content(song, isPlaying: song.isPlaying(at: entry.date))
             } else {
-                Notice(title: "Now Playing", action: "Play something, and it shows here.", link: .vibe(.songs))
+                Notice(title: "Nothing is playing", action: "Play something, and it shows here.", link: .vibe(.songs))
             }
         } else { Notice.broken }
     }
