@@ -65,7 +65,8 @@ struct SettingsPage: View {
             .arrives(4)
             Group {
                 RowCaption("About")
-                SettingRow("MAC Widgets \(updates.current.description)", note: "By Prem Raichura. Free and open, under the MIT licence.", isSpoken: true) {
+                Lockup(detail: "Version \(updates.current.description)").padding(.horizontal, 4).padding(.vertical, 8)
+                SettingRow("By Prem Raichura", note: "Free and open, under the MIT licence.", isSpoken: true) {
                     Button("View on GitHub") { openURL(URL(string: "https://github.com/prem-raichura/Mac-Widgets")!) }.crystalButton(.secondary, small: true)
                 }
             }

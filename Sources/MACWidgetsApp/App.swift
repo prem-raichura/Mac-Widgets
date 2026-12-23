@@ -1,4 +1,5 @@
 import AppKit
+import MACWidgetsCards
 import MACWidgetsCore
 import MACWidgetsScenes
 import SwiftUI
@@ -42,44 +43,25 @@ struct MACWidgetsApp: App {
         }
     }
 
+    /// The Ring in one colour, which the menu bar chooses.
     private static let menuBarIcon: NSImage = {
-        let image = NSImage(size: NSSize(width: 18, height: 18), flipped: false) { _ in
-            // The logo in one colour: a tile with a tick in front of a second tile.
-            let front = NSRect(x: 1.5, y: 1.5, width: 11, height: 11)
-            NSColor.black.setFill()
-            NSBezierPath(roundedRect: NSRect(x: 7.5, y: 7.5, width: 9, height: 9), xRadius: 2.6, yRadius: 2.6).fill()
-            NSGraphicsContext.current?.compositingOperation = .destinationOut
-            NSBezierPath(roundedRect: front.insetBy(dx: -1.2, dy: -1.2), xRadius: 4, yRadius: 4).fill()
-            NSGraphicsContext.current?.compositingOperation = .sourceOver
-            NSBezierPath(roundedRect: front, xRadius: 3, yRadius: 3).fill()
-            NSGraphicsContext.current?.compositingOperation = .destinationOut
-            let tick = NSBezierPath()
-            tick.move(to: NSPoint(x: 4.4, y: 7))
-            tick.line(to: NSPoint(x: 6.2, y: 5.1))
-            tick.line(to: NSPoint(x: 9.8, y: 9.2))
-            tick.lineWidth = 1.6
-            tick.lineCapStyle = .round
-            tick.lineJoinStyle = .round
-            tick.stroke()
-            return true
-        }
+        let image = menuBarImage(.menuBar) { (.black, .black) }
         image.isTemplate = true
         return image
     }()
 
-    /// A notice waits in the panel (D-035). Only a coloured image can have a peach dot, so the logo takes the colour of
+    /// A notice waits in the panel (D-035). Only a coloured image can have a peach companion, so the rest takes the colour of
     /// the menu bar's text itself.
-    private static let iconWithDot = NSImage(size: NSSize(width: 18, height: 18), flipped: false) { area in
-        menuBarIcon.draw(in: area)
-        NSColor.labelColor.set()
-        area.fill(using: .sourceAtop)
-        let dot = NSRect(x: 11.5, y: 11.5, width: 6.5, height: 6.5)
-        NSGraphicsContext.current?.compositingOperation = .clear
-        NSBezierPath(ovalIn: dot.insetBy(dx: -1.2, dy: -1.2)).fill()
-        NSGraphicsContext.current?.compositingOperation = .sourceOver
-        NSColor(red: 0xE0 / 255, green: 0x91 / 255, blue: 0x6B / 255, alpha: 1).setFill()
-        NSBezierPath(ovalIn: dot).fill()
-        return true
+    private static let iconWithDot = menuBarImage(.menuBarNotice) { (.labelColor, NSColor(Color(ColorToken.brandPeach.value(dark: false)))) }
+
+    private static func menuBarImage(_ mark: RingMark, colours: @escaping () -> (pane: NSColor, companion: NSColor)) -> NSImage {
+        NSImage(size: NSSize(width: 20, height: 18), flipped: true) { _ in
+            guard let context = NSGraphicsContext.current?.cgContext else { return false }
+            let colours = colours()
+            // The companion stands out to the right and to the top, so this looks centred.
+            mark.draw(in: context, rect: CGRect(x: -0.5, y: 0.5, width: 20, height: 20), pane: colours.pane.cgColor, companion: colours.companion.cgColor)
+            return true
+        }
     }
 }
 

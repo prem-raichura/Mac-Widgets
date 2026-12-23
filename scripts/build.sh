@@ -86,11 +86,15 @@ for info in "$APP/Contents/Info.plist" "$APPEX/Contents/Info.plist" "$SAVER/Cont
     plutil -replace CFBundleVersion -string "$BUILD" "$info"
 done
 
-logo="$ROOT/Support/MACWidgets.png"
+# Up to 32 pixels a simpler drawing of the icon (scripts/icon.sh draws both).
+icon() {
+    local logo="$ROOT/Support/MACWidgets.png"
+    if [[ "$1" -le 32 ]]; then logo="$ROOT/Support/MACWidgetsSmall.png"; fi
+    sips -z "$1" "$1" "$logo" --out "$ICONSET/$2.png" >/dev/null
+}
 for size in 16 32 128 256 512; do
-    retina=$((size * 2))
-    sips -z "$size" "$size" "$logo" --out "$ICONSET/icon_${size}x${size}.png" >/dev/null
-    sips -z "$retina" "$retina" "$logo" --out "$ICONSET/icon_${size}x${size}@2x.png" >/dev/null
+    icon "$size" "icon_${size}x${size}"
+    icon $((size * 2)) "icon_${size}x${size}@2x"
 done
 iconutil -c icns -o "$APP/Contents/Resources/AppIcon.icns" "$ICONSET"
 cp "$APP/Contents/Resources/AppIcon.icns" "$APPEX/Contents/Resources/"
