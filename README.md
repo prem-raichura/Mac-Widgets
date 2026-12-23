@@ -12,7 +12,7 @@
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="Support/AppDark.png">
-  <img src="Support/AppLight.png" width="800" alt="The Today page: the days left to a launch, and today’s habits">
+  <img src="Support/AppLight.png" width="800" alt="The Today page: a greeting, the days left to a trip, today’s habits and live widgets">
 </picture>
 
 </div>
@@ -36,11 +36,11 @@ A free and native macOS app. No account needed, no ads, no tracking.
 
 | | |
 |:-:|:-:|
-| <img src="Support/Vibe.png" alt="The app window with live GitHub widgets and falling snow"> | <picture><source media="(prefers-color-scheme: dark)" srcset="Support/StudioDark.png"><img src="Support/StudioLight.png" alt="Widgets with different fonts, colours and backgrounds"></picture> |
+| <img src="Support/Snow.png" alt="The GitHub page with today’s commits and a year of contributions, over the Snow theme"> | <picture><source media="(prefers-color-scheme: dark)" srcset="Support/StudioDark.png"><img src="Support/StudioLight.png" alt="Widgets with different typefaces, colours and backgrounds"></picture> |
 | The app with the **Snow** theme | **Widget Studio** styles |
 | <picture><source media="(prefers-color-scheme: dark)" srcset="Support/GitHubDark.png"><img src="Support/GitHubLight.png" alt="GitHub commits with a bar for each day, and GitHub contributions as a heatmap"></picture> | <img src="Support/Wallpapers.png" alt="Five wallpapers: Dusk, Starry night, Dawn, Northern lights and Forest"> |
 | **GitHub** widgets | **Wallpapers** |
-| <img src="Support/LockScreen.png" alt="The lock screen: widgets and a music player on both sides of the clock"> | <img src="Support/NowPlaying.png" alt="Now playing in three sizes, with covers, titles and buttons"> |
+| <img src="Support/LockScreen.png" alt="The lock screen: a date, today, the weather and a music player around the clock"> | <img src="Support/NowPlaying.png" alt="Now playing in three sizes, with covers, titles and buttons"> |
 | **Lock screen** | **Now playing** |
 
 ## Install
