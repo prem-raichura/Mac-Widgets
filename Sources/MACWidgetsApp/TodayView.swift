@@ -3,12 +3,9 @@ import MACWidgetsCards
 import MACWidgetsCore
 import SwiftUI
 
-/// One calm sentence with the thing that matters, today's habits, two things to do, and what runs right now (D-019).
+/// One calm sentence with the thing that matters, today's habits and two things to do (D-019, D-048).
 struct TodayView: View {
     let model: AppModel
-    let gitHub: GitHubAccount
-    let songs: SongWatcher
-    @State private var width = AppPage.today.contentWidth
     @Environment(WeatherService.self) private var weather: WeatherService?
     @Environment(FocusController.self) private var focus: FocusController?
     @Environment(\.designAppearance) private var appearance
@@ -28,14 +25,9 @@ struct TodayView: View {
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            // Greeting, chips and lines change with the clock.
-            TimelineView(.everyMinute) { _ in sentence(Self.page(model), on: Self.day(model)) }
-            // An empty page is one invitation.
-            if !Self.page(model).invites { LiveCards(model: model, gitHub: gitHub, songs: songs, width: width).padding(.top, 40).arrives(5) }
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .onGeometryChange(for: Double.self) { $0.size.width } action: { width = $0 }
+        // Greeting, chips and lines change with the clock.
+        TimelineView(.everyMinute) { _ in sentence(Self.page(model), on: Self.day(model)) }
+            .frame(maxWidth: .infinity, alignment: .leading)
     }
 
     private func sentence(_ page: TodayPage, on day: Day) -> some View {

@@ -130,7 +130,7 @@ enum ItemEditor: Equatable, Identifiable {
 
 /// The fields of the sheet as they are typed. Nothing is saved before all of them can be read.
 struct ItemDraft {
-    enum Field: Hashable, CaseIterable { case title, day, start, current, target, unit, deadline }
+    enum Field: Hashable, CaseIterable { case title, day, start, current, target, unit, step, deadline }
 
     let editor: ItemEditor
     /// Dates without a year were written on this day, so they are also read with it, whatever day it is when they are saved.
@@ -139,7 +139,7 @@ struct ItemDraft {
     /// The date, or for a milestone the day it began.
     var day = ""
     var start = ""
-    var current = "", target = "", unit = ""
+    var current = "", target = "", unit = "", step = ""
     var hasDeadline = false
     var deadline = ""
     var doneDays: Set<Day> = []
@@ -161,6 +161,7 @@ struct ItemDraft {
             current = Self.text(goal.current)
             target = isNew ? "" : Self.text(goal.target)
             unit = goal.unit
+            step = Self.text(goal.countsBy)
             hasDeadline = goal.deadline != nil
             deadline = (goal.deadline ?? today.addingMonths(1)).typedText(today: today, past: false)
         case .habit(let habit, _):
@@ -175,7 +176,7 @@ struct ItemDraft {
         opened = snapshot
     }
 
-    private var snapshot: [AnyHashable] { [title, day, start, current, target, unit, hasDeadline, deadline, doneDays, keepsOnToday] }
+    private var snapshot: [AnyHashable] { [title, day, start, current, target, unit, step, hasDeadline, deadline, doneDays, keepsOnToday] }
 
     /// Whether closing would throw something away.
     var isChanged: Bool { snapshot != opened }
@@ -184,6 +185,8 @@ struct ItemDraft {
 
     var parsedDay: Day? { Day(typed: day, today: openedOn, past: isMilestone) }
     var parsedStart: Day? { Day(typed: start, today: openedOn, past: true) }
+    /// Nothing typed counts by 1.
+    private var parsedStep: Double? { step.trimmingCharacters(in: .whitespaces).isEmpty ? 1 : Double(typed: step) }
     var parsedDeadline: Day? { Day(typed: deadline, today: openedOn) }
 
     private static let format = FloatingPointFormatStyle<Double>.number.grouping(.never).precision(.significantDigits(1...17))
@@ -216,6 +219,7 @@ struct ItemDraft {
             } else {
                 errors[.target] = noNumber
             }
+            if (parsedStep ?? 0) <= 0 { errors[.step] = "Type a number above 0." }
             if hasDeadline, parsedDeadline == nil { errors[.deadline] = noDate }
         case .milestone:
             if let date = parsedDay {
@@ -257,6 +261,7 @@ struct ItemDraft {
             goal.current = current
             goal.target = target
             goal.deadline = hasDeadline ? parsedDeadline : nil
+            goal.step = parsedStep == 1 ? nil : parsedStep
             Self.put(goal, isNew: isNew, into: &data.numberGoals) { goal.keepingProgress(of: $0, openedAs: opened) }
         case .habit(let opened, let isNew):
             var habit = opened

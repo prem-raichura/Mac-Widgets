@@ -89,7 +89,7 @@ final class FocusController {
         func words(_ event: FocusTimer.Event) -> String { let (what, next) = FocusLines.ending(event, settings); return "\(what). \(next)" }
         let notice = Notice(text: words(event), action: event == .restDone ? .startFocus : nil, stays: event == .restDone)
         // A sheet covers what the window would say.
-        let isSeen = NoticePlace.of(notice, nimbusSpeaks: model.nimbus.speaks, windowIsSeen: model.windowIsSeen && !model.isEditing) != .menuBar
+        let isSeen = NoticePlace.of(notice, nimbusSpeaks: model.nimbusSays(notice), windowIsSeen: model.windowIsSeen && !model.isEditing) != .menuBar
         if isSeen { ring() } else { let (what, next) = FocusLines.ending(event, settings); post(what, next) }
         // Nobody saw the end of the session while the display was off. By now it is old news.
         if event == .restDone, let old = model.notices.quick, old.text == words(.focusDone) { model.endNotice(old.id) }

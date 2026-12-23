@@ -9,6 +9,8 @@ public enum PetSize: String, Codable, CaseIterable, Sendable {
 
 public enum PetRange: String, Codable, Sendable { case oneDisplay, all }
 public enum PetRest: String, Codable, Sendable { case anywhere, favourite, corner }
+/// How much Nimbus says: everything, or only what somebody has to answer (D-051).
+public enum PetChattiness: String, Codable, Sendable { case everything, needed }
 public enum PetVisibility: String, Codable, Sendable { case always, contextual }
 
 public struct PetSleepSchedule: Codable, Equatable, Sendable {
@@ -88,6 +90,9 @@ public struct PetSettings: Codable, Equatable, Sendable {
     public var privacyMode = false
     public var restingPlace = PetRest.anywhere
     public var visibility = PetVisibility.contextual
+    public var chattiness = PetChattiness.everything
+    /// A hop for a goal, a streak or the last focus session. The words come in either case.
+    public var celebratesWins = true
 
     public var followsPointer: Bool { cursorPlay && !privacyMode && !quietMode }
     public var followsTyping: Bool { typingReactions && !privacyMode && !quietMode }
@@ -111,7 +116,7 @@ public struct PetSettings: Codable, Equatable, Sendable {
     }
 
     private enum CodingKeys: String, CodingKey { case name, roams, size, quietFocus, hiddenUntil, look, shape, sleepsOnSaver, seesSystem, usesWindows, usesWidgets, climbs, showsWhatItSees, sleepsAtNight, calm, entrance, breakReminder, hidesWhileSharing, seenVersion, personality,
-        movement, intensity, gravity, range, cursorPlay, typingReactions, appReactions, sleepSchedule, sounds, quietMode, batterySaving, privacyMode, restingPlace, visibility
+        movement, intensity, gravity, range, cursorPlay, typingReactions, appReactions, sleepSchedule, sounds, quietMode, batterySaving, privacyMode, restingPlace, visibility, chattiness, celebratesWins
     }
 
     public init(from decoder: any Decoder) throws {
@@ -152,6 +157,8 @@ public struct PetSettings: Codable, Equatable, Sendable {
         privacyMode = values.value(.privacyMode, or: false)
         restingPlace = values.value(.restingPlace, or: PetRest.anywhere)
         visibility = values.value(.visibility, or: PetVisibility.contextual)
+        chattiness = values.value(.chattiness, or: PetChattiness.everything)
+        celebratesWins = values.value(.celebratesWins, or: true)
     }
 
     public func encode(to encoder: any Encoder) throws {
@@ -190,6 +197,8 @@ public struct PetSettings: Codable, Equatable, Sendable {
         try values.encode(privacyMode, forKey: .privacyMode)
         try values.encode(restingPlace, forKey: .restingPlace)
         try values.encode(visibility, forKey: .visibility)
+        try values.encode(chattiness, forKey: .chattiness)
+        try values.encode(celebratesWins, forKey: .celebratesWins)
     }
 }
 

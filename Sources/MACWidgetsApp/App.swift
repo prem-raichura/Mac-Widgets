@@ -264,7 +264,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
     }
 
     private func answer(_ title: String, _ text: String) {
-        if model.nimbus.speaks { model.say(Notice(text: "\(title). \(text)")) } else { AppModel.showAlert(title, text) }
+        let notice = Notice(text: "\(title). \(text)")
+        if model.nimbusSays(notice) { model.say(notice) } else { AppModel.showAlert(title, text) }
     }
 
     /// A click opens what the notification is about: a page, or the line with the update command. The button of an

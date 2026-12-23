@@ -297,7 +297,7 @@ private struct PressedTile: ButtonStyle {
     }
 }
 
-/// A number with − and +. Space adds one; − takes one away.
+/// A number with − and +. Space adds; − takes away.
 private struct NumberTile: View {
     let goal: NumberGoal
     let model: AppModel
@@ -340,13 +340,13 @@ private struct NumberTile: View {
         }
     }
 
-    private func step(_ amount: Double, _ symbol: String) -> some View {
-        TileButton(name: amount < 0 ? "Subtract 1" : "Add 1", symbol: symbol) { _ = add(amount) }
+    private func step(_ times: Double, _ symbol: String) -> some View {
+        TileButton(name: "\(times < 0 ? "Subtract" : "Add") \(goal.countsBy.short)", symbol: symbol) { _ = add(times) }
             .padding(-3)   // Without a taller tile.
     }
 
-    private func add(_ amount: Double) -> KeyPress.Result {
-        model.setCurrent(goal.current + amount, for: goal.id)
+    private func add(_ times: Double) -> KeyPress.Result {
+        model.setCurrent(goal.counted(times), for: goal.id)
         return .handled
     }
 }

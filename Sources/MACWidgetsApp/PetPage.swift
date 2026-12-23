@@ -183,7 +183,14 @@ struct PetPage: View {
         slider("Expression", \.intensity)
         toggle("Rest most of the time", \.calm, note: "Lively for about two minutes in ten.")
         toggle("Quiet mode", \.quietMode, note: "Rests, and doesn’t react or speak.")
-        toggle("Sound when clicked", \.sounds).disabled(pet.quietMode)
+        Group {
+            SettingRow("Chattiness", note: pet.chattiness == .needed ? "The rest shows in the window or the menu bar." : nil) {
+                CrystalSegmented("Chattiness", selection: binding(\.chattiness), options: [(.everything, "Everything"), (.needed, "Only what needs me")]).fixedSize()
+            }
+            toggle("Celebrate big wins", \.celebratesWins, note: "A hop for a goal, a streak or your last focus session.")
+            toggle("Sound when clicked", \.sounds)
+        }
+        .disabled(pet.quietMode)
         RowCaption("Reactions")
         Group {
             toggle("Play with the pointer", \.cursorPlay)

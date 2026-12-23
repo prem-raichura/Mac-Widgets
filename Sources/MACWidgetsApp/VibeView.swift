@@ -31,7 +31,7 @@ struct PageContent: View {
                     case .themes: ThemesPage(model: model, rest: rest)
                     case .widgets: WidgetsPage(model: model, gitHub: gitHub, songs: songs)
                     case .settings: SettingsPage(model: model, updates: updates)
-                    case .today: TodayView(model: model, gitHub: gitHub, songs: songs)
+                    case .today: TodayView(model: model)
                     case .dates: DatesPage(model: model)
                     case .numbers: NumbersPage(model: model)
                     case .habits: HabitsPage(model: model)
@@ -160,71 +160,6 @@ struct CardButtonStyle: ButtonStyle {
             .scaleEffect(configuration.isPressed && !reduceMotion ? 0.985 : 1)
             .animation(reduceMotion ? nil : .smooth(duration: 0.18), value: hovering)
             .onHover { hovering = $0 }
-    }
-}
-
-/// What runs right now, as cards that open their page. Part of Today.
-struct LiveCards: View {
-    let model: AppModel
-    let gitHub: GitHubAccount
-    let songs: SongWatcher
-    /// Without the room for a scroll bar.
-    let width: Double
-
-    /// Two medium cards fill a row, whatever the width of the window.
-    private var scale: Double { min(1.3, max(0.85, (width - 18) / 688)) }
-
-    var body: some View {
-        FlowLayout(spacing: 18) {
-            LiveCard(kind: .greeting, family: .systemMedium, model: model, gitHub: gitHub, scale: scale) { model.openStudio(.greeting) }
-            LiveCard(kind: .commits, family: .systemMedium, model: model, gitHub: gitHub, scale: scale) { model.show(.github) }
-            LiveCard(kind: .contributions, family: .systemMedium, model: model, gitHub: gitHub, scale: scale) { model.show(.github) }
-            LiveCard(kind: .song, family: .systemMedium, model: model, gitHub: gitHub, songs: songs, scale: scale) { model.show(.music) }
-            LiveCard(kind: .weather, family: .systemMedium, model: model, gitHub: gitHub, scale: scale) { model.show(.weather) }
-            LiveCard(kind: .focus, family: .systemMedium, model: model, gitHub: gitHub, scale: scale) { model.show(.focus) }
-            LiveCard(kind: .moods, family: .systemMedium, model: model, gitHub: gitHub, scale: scale) { model.show(.moods) }
-            Button { model.show(.themes) } label: {
-                themeCard.scaleEffect(scale, anchor: .topLeading)
-                    .frame(width: 344 * scale, height: 164 * scale, alignment: .topLeading)
-            }
-            .buttonStyle(CardButtonStyle())
-        }
-    }
-
-    private var themeCard: some View {
-        let vibe = model.data.studio.vibe
-        let theme = vibe.theme(on: model.today)
-        return ZStack(alignment: .topLeading) {
-            ThemeArt(theme == .none ? .snow : theme, scene: vibe.scene, day: model.today)
-            VStack(alignment: .leading, spacing: 4) {
-                Text("Themes").font(.system(size: 13, weight: .medium)).opacity(0.92)
-                Spacer()
-                Text(theme == .none ? "No theme" : theme.name).font(.system(size: 28))
-                Text(theme == .none ? "Choose a theme for your Mac" : "Change the theme").font(.system(size: 12)).opacity(0.92)
-            }
-            .foregroundStyle(.white)
-            .padding(16)
-            .padding(.bottom, 10)
-        }
-        .frame(width: 344, height: 164)
-        .clipShape(.rect(cornerRadius: 24))
-        .overlay { RoundedRectangle(cornerRadius: 24).strokeBorder(.primary.opacity(0.09)) }
-        .contentShape(.rect(cornerRadius: 24))
-    }
-}
-
-extension View {
-    /// Keeps text calm in front of a moving theme.
-    func vibePanel(_ vibe: VibeSettings) -> some View {
-        padding(20).background(vibe.surface, in: .rect(cornerRadius: 20))
-    }
-}
-
-extension VibeSettings {
-    /// Nearly solid with a theme, so that nothing moves behind text.
-    var surface: Color {
-        // With festivals only, there is a theme on some days and no colours of its own.
-        shows(.app) && colors.count > 1 ? colors[1].opacity(0.9) : .primary.opacity(0.035)
     }
 }
 

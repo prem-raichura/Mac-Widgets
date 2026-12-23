@@ -110,7 +110,10 @@ private struct ItemForm: View {
         HStack(alignment: .top, spacing: 10) {
             CrystalField("So far", text: $draft.current, error: errors[.current], prompt: "0").focused($field, equals: .current)
             CrystalField("Target", text: $draft.target, error: errors[.target], prompt: "300").focused($field, equals: .target)
+        }
+        HStack(alignment: .top, spacing: 10) {
             CrystalField("Unit, if any", text: $draft.unit, prompt: draft.editor.isNew ? "pages" : "").focused($field, equals: .unit)
+            CrystalField("Count by", text: $draft.step, error: errors[.step], prompt: "1").focused($field, equals: .step)
         }
         Toggle("Finish by a date", isOn: $draft.hasDeadline).toggleStyle(CrystalToggleStyle())
         if draft.hasDeadline {

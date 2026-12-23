@@ -105,9 +105,11 @@ public struct NumberGoal: Codable, Equatable, Identifiable, Sendable {
     public var current: Double
     public var target: Double
     public var deadline: Day?
+    /// How much + and − change it. Nil is 1.
+    public var step: Double?
 
     public init(
-        id: UUID = UUID(), title: String, unit: String, current: Double, target: Double, deadline: Day? = nil
+        id: UUID = UUID(), title: String, unit: String, current: Double, target: Double, deadline: Day? = nil, step: Double? = nil
     ) {
         self.id = id
         self.title = title
@@ -115,6 +117,15 @@ public struct NumberGoal: Codable, Equatable, Identifiable, Sendable {
         self.current = current
         self.target = target
         self.deadline = deadline
+        self.step = step
+    }
+
+    public var countsBy: Double { step.flatMap { $0 > 0 && $0.isFinite ? $0 : nil } ?? 1 }
+
+    /// What it is after + (1) or − (-1). Without the crumbs of adding tenths, which its sheet would show.
+    public func counted(_ times: Double) -> Double {
+        let sum = max(0, current + times * countsBy)
+        return sum < 1e6 ? (sum * 1e9).rounded() / 1e9 : sum
     }
 
     public var fraction: Double {

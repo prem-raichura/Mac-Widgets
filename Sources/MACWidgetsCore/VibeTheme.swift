@@ -106,7 +106,10 @@ public struct VibeSettings: Codable, Equatable, Sendable {
     public var theme = VibeTheme.none
     public var hemisphere = Hemisphere.north
     public var scene = SnowScene.dusk
-    public var places: Set<Place> = [.app, .widgets]
+    /// Widgets stay crystal glass until somebody wants the theme there too (D-050).
+    public var places: Set<Place> = [.app]
+    /// The version whose first places these were. Before 3.0 widgets had the theme without being asked.
+    private var placesSince = 3
     /// Density of seasonal particles or brightness of the moving sky.
     public var intensity = 0.6
     public var movesOnBattery = false
@@ -123,6 +126,7 @@ public struct VibeSettings: Codable, Equatable, Sendable {
         hemisphere = values.value(.hemisphere, or: standard.hemisphere)
         scene = values.value(.scene, or: standard.scene)
         places = values.value(.places, or: nil as [String]?).map { Set($0.compactMap(Place.init)) } ?? standard.places
+        if values.value(.placesSince, or: 0) < 3 { places.remove(.widgets) }
         let range = Self.intensityRange
         intensity = min(range.upperBound, max(range.lowerBound, values.value(.intensity, or: standard.intensity)))
         movesOnBattery = values.value(.movesOnBattery, or: standard.movesOnBattery)

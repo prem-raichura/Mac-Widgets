@@ -329,7 +329,9 @@ final class AppModel {
 extension AppModel {
     /// The one that shows now.
     var notice: Notice? { notices.shown }
-    var noticePlace: NoticePlace? { notice.map { .of($0, nimbusSpeaks: nimbus.speaks, windowIsSeen: windowIsSeen) } }
+    var noticePlace: NoticePlace? { notice.map { .of($0, nimbusSpeaks: nimbusSays($0), windowIsSeen: windowIsSeen) } }
+    /// Whether Nimbus can, and is meant to. What it keeps to itself shows in the window or the menu bar.
+    func nimbusSays(_ notice: Notice) -> Bool { nimbus.speaks && (notice.action != nil || data.pet.chattiness == .everything) }
     /// Whether somebody who looks can read it now. A sheet covers those of the window.
     var noticeIsSeen: Bool { noticePlace == .nimbus || noticePlace == .window && !isEditing }
     /// The menu bar icon then has a dot.
@@ -386,7 +388,7 @@ extension AppModel {
         let date = now(), isFree = lastCheer.map { date.timeIntervalSince($0) >= Win.pause } ?? true
         if isFree {
             lastCheer = date
-            cheers += 1
+            if data.pet.celebratesWins { cheers += 1 }
         }
         say(Notice(text: win.text, isQuiet: !isFree))
     }
