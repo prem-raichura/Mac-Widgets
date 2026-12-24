@@ -2,8 +2,8 @@ class MacWidgets < Formula
   desc "Goals, habits, music and weather on your desktop"
   homepage "https://github.com/prem-raichura/Mac-Widgets"
   url "https://github.com/prem-raichura/Mac-Widgets.git",
-      tag:      "v3.0.0",
-      revision: "d87a925b722f4ef44f5ae90dc4269c00e4149ed2"
+      tag:      "v3.0.1",
+      revision: "1b24d42297558d5c78238273e141c5fe38d98766"
   license "MIT"
   head "https://github.com/prem-raichura/Mac-Widgets.git", branch: "main"
 
