@@ -438,6 +438,7 @@ import simd
             let closed = Self.add(face, Self.arc(0.16, 0.045, 0.028, up: false), ink, SCNVector3(ex, ey, 0.02)); closed.fade(to: 0); closedEyes.append(closed)
             Self.add(brows, Self.arc(0.14, 0.03, 0.016, up: true), ink, SCNVector3(ex * 0.95, 0, 0))
             let pink = Self.constant(1, 0.5, 0.55, 0.35); pink.blendMode = .alpha; pink.writesToDepthBuffer = false
+            pink.colorBufferWriteMask = [.red, .green, .blue]       // On the body, never a hole in it: what is behind Nimbus stays hidden.
             Self.add(blush, SCNSphere(radius: 0.1), pink, SCNVector3(side * 0.43, -0.07, -0.04), scale: SCNVector3(1.3, 0.55, 0.3))
         }
         brows.position = SCNVector3(0, 0.37, 0); face.addChildNode(brows); face.addChildNode(blush)

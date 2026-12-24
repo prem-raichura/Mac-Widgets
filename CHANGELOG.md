@@ -27,6 +27,7 @@ All notable changes to MAC Widgets. Versions follow [Semantic Versioning](https:
 - The pictures of the themes and the colours of the widgets are calmer. In light mode Snow, Blossoms, Rain and Leaves now show by day.
 - Widgets stay crystal glass while a theme is on. To have its picture there again, turn on **On widgets** in Themes › **Options**.
 - Nimbus climbs hand over hand, and no two climbs in a row look the same. It follows its mood: steady, in springy two-handed leaps, or half asleep with a yawn. Now and then it waves at you, slips and catches itself, or takes a breather. At the top it swings over the edge, turns a somersault or flops down flat. With Reduce Motion, battery saving or the Minimal character it climbs plainly.
+- Nimbus's rosy cheeks are solid pink. Before, the window behind shone through them.
 - Widgets have clearer names: Goal 1 is now Date 1, Goal Heatmap is Date heatmap, Goal list is Date list, Number goal is Number and Weekly Deadlines is Next 7 days. Widgets on your desktop stay as they are.
 - The menu bar panel has tiles for up to six habits and numbers, Focus, the theme and the song. Its other switches moved: Run in background is in Settings, and where a theme shows is in Themes › Options.
 
