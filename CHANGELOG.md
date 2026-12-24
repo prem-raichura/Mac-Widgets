@@ -4,6 +4,8 @@ All notable changes to MAC Widgets. Versions follow [Semantic Versioning](https:
 
 ## Unreleased
 
+## 3.0.1 (2026-12-24)
+
 ### Added
 
 - Keys for the small buttons in the menu bar panel: S stops the session or skips the break, N and P change the song.
