@@ -4,6 +4,10 @@ All notable changes to MAC Widgets. Versions follow [Semantic Versioning](https:
 
 ## Unreleased
 
+### Changed
+
+- As wallpaper, Snow, Blossoms, Rain and Leaves have the same colours as on the Themes page, also when the app is light and the Mac is dark.
+
 ## 3.0.1 (2026-12-24)
 
 ### Added

@@ -27,6 +27,12 @@ struct DesktopColours: ViewModifier {
         chosen == .automatic ? own : macIsDark ? .dark : .light
     }
 
+    /// The theme over the wallpaper looks as its picture on the Themes page: after the app's own setting. The Mac decides
+    /// where that is Automatic.
+    static func wallpaperHasDay(_ chosen: AppearanceSettings.Scheme, macIsDark: Bool) -> Bool {
+        chosen == .automatic ? !macIsDark : chosen == .light
+    }
+
     func body(content: Content) -> some View {
         content.environment(\.colorScheme, Self.scheme(model.data.appearance.scheme, own: own, macIsDark: MacColours.shared.isDark))
     }

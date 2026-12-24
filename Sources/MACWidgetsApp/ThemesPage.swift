@@ -107,8 +107,7 @@ private struct ThemePreview: View {
 
     var body: some View {
         let vibe = model.data.studio.vibe
-        // The desktop follows the Mac, whatever the app itself was told to be.
-        let isLight = DesktopColours.scheme(model.data.appearance.scheme, own: scheme, macIsDark: MacColours.shared.isDark) == .light
+        let isLight = scheme == .light
         ZStack(alignment: .topLeading) {
             if theme == .none {
                 Wallpaper(file: Wallpaper.current)
