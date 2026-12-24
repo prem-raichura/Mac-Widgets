@@ -272,6 +272,9 @@ struct PetSenses {
         sensePointer(dt)
         waitForAnswer()
         if !held, var current = trip {
+            // Reduce Motion, saving energy and the Minimal character: the plain climb.
+            let isPlain = senses.reduceMotion() || quality == .saving || preferences.personality == .minimal
+            body.climbFeeling = isPlain ? nil : mind.feeling
             showing = current.step(&body, world: world, size: size, dt: dt, random: &random, gravity: preferences.fallAcceleration)
             if plan.activity == .slideRoundEdge { showing = .slideRoundEdge }
             trip = current
@@ -1346,8 +1349,8 @@ struct PetSenses {
         }
         guard case .clinging(let wall) = body.hold else { return nil }
         let place = PetClimb.Place(wall, from: body.position, size: size)
-        if let over = body.mantle { return PetClimb.mantle(over, at: place) }
-        return body.isClimbing ? PetClimb.pose(beats: body.beats, at: place) : PetClimb.rest(planAge, at: place)
+        if let over = body.mantle { return PetClimb.mantle(over, body.climber.finish, at: place) }
+        return body.isClimbing ? PetClimb.pose(body.climber, at: place) : PetClimb.rest(planAge, at: place)
     }
 
     private func lookAtPointer(_ rig: inout PetRig) {

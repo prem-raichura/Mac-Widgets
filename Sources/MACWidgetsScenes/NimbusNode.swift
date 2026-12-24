@@ -27,6 +27,8 @@ import simd
     private var props: [PropKind: SCNNode] = [:]
     /// Arms and legs: a soft stem from inside the body to each hand and foot, shown only while grown out.
     private var arms: [SCNNode] = [], legs: [SCNNode] = []
+    /// Arms and legs that bend in a soft curve, and the little cloud puffs at hands and feet: made for the first climb.
+    private var hoses: [Hose] = [], puffs: [SCNNode] = []
     private var armRoots: [SIMD3<Float>] = [], legRoots: [SIMD3<Float>] = []
     private let shadowNode = SCNNode()
     private var extras: [PetLook.Extra: SCNNode] = [:]
@@ -81,7 +83,7 @@ import simd
         let forms = NimbusForms.weights(rig)
         showForms(forms)
         let limbs = CGFloat(max(0, min(1.1, NimbusForms.blend(forms) { $0.showsLimbs ? 1 : 0 })))
-        eulerAngles = SCNVector3(0, CGFloat(rig.turn), CGFloat(rig.tilt + rig.lean * 0.35 + rig.upsideDown * .pi))
+        eulerAngles = SCNVector3(0, CGFloat(rig.turn), CGFloat(rig.tilt + rig.lean * 0.35 + rig.upsideDown * .pi + rig.roll))
         // Squashed, the body's bottom stays down on the feet.
         body.position.y = CGFloat(rig.bob * 1.8) - squash * 0.75
 
@@ -102,6 +104,9 @@ import simd
         // Round hands rise, come together in front, and the feet step.
         let grip = Float(min(1, max(0, rig.grip))), toes = Float(min(1, max(0, rig.toes)))
         func smooth(_ x: Float) -> Float { x * x * (3 - 2 * x) }
+        if hoses.isEmpty, grip > 0.02 || toes > 0.02 { buildHoses() }
+        // The near elbow bends toward the Wall, the far one over its shoulder; with hands on an edge above, both go back into the fluff.
+        let wallSide: Float = rig.gripWall < 0 ? -1 : 1
         for (i, hand) in hands.enumerated() {
             let side: Float = i == 0 ? -1 : 1, raise = Float(i == 0 ? rig.handLeft : rig.handRight), hold = Float(rig.hold), base = baseHands[i]
             // A raised hand goes out and forward too, or the fluffy body hides it.
@@ -122,7 +127,9 @@ import simd
             let shoulder = extended && !forms.isEmpty ? NimbusForms.shift(armRoots[i], forms, shape: shape) : armRoots[i]
             // Carrying its weight, an arm is fuller, and thinner the longer it is.
             let full = 1 + CGFloat(grip) * 0.35 / CGFloat(max(0.75, simd_length(at - shoulder)))
-            Self.stretch(arms[i], from: shoulder, to: at, shown: extended, thickness: limbs * full * CGFloat(reach > 0.02 ? 1 : smooth(max(0, grip - 0.3) / 0.7)))
+            let thickness = limbs * full * CGFloat(reach > 0.02 ? 1 : smooth(max(0, grip - 0.3) / 0.7))
+            let elbow: SIMD3<Float> = rig.gripWall == 0 ? [side * 0.5, -0.4, -1] : side == wallSide ? [wallSide * 0.8, -0.6, 0.3] : [wallSide * 0.2, 0.9, 0]
+            Self.bend(arms[i], hoses.isEmpty ? nil : hoses[i], from: shoulder, to: at, length: 1.15, toward: elbow, amount: grip, shown: extended, thickness: thickness)
         }
         for (i, foot) in feet.enumerated() {
             let lift = Float(i == 0 ? rig.footLeft : rig.footRight), dangle = Float(rig.legDangle), base = baseFeet[i]
@@ -135,14 +142,18 @@ import simd
             foot.scale = SCNVector3(limbs, limbs, limbs); foot.isHidden = limbs < 0.02
             // On a Wall a leg comes from deeper inside the body: its end never shows below.
             let hip = legRoots[i] + [rig.gripWall < 0 ? -0.12 : 0.12, 0.3, 0] * toes
-            Self.stretch(legs[i], from: hip, to: at, shown: max(dangle, toes) > 0.02 && limbs >= 0.02, thickness: 1 + CGFloat(toes) * 0.3)
+            let isNear = (i == 1) == (wallSide > 0)
+            Self.bend(legs[i], hoses.isEmpty ? nil : hoses[2 + i], from: hip, to: at, length: 0.95, toward: [wallSide * 0.3, isNear ? 0.8 : -0.2, 0.5], amount: toes,
+                      shown: max(dangle, toes) > 0.02 && limbs >= 0.02, thickness: 1 + CGFloat(toes) * 0.3)
         }
+        showPuffs(rig)
         // The shadow on the ground: smaller and fainter the higher Nimbus is.
         let air = CGFloat(min(1, max(0, rig.airborne)))
         shadowNode.scale = SCNVector3(1 - air * 0.6, 1 - air * 0.6, 1 - air * 0.6)
         // Under the Ceiling there is no ground to shade.
         // No ground below it while it hangs on a Wall.
         shadowNode.opacity = 0.32 * (1 - air * 0.85) * CGFloat(max(0, 1 - rig.upsideDown * 2)) * CGFloat(1 - max(grip, toes))
+            * CGFloat(max(0, cos(rig.roll)))
 
         glasses.fade(to: CGFloat(rig.glasses))
         // Two springs can be partway through a switch. Only the stronger prop is visible.
@@ -261,6 +272,9 @@ import simd
         }
     }
 
+    /// How far each arm and leg bends out in the middle, in its own thickness; 0 straight.
+    public var bows: [Double] { (arms + legs).map { $0.isHidden ? 0 : Double($0.morpher?.weight(forTargetAt: 0) ?? 0) } }
+
     /// The shadow's size and strength now.
     public var shadow: (scale: Double, opacity: Double) { (Double(shadowNode.scale.x), Double(shadowNode.opacity)) }
 
@@ -272,6 +286,93 @@ import simd
         stem.simdPosition = (a + b) / 2
         stem.simdOrientation = simd_quatf(from: SIMD3<Float>(0, 1, 0), to: d / length)
         stem.scale = SCNVector3(thickness, CGFloat(length), thickness)
+    }
+
+    /// A stem that can bend: the usual straight one, and a tube with a blend shape that curves it toward its own x.
+    private struct Hose { let plain: SCNGeometry?, tube: SCNGeometry, curved: SCNGeometry }
+
+    /// An arm or leg of `length` that curves `toward` one side when hand and shoulder come closer. Straight at `amount` 0.
+    private static func bend(_ stem: SCNNode, _ hose: Hose?, from a: SIMD3<Float>, to b: SIMD3<Float>, length: Float, toward: SIMD3<Float>, amount: Float,
+                             shown: Bool, thickness: CGFloat) {
+        guard let hose, shown, amount > 0.02 else {
+            stretch(stem, from: a, to: b, shown: shown, thickness: thickness)
+            if let hose, stem.morpher != nil { stem.morpher = nil; stem.geometry = hose.plain }
+            return
+        }
+        if stem.morpher == nil {
+            let morpher = SCNMorpher()
+            morpher.calculationMode = .normalized
+            morpher.targets = [hose.curved]
+            stem.geometry = hose.tube; stem.morpher = morpher
+        }
+        let d = b - a, reach = max(simd_length(d), 0.001), along = d / reach
+        // With the hand almost at the shoulder there is no arm left to see.
+        let thickness = thickness * CGFloat(min(1, max(0.1, (reach - 0.05) / 0.2)))
+        stretch(stem, from: a, to: b, shown: true, thickness: thickness)
+        let out = toward - along * simd_dot(toward, along), wide = simd_length(out)
+        guard wide > 0.01 else { stem.morpher?.setWeight(0, forTargetAt: 0); return }
+        let x = out / wide
+        stem.simdOrientation = simd_quatf(simd_float3x3(x, along, simd_cross(x, along)))
+        // A short one bends less, or it would fold onto itself.
+        let depth = min(0.26, reach * 0.42, sqrt(max(0, length * length - reach * reach)) / 2) * amount
+        stem.morpher?.setWeight(CGFloat(depth) / max(0.01, thickness), forTargetAt: 0)
+    }
+
+    private func buildHoses() {
+        let armRadius = shape.handRadius * 0.55
+        hoses = arms.map { Hose(plain: $0.geometry, tube: tube(armRadius), curved: tube(armRadius, curve: 1)) }
+            + legs.map { Hose(plain: $0.geometry, tube: tube(0.07), curved: tube(0.07, curve: 1)) }
+        for _ in 0..<3 {
+            let puff = SCNNode()
+            for _ in 0..<4 { Self.add(puff, SCNSphere(radius: 0.13), fur, SCNVector3(0, 0, 0)) }
+            puff.isHidden = true; addChildNode(puff); puffs.append(puff)
+        }
+    }
+
+    /// A tube one unit tall with round ends, whose middle is `curve` out along x. The normals follow the curve exactly at every weight in between.
+    private func tube(_ radius: Float, curve: Float = 0) -> SCNGeometry {
+        let ends: [Float] = [0, 0.006, 0.022, 0.05, 0.085, 0.13], sides = 16, end = ends.last!
+        let heights = ends + [0.22, 0.31, 0.4, 0.5, 0.6, 0.69, 0.78] + ends.reversed().map { 1 - $0 }
+        var points: [SCNVector3] = [], normals: [SCNVector3] = [], indices: [Int32] = []
+        for (ring, t) in heights.enumerated() {
+            let out = curve * 4 * t * (1 - t), slope = curve * 4 * (1 - 2 * t)
+            // How far into a round end: 0 along the tube, 1 at its tip.
+            let tip = max(0, 1 - min(t, 1 - t) / end), wide = sqrt(max(0, 1 - tip * tip)), up = t < 0.5 ? -tip : tip
+            for k in 0..<sides {
+                let angle = Float(k) / Float(sides) * 2 * .pi, c = cos(angle), s = sin(angle)
+                points.append(SCNVector3(c * radius * wide + out, t - 0.5, s * radius * wide))
+                normals.append(SCNVector3(c * wide, up - c * wide * slope, s * wide))
+                guard ring < heights.count - 1 else { continue }
+                let here = Int32(ring * sides + k), next = Int32(ring * sides + (k + 1) % sides), above = Int32(sides)
+                indices += [here, here + above, next, next, here + above, next + above]
+            }
+        }
+        let made = SCNGeometry(sources: [SCNGeometrySource(vertices: points), SCNGeometrySource(normals: normals)],
+                               elements: [SCNGeometryElement(indices: indices, primitiveType: .triangles)])
+        made.materials = [fur]
+        return made
+    }
+
+    /// A few bits of cloud that puff out and are gone, where a hand has just taken hold or both feet have landed.
+    private func showPuffs(_ rig: PetRig) {
+        for (i, puff) in puffs.enumerated() {
+            let p = Float([rig.puffLeft, rig.puffRight, rig.puffFeet][i]), shown = p > 0 && p < 1 && rig.showsParticles
+            if puff.isHidden == shown { puff.isHidden = !shown }
+            guard shown else { continue }
+            let onFeet = i == 2, side: Float = rig.gripWall < 0 ? -1 : 1
+            puff.simdOrientation = simdOrientation.inverse
+            puff.simdPosition = onFeet ? simdOrientation.inverse.act([0, Self.feetBottom(shape) + 0.05, 0.6])
+                : onWall(i, rig, height: i == 0 ? rig.gripLeft : rig.gripRight, off: 0.04, isHand: true)
+            // Out quickly, then slower; each bit grows at once and shrinks away.
+            let spread = 1 - (1 - p) * (1 - p), size = min(1, p * 6) * (1 - p) * (1 + p)
+            for (k, ball) in puff.childNodes.enumerated() {
+                // Up and down along the Wall, clear of the face; from the feet to both sides.
+                let turn: Float = onFeet ? [0.12, 0.62, 2.52, 3.02][k] : [1.45, 0.95, -1.4, -0.9][k]
+                let way: SIMD3<Float> = onFeet ? [cos(turn), sin(turn), 0] : [-side * cos(turn), sin(turn), 0.1]
+                ball.simdPosition = way * ((onFeet ? 0.5 : 0.17) + spread * (onFeet ? 0.5 : 0.2) * (k % 3 == 0 ? 1 : 0.75))
+                ball.simdScale = SIMD3<Float>(repeating: size * (k % 3 == 0 ? 1 : 0.72) * (onFeet ? 1.15 : 0.8))
+            }
+        }
     }
 
     // MARK: Building

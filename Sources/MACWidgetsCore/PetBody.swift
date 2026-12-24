@@ -73,8 +73,10 @@ public struct PetBody: Sendable {
     /// Seconds left before a hanging or clinging Nimbus lets go.
     public private(set) var gripLeft = 0.0
 
-    /// Reaches since it took hold of the Wall (`PetClimb`), and how far it is over the top (0–1); nil on the Wall.
-    public private(set) var beats = 0.0
+    /// How Nimbus feels: the style of its next climb. Nil climbs plainly.
+    public var climbFeeling: PetFeeling?
+    /// Its climb on the Wall (`PetClimb`), and how far it is over the top (0–1); nil on the Wall.
+    public private(set) var climber = PetClimb.Climber()
     public private(set) var mantle: Double?
     public var isClimbing: Bool { climbing != 0 }
     /// Where the pull over the top began, below it; and how far from its place beside the Wall it took hold.
@@ -135,12 +137,17 @@ public struct PetBody: Sendable {
         }
         velocity = .zero
         gripLeft = Double.random(in: Self.grip, using: &random)
-        climbing = 0; crossing = 0; pullLeft = nil; beats = 0; mantle = nil
+        climbing = 0; crossing = 0; pullLeft = nil; mantle = nil
+        // Not the way it climbed last time.
+        if case .clinging = hold { climber = PetClimb.Climber(feeling: climbFeeling, after: climber, seed: gripLeft.bitPattern) }
         return true
     }
 
     /// Up (1), down (-1) or still (0) along the Wall it clings to.
-    public mutating func climb(_ direction: Int) { climbing = CGFloat(direction.signum()) }
+    public mutating func climb(_ direction: Int) {
+        climbing = CGFloat(direction.signum())
+        if climbing <= 0 { climber.stop() }
+    }
 
     /// Right (1), left (-1) or still (0) under the Ceiling.
     public mutating func traverse(_ direction: Int) { crossing = CGFloat(direction.signum()) }
@@ -235,7 +242,7 @@ public struct PetBody: Sendable {
         case .clinging(let wall):
             // Holding still tires the grip; climbing renews it.
             if let done = mantle {
-                let now = done + Double(h) / PetClimb.mantleTime
+                let now = done + Double(h) / climber.finish.length
                 mantle = now
                 placeOverTop(of: wall, size: size)
                 if now >= 1 { reachTop(of: wall, world: world, size: size) }
@@ -245,13 +252,20 @@ public struct PetBody: Sendable {
             if gripLeft <= 0 { hold = .falling; velocity = .zero; return }     // Slides off.
             slack *= exp(-h / 0.07)
             position.x = wall.x + wall.outward * size * Self.wallGap + slack
-            let next = beats + Double(climbing) * Double(h) / PetClimb.beat, step = Self.climbSpeed * CGFloat(PetClimb.beat) * size
-            position.y = min(max(position.y + CGFloat(PetClimb.rise(next) - PetClimb.rise(beats)) * step, wall.minY), wall.maxY)
-            beats = next
-            if climbing > 0, position.y >= wall.maxY - size * (isDisplaySide(wall) ? PetClimb.turnDepth : PetClimb.mantleDepth) {
-                if isDisplaySide(wall) || topLedge(of: wall, world: world, size: size) == nil { reachTop(of: wall, world: world, size: size) }
-                else { mantle = 0; mantleFrom = wall.maxY - position.y }
-            } else if climbing < 0, position.y <= wall.minY + 0.5 { reachBottom(of: wall, world: world) }
+            if climbing < 0 {
+                position.y = max(position.y - Self.climbSpeed * size * h, wall.minY)
+                if position.y <= wall.minY + 0.5 { reachBottom(of: wall, world: world) }
+            } else if climbing > 0 {
+                let unit = size * CGFloat(PetClimb.unit), below = wall.maxY - position.y
+                if isDisplaySide(wall) {
+                    if below <= size * PetClimb.turnDepth { reachTop(of: wall, world: world, size: size); return }
+                } else if climber.u == 0, below <= size * PetClimb.mantleDepth {
+                    // Between two moves, with the edge in reach of both hands.
+                    if topLedge(of: wall, world: world, size: size) == nil { reachTop(of: wall, world: world, size: size) } else { mantle = 0; mantleFrom = below }
+                    return
+                }
+                position.y = min(max(position.y + CGFloat(climber.step(Double(h), room: Double(below / unit))) * unit, wall.minY), wall.maxY)
+            }
             return
         case .upsideDown:
             guard let ceiling = support else { hold = .falling; return }
@@ -338,8 +352,8 @@ public struct PetBody: Sendable {
 
     /// Up first, then in over the edge.
     private mutating func placeOverTop(of wall: PetWall, size: CGFloat) {
-        let way = PetClimb.way(mantle ?? 0), beside = wall.x + wall.outward * size * Self.wallGap
-        position = CGPoint(x: beside + (insideTop(of: wall, size: size) - beside) * way.across, y: wall.maxY - mantleFrom * (1 - way.up))
+        let way = PetClimb.way(mantle ?? 0, climber.finish), beside = wall.x + wall.outward * size * Self.wallGap
+        position = CGPoint(x: beside + (insideTop(of: wall, size: size) - beside) * way.across, y: wall.maxY - mantleFrom * (1 - way.up) + size * way.hop)
     }
 
     /// At the bottom of a Wall: onto the Ledge there, or down.

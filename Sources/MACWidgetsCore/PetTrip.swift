@@ -43,7 +43,8 @@ public struct PetTrip: Sendable {
     /// One step of the trip, the body moved along; the Activity to show now.
     public mutating func step(_ body: inout PetBody, world: PetWorld, size: CGFloat, dt: Double, random: inout SeededRandom, gravity: CGFloat = 2400) -> PetActivity {
         guard !finished, !failed else { return .sit }
-        elapsed += dt
+        // A climb takes the time it takes: each of its moves ends by itself.
+        if !body.isClimbing { elapsed += dt }
         guard elapsed <= Self.longest else { failed = true; return .sit }
         if celebrating > 0 {
             celebrating -= dt
@@ -140,8 +141,8 @@ public struct PetTrip: Sendable {
             case .hanging:
                 return .pullUp
             case .clinging:
-                // A climb that stops partway: hold on there.
-                if toY < wall.maxY - 1, body.position.y >= toY { body.climb(0); advance(); return .wallCling }
+                // A climb that stops partway: hold on there, after the move.
+                if toY < wall.maxY - 1, body.position.y >= toY, body.climber.u == 0 { body.climb(0); advance(); return .wallCling }
                 return body.mantle == nil ? .climb : .pullUp
             default:
                 failed = true          // Lost its grip.

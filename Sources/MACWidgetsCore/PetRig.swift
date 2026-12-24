@@ -37,6 +37,8 @@ public struct PetRig: Equatable, Sendable {
     public var grip = 0.0, toes = 0.0, gripWall = 0.0
     public var gripLeft = 0.0, gripRight = 0.0, gripOffLeft = 0.0, gripOffRight = 0.0
     public var toeLeft = 0.0, toeRight = 0.0, toeOffLeft = 0.0, toeOffRight = 0.0
+    /// A turn head over heels, and how far the little cloud puffs at its hands and feet have spread (0 none).
+    public var roll = 0.0, puffLeft = 0.0, puffRight = 0.0, puffFeet = 0.0
     public var dizzy = 0.0
     /// A blanket over it while it sleeps; a little lamp beside it in dark mode.
     public var blanket = 0.0, lamp = 0.0
@@ -60,7 +62,9 @@ public struct PetRig: Equatable, Sendable {
     public nonisolated(unsafe) static let fields: [WritableKeyPath<PetRig, Double>] = [\.squash, \.tilt, \.turn, \.handLeft, \.handRight, \.hold, \.footLeft, \.footRight,
         \.eyeOpen, \.lookX, \.lookY, \.mouthOpen, \.mouthRound, \.brows, \.blush, \.glasses, \.book, \.umbrella, \.heart, \.confetti, \.keyboard, \.cup,
         \.notebook, \.brush, \.cinemaSeat,
-        \.sparkles, \.glow, \.bob, \.dizzy, \.armLeft, \.armRight, \.armAngleLeft, \.armAngleRight, \.legDangle, \.upsideDown, \.lean, \.airborne, \.blanket, \.lamp, \.grip, \.toes] + holds
+        \.sparkles, \.glow, \.bob, \.dizzy, \.armLeft, \.armRight, \.armAngleLeft, \.armAngleRight, \.legDangle, \.upsideDown, \.lean, \.airborne, \.blanket, \.lamp, \.grip, \.toes] + holds + exact
+    /// Follow the pose at once.
+    nonisolated(unsafe) static let exact: [WritableKeyPath<PetRig, Double>] = [\.roll, \.puffLeft, \.puffRight, \.puffFeet]
     /// Places on the Wall. They follow at once, or a hand that holds would slide.
     nonisolated(unsafe) static let holds: [WritableKeyPath<PetRig, Double>] = [\.gripWall, \.gripLeft, \.gripRight, \.gripOffLeft, \.gripOffRight,
         \.toeLeft, \.toeRight, \.toeOffLeft, \.toeOffRight]
@@ -201,7 +205,7 @@ public struct PetRig: Equatable, Sendable {
         case .rainbow:
             r.sparkles = 0.6; r.glow = 0.8; r.mouthOpen = 0.8
         case .climb:
-            r = PetClimb.pose(beats: t / PetClimb.beat, at: .init(side: 1, wall: Double(PetBody.wallGap) / PetClimb.unit, top: 9))
+            r = PetClimb.pose(.init(showing: t), at: .init(side: 1, wall: Double(PetBody.wallGap) / PetClimb.unit, top: 9))
         case .hang:
             r.armLeft = 1; r.armRight = 1; r.armAngleLeft = 1.57; r.armAngleRight = 1.57; r.legDangle = 0.9
             r.tilt = sin(t * 1.5) * 0.08; r.lookY = 0.3; r.eyeOpen = 0.9
@@ -356,6 +360,8 @@ public struct PetMotion: Sendable {
     /// With Reduce Motion, Forms cross-fade.
     public var reduceMotion = false
     private var formLine: PetFormTimeline?, formAge = 0.0
+    /// The holds asked for last, and what is left of the way from an earlier hold to a new one.
+    private var asked: [Double]?, glide = [Double](repeating: 0, count: PetRig.holds.count)
 
     public init(rig: PetRig) { self.rig = rig; speed = PetRig(); for field in PetRig.fields { speed[keyPath: field] = 0 } }
 
@@ -386,10 +392,25 @@ public struct PetMotion: Sendable {
                 speed[keyPath: field] = u
             }
         }
-        // Taking hold starts at the hold, not at the last Wall.
-        // Letting go, the hands leave from where they were.
-        for field in PetRig.holds { rig[keyPath: field] = target.grip > 0 || target.toes > 0 ? target[keyPath: field] : held[keyPath: field]; speed[keyPath: field] = 0 }
+        stepHolds(toward: target, from: held, dt: dt)
+        for field in PetRig.exact { rig[keyPath: field] = target[keyPath: field]; speed[keyPath: field] = 0 }
         stepForm(toward: target.form, dt: dt)
+    }
+
+    /// A hand that holds follows its hold exactly, or it would slide. Asked to be somewhere else all at once (another pose), it glides there.
+    private mutating func stepHolds(toward target: PetRig, from held: PetRig, dt: Double) {
+        let isHolding = target.grip > 0 || target.toes > 0, fade = exp(-dt / 0.07)
+        for (i, field) in PetRig.holds.enumerated() {
+            speed[keyPath: field] = 0
+            // Letting go, the hands leave from where they were.
+            guard isHolding else { rig[keyPath: field] = held[keyPath: field]; continue }
+            let goal = target[keyPath: field]
+            // Taking hold starts at the hold, not at the last Wall.
+            if let last = asked?[i] { if abs(goal - last) > 0.2 { glide[i] = held[keyPath: field] - goal } } else { glide[i] = 0 }
+            glide[i] = abs(glide[i]) < 1e-6 ? 0 : glide[i] * fade
+            rig[keyPath: field] = goal + glide[i]
+        }
+        asked = isHolding ? PetRig.holds.map { target[keyPath: $0] } : nil
     }
 
     /// Plays a change of Form; a new one asked for meanwhile starts when this one has settled, so nothing jumps.
