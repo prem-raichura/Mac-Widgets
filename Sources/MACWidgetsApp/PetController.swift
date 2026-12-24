@@ -304,7 +304,7 @@ struct PetSenses {
         let s = signals ?? quiet
         look = model.data.pet.look ?? PetLook.automatic(s, action: showing)
         shape = model.data.pet.shape ?? PetShape.automatic(s)
-        var target = PetRig.target(for: showing, phase: planAge, signals: s)
+        var target = wallPose ?? PetRig.target(for: showing, phase: planAge, signals: s)
         target.upsideDown = body.hold == .upsideDown ? 1 : 0
         if var shake = wobble {
             shake.age += dt
@@ -848,9 +848,9 @@ struct PetSenses {
             if let moves = route(toAny: corners) { trip = PetTrip(moves) } else { plan.activity = .sit }
         case .wallCling:
             guard case .standing = body.hold, let ledge = body.support,
-                  let wall = world.walls.filter({ $0.minY <= ledge.y + size * 0.5 && $0.maxY > ledge.y + size * 2 && ledge.holds($0.x + $0.outward * size * 0.3) })
+                  let wall = world.walls.filter({ $0.minY <= ledge.y + size * 0.5 && $0.maxY > ledge.y + size * 2 && ledge.holds($0.x + $0.outward * size * PetBody.wallGap) })
                       .min(by: { abs($0.x - body.position.x) < abs($1.x - body.position.x) }) else { break }
-            trip = PetTrip([.walk(toX: wall.x + wall.outward * size * 0.3), .climb(wall, toY: min(ledge.y + size * 1.2, wall.maxY - 2))])
+            trip = PetTrip([.walk(toX: wall.x + wall.outward * size * PetBody.wallGap), .climb(wall, toY: min(ledge.y + size * 1.2, wall.maxY - 2))])
         case .ceilingWalk:
             guard body.hold == .upsideDown, let ceiling = body.support, ceiling.width > size * 2 else { plan.activity = .ceilingHang; break }
             trip = PetTrip([.traverse(toX: CGFloat.random(in: (ceiling.minX + size)...(ceiling.maxX - size), using: &random))])
@@ -1168,7 +1168,7 @@ struct PetSenses {
     /// The pose Nimbus has now.
     var rig: PetRig { motion.rig }
     /// A Route being carried out, while exploring.
-    private var trip: PetTrip?
+    var trip: PetTrip?
     private var stillFor = 0.0
     /// Working without a break, in seconds; and when the signals were last read.
     private var workFor = 0.0, lastRead: Date?, pendingWork = false
@@ -1336,6 +1336,18 @@ struct PetSenses {
                 start(PetPlan(activity: .followPointer, seconds: 3, direction: dx < 0 ? -1 : 1, speed: 1), source: .pointer)
             }
         }
+    }
+
+    /// On a Wall and in a pull-up the pose follows the climb itself, so that its hands stay on their holds.
+    private var wallPose: PetRig? {
+        if body.hold == .hanging, let ledge = body.support {
+            let top = Double(ledge.y - body.position.y) / (Double(size) * PetClimb.unit)
+            return body.pull.map { PetClimb.pullUp($0, top: top) } ?? PetClimb.hang(planAge, top: top)
+        }
+        guard case .clinging(let wall) = body.hold else { return nil }
+        let place = PetClimb.Place(wall, from: body.position, size: size)
+        if let over = body.mantle { return PetClimb.mantle(over, at: place) }
+        return body.isClimbing ? PetClimb.pose(beats: body.beats, at: place) : PetClimb.rest(planAge, at: place)
     }
 
     private func lookAtPointer(_ rig: inout PetRig) {

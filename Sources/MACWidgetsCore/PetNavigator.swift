@@ -67,7 +67,7 @@ public struct PetNavigator: Sendable {
         }
         // Climbs: from a Ledge that reaches a Wall's foot, up to the Window's top or, for a Display side, the Ceiling.
         for wall in world.walls {
-            let foot = wall.x + wall.outward * step, inside = wall.x - wall.outward * step
+            let foot = wall.x + wall.outward * PetBody.wallGap * size, inside = wall.x - wall.outward * PetBody.topInset * size
             let top: Int?
             if case .display = wall.owner {
                 top = world.ceilings.firstIndex { $0.holds(foot) }.map { ledges.count + $0 }

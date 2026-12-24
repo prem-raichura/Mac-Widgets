@@ -32,6 +32,11 @@ public struct PetRig: Equatable, Sendable {
     /// Legs hanging over an edge (0–1); upside down under the Ceiling (0–1); leaning to the side (−1…1);
     /// how high above its Support (0 on it, 1 far up), for the shadow.
     public var legDangle = 0.0, upsideDown = 0.0, lean = 0.0, airborne = 0.0
+    /// Hands and feet on a Wall (0–1), whatever way the body turns: how far to its right the Wall is, how high above the feet line
+    /// each hand and foot holds, and how far off the Wall it is on its way to the next hold. In body units.
+    public var grip = 0.0, toes = 0.0, gripWall = 0.0
+    public var gripLeft = 0.0, gripRight = 0.0, gripOffLeft = 0.0, gripOffRight = 0.0
+    public var toeLeft = 0.0, toeRight = 0.0, toeOffLeft = 0.0, toeOffRight = 0.0
     public var dizzy = 0.0
     /// A blanket over it while it sleeps; a little lamp beside it in dark mode.
     public var blanket = 0.0, lamp = 0.0
@@ -55,7 +60,10 @@ public struct PetRig: Equatable, Sendable {
     public nonisolated(unsafe) static let fields: [WritableKeyPath<PetRig, Double>] = [\.squash, \.tilt, \.turn, \.handLeft, \.handRight, \.hold, \.footLeft, \.footRight,
         \.eyeOpen, \.lookX, \.lookY, \.mouthOpen, \.mouthRound, \.brows, \.blush, \.glasses, \.book, \.umbrella, \.heart, \.confetti, \.keyboard, \.cup,
         \.notebook, \.brush, \.cinemaSeat,
-        \.sparkles, \.glow, \.bob, \.dizzy, \.armLeft, \.armRight, \.armAngleLeft, \.armAngleRight, \.legDangle, \.upsideDown, \.lean, \.airborne, \.blanket, \.lamp]
+        \.sparkles, \.glow, \.bob, \.dizzy, \.armLeft, \.armRight, \.armAngleLeft, \.armAngleRight, \.legDangle, \.upsideDown, \.lean, \.airborne, \.blanket, \.lamp, \.grip, \.toes] + holds
+    /// Places on the Wall. They follow at once, or a hand that holds would slide.
+    nonisolated(unsafe) static let holds: [WritableKeyPath<PetRig, Double>] = [\.gripWall, \.gripLeft, \.gripRight, \.gripOffLeft, \.gripOffRight,
+        \.toeLeft, \.toeRight, \.toeOffLeft, \.toeOffRight]
 
     /// How Nimbus feels, laid over any pose: head tilt, eyes, brows, blush and posture. Relaxed changes nothing.
     public mutating func express(_ feeling: PetFeeling) {
@@ -193,8 +201,7 @@ public struct PetRig: Equatable, Sendable {
         case .rainbow:
             r.sparkles = 0.6; r.glow = 0.8; r.mouthOpen = 0.8
         case .climb:
-            r.armLeft = 1; r.armRight = 1; r.armAngleLeft = 1.5 + 0.3 * sin(t * 6); r.armAngleRight = 1.5 - 0.3 * sin(t * 6)
-            r.legDangle = 0.4; r.footLeft = max(0, sin(t * 6)); r.footRight = max(0, -sin(t * 6)); r.lookY = 0.5
+            r = PetClimb.pose(beats: t / PetClimb.beat, at: .init(side: 1, wall: Double(PetBody.wallGap) / PetClimb.unit, top: 9))
         case .hang:
             r.armLeft = 1; r.armRight = 1; r.armAngleLeft = 1.57; r.armAngleRight = 1.57; r.legDangle = 0.9
             r.tilt = sin(t * 1.5) * 0.08; r.lookY = 0.3; r.eyeOpen = 0.9
@@ -248,7 +255,7 @@ public struct PetRig: Equatable, Sendable {
         case .wallLean:
             r.lean = -0.45; r.squash = 0.05; r.eyeOpen = 0.75; r.handLeft = 0.4; r.blush = 0.3
         case .wallCling:
-            r.armLeft = 1; r.armRight = 1; r.armAngleLeft = 1.4; r.armAngleRight = 1.4; r.legDangle = 0.6; r.mouthRound = 0.3; r.lookY = 0.2
+            r = PetClimb.rest(t, at: .init(side: 1, wall: Double(PetBody.wallGap) / PetClimb.unit, top: 9))
         case .ceilingHang:
             r.upsideDown = 1; r.armLeft = 0.9; r.armRight = 0.9; r.armAngleLeft = 1.57; r.armAngleRight = 1.57; r.lookY = -0.4; r.blush = 0.4
         case .ceilingWalk:
@@ -308,7 +315,7 @@ public struct PetRig: Equatable, Sendable {
         case .slideDown, .slideRoundEdge: .droplet
         case .restBetweenWidgets: .hammock
         case .charge: .capsule
-        case .climb: .climber
+        case .climb, .wallCling: .climber
         case .thrown: .wings
         case .hop: .spring
         case .puff: .balloon
@@ -353,7 +360,7 @@ public struct PetMotion: Sendable {
     public init(rig: PetRig) { self.rig = rig; speed = PetRig(); for field in PetRig.fields { speed[keyPath: field] = 0 } }
 
     public mutating func step(toward target: PetRig, spring: PetSpring, dt: Double) {
-        let (w, zeta) = spring.shape
+        let (w, zeta) = spring.shape, held = rig
         // A long spin may have accumulated dozens of turns. Settle by the shortest arc.
         if abs(rig.turn - target.turn) > .pi {
             rig.turn = target.turn + (rig.turn - target.turn).remainder(dividingBy: 2 * .pi)
@@ -379,6 +386,9 @@ public struct PetMotion: Sendable {
                 speed[keyPath: field] = u
             }
         }
+        // Taking hold starts at the hold, not at the last Wall.
+        // Letting go, the hands leave from where they were.
+        for field in PetRig.holds { rig[keyPath: field] = target.grip > 0 || target.toes > 0 ? target[keyPath: field] : held[keyPath: field]; speed[keyPath: field] = 0 }
         stepForm(toward: target.form, dt: dt)
     }
 

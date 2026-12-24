@@ -100,6 +100,8 @@ import simd
         smile.fade(to: CGFloat(max(0, 1 - (rig.mouthOpen + rig.mouthRound) * 2)))
 
         // Round hands rise, come together in front, and the feet step.
+        let grip = Float(min(1, max(0, rig.grip))), toes = Float(min(1, max(0, rig.toes)))
+        func smooth(_ x: Float) -> Float { x * x * (3 - 2 * x) }
         for (i, hand) in hands.enumerated() {
             let side: Float = i == 0 ? -1 : 1, raise = Float(i == 0 ? rig.handLeft : rig.handRight), hold = Float(rig.hold), base = baseHands[i]
             // A raised hand goes out and forward too, or the fluffy body hides it.
@@ -109,26 +111,38 @@ import simd
             at += simd_normalize(SIMD3<Float>(side * cos(angle), sin(angle), 0.2)) * reach * 0.75
             at += NimbusForms.shift(base, forms, shape: shape) - base
             at.x = min(max(at.x, -1.4), 1.4)        // The hands stay inside the picture.
+            if grip > 0.001 {
+                let hold = onWall(i, rig, height: i == 0 ? rig.gripLeft : rig.gripRight, off: i == 0 ? rig.gripOffLeft : rig.gripOffRight, isHand: true)
+                at += ((hold - body.simdPosition) / body.simdScale - at) * grip
+            }
             hand.simdPosition = at
             hand.scale = SCNVector3(limbs, limbs, limbs); hand.isHidden = limbs < 0.02
             // Keep the shoulder inside the changing body, including halfway through a climb.
-            let extended = reach > 0.02 && limbs >= 0.02
+            let extended = max(reach, grip) > 0.02 && limbs >= 0.02
             let shoulder = extended && !forms.isEmpty ? NimbusForms.shift(armRoots[i], forms, shape: shape) : armRoots[i]
-            Self.stretch(arms[i], from: shoulder, to: at, shown: extended, thickness: limbs)
+            // Carrying its weight, an arm is fuller, and thinner the longer it is.
+            let full = 1 + CGFloat(grip) * 0.35 / CGFloat(max(0.75, simd_length(at - shoulder)))
+            Self.stretch(arms[i], from: shoulder, to: at, shown: extended, thickness: limbs * full * CGFloat(reach > 0.02 ? 1 : smooth(max(0, grip - 0.3) / 0.7)))
         }
         for (i, foot) in feet.enumerated() {
             let lift = Float(i == 0 ? rig.footLeft : rig.footRight), dangle = Float(rig.legDangle), base = baseFeet[i]
-            let at: SIMD3<Float> = [base.x, base.y + lift * 0.14 - dangle * 0.32, base.z + lift * 0.05 + dangle * 0.12]
+            var at: SIMD3<Float> = [base.x, base.y + lift * 0.14 - dangle * 0.32, base.z + lift * 0.05 + dangle * 0.12]
                 + (NimbusForms.shift(base, forms, shape: shape) - base)
+            if toes > 0.001 {
+                at += (onWall(i, rig, height: i == 0 ? rig.toeLeft : rig.toeRight, off: i == 0 ? rig.toeOffLeft : rig.toeOffRight, isHand: false) - at) * toes
+            }
             foot.simdPosition = at
             foot.scale = SCNVector3(limbs, limbs, limbs); foot.isHidden = limbs < 0.02
-            Self.stretch(legs[i], from: legRoots[i], to: at, shown: dangle > 0.02 && limbs >= 0.02)
+            // On a Wall a leg comes from deeper inside the body: its end never shows below.
+            let hip = legRoots[i] + [rig.gripWall < 0 ? -0.12 : 0.12, 0.3, 0] * toes
+            Self.stretch(legs[i], from: hip, to: at, shown: max(dangle, toes) > 0.02 && limbs >= 0.02, thickness: 1 + CGFloat(toes) * 0.3)
         }
         // The shadow on the ground: smaller and fainter the higher Nimbus is.
         let air = CGFloat(min(1, max(0, rig.airborne)))
         shadowNode.scale = SCNVector3(1 - air * 0.6, 1 - air * 0.6, 1 - air * 0.6)
         // Under the Ceiling there is no ground to shade.
-        shadowNode.opacity = 0.32 * (1 - air * 0.85) * CGFloat(max(0, 1 - rig.upsideDown * 2))
+        // No ground below it while it hangs on a Wall.
+        shadowNode.opacity = 0.32 * (1 - air * 0.85) * CGFloat(max(0, 1 - rig.upsideDown * 2)) * CGFloat(1 - max(grip, toes))
 
         glasses.fade(to: CGFloat(rig.glasses))
         // Two springs can be partway through a switch. Only the stronger prop is visible.
@@ -158,6 +172,17 @@ import simd
             sparkles.eulerAngles.y = CGFloat(time * (rig.dizzy > 0.5 ? 4 : 1))
             sparkles.position.y = rig.dizzy > 0.5 ? CGFloat(shape.faceY) + 0.75 : 0.3
         }
+    }
+
+    /// A place on the Wall in this node's own space. The Wall stays upright and where it is while Nimbus turns, leans and stretches.
+    private func onWall(_ i: Int, _ rig: PetRig, height: Double, off: Double, isHand: Bool) -> SIMD3<Float> {
+        let side: Float = rig.gripWall < 0 ? -1 : 1, isNear = (i == 1) == (side > 0)
+        // The near arm reaches past the side of its face, the far one behind its back: the face stays free.
+        let depth: Float = rig.gripWall == 0 ? 0.72 : isNear ? (isHand ? 0.4 : 0.45) : (isHand ? -0.35 : -0.1)
+        // Nearer to the camera everything looks larger: moved back onto the line of the Wall.
+        let nearer = 1 - depth / 7.2, middle: Float = 0.1
+        let x = Float(rig.gripWall) - side * (Float(off) + (isHand ? 0.02 : 0.1)), y = Self.feetBottom(shape) + Float(height)
+        return simdOrientation.inverse.act([x * nearer, middle + (y - middle) * nearer, depth])
     }
 
     /// Shows a Form at `weight` (0 the body, 1 the Form), with the face riding on it.

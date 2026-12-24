@@ -142,7 +142,7 @@ public struct PetTrip: Sendable {
             case .clinging:
                 // A climb that stops partway: hold on there.
                 if toY < wall.maxY - 1, body.position.y >= toY { body.climb(0); advance(); return .wallCling }
-                return .climb
+                return body.mantle == nil ? .climb : .pullUp
             default:
                 failed = true          // Lost its grip.
                 return .slideDown

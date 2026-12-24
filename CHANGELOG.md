@@ -26,6 +26,7 @@ All notable changes to MAC Widgets. Versions follow [Semantic Versioning](https:
 - A new date goes to its place by day. Widgets that show the first dates follow; **Study days** keeps the date it had.
 - The pictures of the themes and the colours of the widgets are calmer. In light mode Snow, Blossoms, Rain and Leaves now show by day.
 - Widgets stay crystal glass while a theme is on. To have its picture there again, turn on **On widgets** in Themes › **Options**.
+- Nimbus climbs hand over hand: it reaches up, takes hold and pulls itself along the side of a window, then swings over the edge onto the top.
 - Widgets have clearer names: Goal 1 is now Date 1, Goal Heatmap is Date heatmap, Goal list is Date list, Number goal is Number and Weekly Deadlines is Next 7 days. Widgets on your desktop stay as they are.
 - The menu bar panel has tiles for up to six habits and numbers, Focus, the theme and the song. Its other switches moved: Run in background is in Settings, and where a theme shows is in Themes › Options.
 

@@ -34,6 +34,12 @@ extension PetWall {
 public struct PetBody: Sendable {
     /// Hands reach this far (times its size) to grab an edge or a Wall.
     public static let reach: CGFloat = 0.35
+    /// How far beside a Wall its middle is while it holds on, times its size.
+    public static let wallGap: CGFloat = 0.56
+    /// The nearest it can be to a Wall and still take hold, before its reach, times its size.
+    static let nearest: CGFloat = 0.3
+    /// How far from the edge it stands after climbing onto a top, times its size.
+    static let topInset: CGFloat = 0.3
     /// Climbing and walking under the Ceiling, times its size per second.
     public static let climbSpeed: CGFloat = 0.5, ceilingSpeed: CGFloat = 0.4
     /// Hanging, the feet are this far (times its size) below the hands.
@@ -60,11 +66,19 @@ public struct PetBody: Sendable {
     /// Nimbus's size at the last step: where it hangs beside a Wall that moved.
     private var lastSize: CGFloat = 88
     /// How far below its Support the feet are: hanging from a Ledge they dangle below it.
-    public var depth: CGFloat { hold == .hanging ? Self.hangDepth * lastSize : 0 }
+    public var depth: CGFloat { hold == .hanging ? Self.hangDepth * lastSize * CGFloat(1 - PetClimb.lift(pull ?? 0)) : 0 }
+    /// How far it is through its pull-up from hanging (0–1); nil while it only hangs.
+    public var pull: Double? { pullLeft.map { min(1, max(0, 1 - $0 / Self.pullUpTime)) } }
     public private(set) var hold: PetHold = .falling
     /// Seconds left before a hanging or clinging Nimbus lets go.
     public private(set) var gripLeft = 0.0
 
+    /// Reaches since it took hold of the Wall (`PetClimb`), and how far it is over the top (0–1); nil on the Wall.
+    public private(set) var beats = 0.0
+    public private(set) var mantle: Double?
+    public var isClimbing: Bool { climbing != 0 }
+    /// Where the pull over the top began, below it; and how far from its place beside the Wall it took hold.
+    private var mantleFrom: CGFloat = 0, slack: CGFloat = 0
     private var climbing: CGFloat = 0, crossing: CGFloat = 0, pullLeft: Double?
     /// The Support's speed, smoothed over a tenth of a second.
     private var supportVelocity = CGVector.zero
@@ -106,17 +120,22 @@ public struct PetBody: Sendable {
             hold = .hanging
             position = CGPoint(x: min(max(position.x, ledge.minX), ledge.maxX), y: ledge.y - Self.hangDepth * size)
         } else if let wall = world.walls.filter({
-            abs($0.x + $0.outward * size * 0.3 - position.x) <= reach && position.y >= $0.minY && position.y <= $0.maxY
-        }).min(by: { abs($0.x - position.x) < abs($1.x - position.x) }) {
+            // From close against it to an arm's length away; it then eases to its place beside the Wall.
+            let away = (position.x - $0.x) * $0.outward
+            return away >= size * Self.nearest - reach && away <= size * Self.wallGap + reach && position.y >= $0.minY && position.y <= $0.maxY
+        }).min(by: {
+            // The Wall it is already beside, not another Window's side that happens to be nearer.
+            abs($0.x + $0.outward * size * Self.wallGap - position.x) < abs($1.x + $1.outward * size * Self.wallGap - position.x)
+        }) {
             support = nil
             hold = .clinging(wall)
-            position.x = wall.x + wall.outward * size * 0.3
+            slack = position.x - (wall.x + wall.outward * size * Self.wallGap)
         } else {
             return false
         }
         velocity = .zero
         gripLeft = Double.random(in: Self.grip, using: &random)
-        climbing = 0; crossing = 0; pullLeft = nil
+        climbing = 0; crossing = 0; pullLeft = nil; beats = 0; mantle = nil
         return true
     }
 
@@ -166,7 +185,7 @@ public struct PetBody: Sendable {
         // Hovering where it was put, letting go means coming down; floating on its own, it floats on.
         if hold != .floating || pinned != nil { support = nil; hold = .falling }
         pinned = nil
-        climbing = 0; crossing = 0; pullLeft = nil
+        climbing = 0; crossing = 0; pullLeft = nil; mantle = nil
     }
 
     /// Sits at the end of its Ledge with its legs hanging over. Only near an end.
@@ -198,11 +217,15 @@ public struct PetBody: Sendable {
             guard let ledge = support else { hold = .falling; return }
             gripLeft -= Double(h)
             if let pull = pullLeft {
-                pullLeft = pull - Double(h)
-                if pull - Double(h) <= 0 {
+                let left = pull - Double(h), inset = min(size * 0.3, ledge.width / 2)
+                let x = min(max(position.x, ledge.minX + inset), ledge.maxX - inset)
+                // Rises to the edge, and moves in over it on the way.
+                position.x += (x - position.x) * min(1, h / CGFloat(max(left, 0.001)) * 1.5)
+                pullLeft = max(0, left)
+                position.y = ledge.y - depth
+                if left <= 0 {
                     pullLeft = nil
-                    let inset = min(size * 0.3, ledge.width / 2)
-                    position = CGPoint(x: min(max(position.x, ledge.minX + inset), ledge.maxX - inset), y: ledge.y)
+                    position = CGPoint(x: x, y: ledge.y)
                     hold = .standing
                 }
                 return
@@ -211,12 +234,24 @@ public struct PetBody: Sendable {
             return
         case .clinging(let wall):
             // Holding still tires the grip; climbing renews it.
+            if let done = mantle {
+                let now = done + Double(h) / PetClimb.mantleTime
+                mantle = now
+                placeOverTop(of: wall, size: size)
+                if now >= 1 { reachTop(of: wall, world: world, size: size) }
+                return
+            }
             if climbing == 0 { gripLeft -= Double(h) }
             if gripLeft <= 0 { hold = .falling; velocity = .zero; return }     // Slides off.
-            position.x = wall.x + wall.outward * size * 0.3
-            position.y = min(max(position.y + climbing * Self.climbSpeed * size * h, wall.minY), wall.maxY)
-            if climbing > 0, position.y >= wall.maxY - 0.5 { reachTop(of: wall, world: world, size: size) }
-            else if climbing < 0, position.y <= wall.minY + 0.5 { reachBottom(of: wall, world: world) }
+            slack *= exp(-h / 0.07)
+            position.x = wall.x + wall.outward * size * Self.wallGap + slack
+            let next = beats + Double(climbing) * Double(h) / PetClimb.beat, step = Self.climbSpeed * CGFloat(PetClimb.beat) * size
+            position.y = min(max(position.y + CGFloat(PetClimb.rise(next) - PetClimb.rise(beats)) * step, wall.minY), wall.maxY)
+            beats = next
+            if climbing > 0, position.y >= wall.maxY - size * (isDisplaySide(wall) ? PetClimb.turnDepth : PetClimb.mantleDepth) {
+                if isDisplaySide(wall) || topLedge(of: wall, world: world, size: size) == nil { reachTop(of: wall, world: world, size: size) }
+                else { mantle = 0; mantleFrom = wall.maxY - position.y }
+            } else if climbing < 0, position.y <= wall.minY + 0.5 { reachBottom(of: wall, world: world) }
             return
         case .upsideDown:
             guard let ceiling = support else { hold = .falling; return }
@@ -276,22 +311,35 @@ public struct PetBody: Sendable {
 
     /// At the top of a Window's side: up onto its top. At the top of a Display's side: under the Ceiling.
     private mutating func reachTop(of wall: PetWall, world: PetWorld, size: CGFloat) {
-        let inside = wall.x - wall.outward * size * 0.3
+        mantle = nil
         if case .display = wall.owner, let ceiling = world.ceilings.first(where: { $0.holds(position.x) }) ?? world.ceilings.first {
             support = ceiling
             hold = .upsideDown
             gripLeft = (Self.grip.lowerBound + Self.grip.upperBound) / 2     // A fresh grip up there.
             position = CGPoint(x: min(max(position.x, ceiling.minX), ceiling.maxX), y: ceiling.y)
-        } else if let top = world.surfaces.first(where: { $0.owner == wall.owner && abs($0.y - wall.maxY) < 2 && $0.holds(inside) }) {
+        } else if let top = topLedge(of: wall, world: world, size: size) {
             support = top
             hold = .standing
-            position = CGPoint(x: inside, y: top.y)
+            position = CGPoint(x: insideTop(of: wall, size: size), y: top.y)
         } else {
             // No top to stand on (a Window in front covers it, or it moved): let go rather than climb on the spot.
             hold = .falling
             velocity = .zero
             climbing = 0
         }
+    }
+
+    private func isDisplaySide(_ wall: PetWall) -> Bool { if case .display = wall.owner { true } else { false } }
+    /// Where it stands after the pull over the top.
+    private func insideTop(of wall: PetWall, size: CGFloat) -> CGFloat { wall.x - wall.outward * size * Self.topInset }
+    private func topLedge(of wall: PetWall, world: PetWorld, size: CGFloat) -> PetSurface? {
+        world.surfaces.first { $0.owner == wall.owner && abs($0.y - wall.maxY) < 2 && $0.holds(insideTop(of: wall, size: size)) }
+    }
+
+    /// Up first, then in over the edge.
+    private mutating func placeOverTop(of wall: PetWall, size: CGFloat) {
+        let way = PetClimb.way(mantle ?? 0), beside = wall.x + wall.outward * size * Self.wallGap
+        position = CGPoint(x: beside + (insideTop(of: wall, size: size) - beside) * way.across, y: wall.maxY - mantleFrom * (1 - way.up))
     }
 
     /// At the bottom of a Wall: onto the Ledge there, or down.
@@ -346,10 +394,12 @@ public struct PetBody: Sendable {
             let same = world.walls.filter { $0.owner == wall.owner && $0.side == wall.side && $0.minY - 1 <= position.y && position.y <= $0.maxY + 1 }
             if let new = same.min(by: { abs($0.x - wall.x) < abs($1.x - wall.x) }) {
                 hold = .clinging(new)
-                position.x = new.x + new.outward * lastSize * 0.3
-                position.y = min(max(position.y, new.minY), new.maxY)
+                if mantle != nil { placeOverTop(of: new, size: lastSize) } else {
+                    position.x = new.x + new.outward * lastSize * Self.wallGap + slack
+                    position.y = min(max(position.y, new.minY), new.maxY)
+                }
             } else {
-                hold = .falling; velocity = .zero; climbing = 0
+                hold = .falling; velocity = .zero; climbing = 0; mantle = nil
             }
             return
         }

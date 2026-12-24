@@ -102,7 +102,7 @@ public enum PetForm: String, CaseIterable, Sendable, Hashable {
             out = c + SIMD3<Float>(dir.x * r * 1.5, dir.y * r * 0.3, dir.z * r * 1.3)
             if dir.y > 0.55 { out.y += (dir.y - 0.55) / 0.45 * 0.45 * r }
         case .climber:
-            out = [v.x * 0.72, g + (v.y - g) * 1.15, v.z * 0.8]
+            out = [v.x * 0.78, g + (v.y - g) * 1.08, v.z * 0.88]
         }
         // Never through the Ledge, never out of the picture.
         out.x = Self.fit(out.x)
@@ -114,7 +114,8 @@ public enum PetForm: String, CaseIterable, Sendable, Hashable {
     public func faceAt(_ v: SIMD3<Float>, in frame: PetFormFrame) -> SIMD3<Float> {
         // Under the umbrella, the face is on the small body, not on the handle.
         if self == .umbrella { return [0, frame.ground + 0.4 * frame.radius, 0.4 * frame.radius * 0.85] }
-        return place(v, normal: [0, 0, 1], in: frame)
+        // The narrower front is rounder: a little further out, so that the smile stays on the fur.
+        return place(v, normal: [0, 0, 1], in: frame) + (self == .climber ? [0, 0, 0.07 * frame.radius] : .zero)
     }
 
     /// How large the face is in this Form.
@@ -123,7 +124,8 @@ public enum PetForm: String, CaseIterable, Sendable, Hashable {
         case .body, .sleepingCloud: 1
         case .ball: 0.72
         case .dot: 0.32
-        case .parachute, .capsule, .shell, .climber: 0.8
+        case .parachute, .capsule, .shell: 0.8
+        case .climber: 0.88
         case .balloon, .ghost: 0.9
         case .wings, .spring: 0.85
         case .droplet, .hammock: 0.75
