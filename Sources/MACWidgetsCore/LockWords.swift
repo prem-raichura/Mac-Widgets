@@ -151,16 +151,8 @@ public struct LockSentence: Equatable, Sendable {
     }
 
     static func greeting(name: String?, hour: Int) -> String {
-        let part = part(of: hour), name = name?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        let part = DayPart(hour: hour).rawValue, name = name?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
         return name.isEmpty ? "Good \(part)." : "\(part.prefix(1).uppercased() + part.dropFirst()), \(name)."
-    }
-
-    static func part(of hour: Int) -> String {
-        switch hour {
-        case 5..<12: "morning"
-        case 12..<17: "afternoon"
-        default: "evening"
-        }
     }
 
     static func minutes(_ timer: FocusTimer, at date: Date) -> String {

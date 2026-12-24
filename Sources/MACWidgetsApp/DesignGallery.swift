@@ -182,7 +182,7 @@ struct DesignGalleryContent: View {
             ForEach(TypeToken.allCases, id: \.self) { token in
                 HStack(alignment: .firstTextBaseline, spacing: 16) {
                     Text("\(String(describing: token)) \(Int(token.size(textSize).rounded())) pt").designType(.caption).foregroundStyle(secondary).frame(width: 110, alignment: .leading)
-                    Text("Good morning, Prem. 47 days").designType(token).foregroundStyle(primary)
+                    Text("Good morning, Maya. 47 days").designType(token).foregroundStyle(primary)
                 }
             }
         }

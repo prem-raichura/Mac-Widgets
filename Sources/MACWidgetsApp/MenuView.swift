@@ -141,8 +141,9 @@ struct MenuView: View {
             MenuTile(title: timer.phase == .rest ? "Break" : "Focus", state: state, isOn: runs, spoken: state, room: timer.phase == .idle ? 0 : 32) { focus?.perform(.toggle) }
                 .help(timer.phase == .idle ? "Start focus" : timer.isPaused ? "Resume" : "Pause")
                 .accessibilityActions { if timer.phase != .idle { Button(end.name) { focus?.perform(end.action) } } }
+                .letter("S", isOn: timer.phase != .idle) { focus?.perform(end.action) }
                 .modifier(ShowsUnderThePointer(isFocused: isFocused) {
-                    if timer.phase != .idle { TileButton(name: end.name, symbol: end.symbol, isOn: runs) { focus?.perform(end.action) }.padding(.trailing, 8) }
+                    if timer.phase != .idle { TileButton(name: end.name, symbol: end.symbol, letter: "S", isOn: runs) { focus?.perform(end.action) }.padding(.trailing, 8) }
                 })
         }
     }
@@ -238,6 +239,17 @@ private struct MenuTile: View {
     }
 }
 
+private extension View {
+    /// A letter for a small button of the tile that has the keyboard.
+    func letter(_ letter: String, isOn: Bool, perform action: @escaping () -> Void) -> some View {
+        onKeyPress(characters: CharacterSet(charactersIn: letter + letter.lowercased())) { press in
+            guard isOn, press.modifiers.isDisjoint(with: [.command, .control, .option]) else { return .ignored }
+            action()
+            return .handled
+        }
+    }
+}
+
 /// Buttons of a tile, under the pointer or while the tile has the keyboard. VoiceOver has them as actions of the tile.
 private struct ShowsUnderThePointer<Extra: View>: ViewModifier {
     let isFocused: Bool
@@ -260,6 +272,8 @@ private struct ShowsUnderThePointer<Extra: View>: ViewModifier {
 private struct TileButton: View {
     let name: String
     let symbol: String
+    /// Does the same while the tile has the keyboard.
+    var letter: String?
     /// On a dusk blue tile.
     var isOn = false
     let action: () -> Void
@@ -283,7 +297,7 @@ private struct TileButton: View {
         }
         .buttonStyle(.plain)
         .focusable(false)
-        .help(name)
+        .help(letter.map { "\(name) (key \($0))" } ?? name)
         .accessibilityHidden(true)
     }
 }
@@ -391,12 +405,14 @@ private struct SongTile: View {
                 Button("Previous song") { songs.perform(.previous) }
             }
         }
+        .letter("N", isOn: !isGone) { songs.perform(.next) }
+        .letter("P", isOn: !isGone) { songs.perform(.previous) }
         // On both sides of play and pause.
         .overlay(alignment: .trailing) {
             if !isGone, showsAll {
                 HStack(spacing: 28) {
-                    TileButton(name: "Previous song", symbol: "backward.fill") { songs.perform(.previous) }
-                    TileButton(name: "Next song", symbol: "forward.fill") { songs.perform(.next) }
+                    TileButton(name: "Previous song", symbol: "backward.fill", letter: "P") { songs.perform(.previous) }
+                    TileButton(name: "Next song", symbol: "forward.fill", letter: "N") { songs.perform(.next) }
                 }
                 .padding(.trailing, 12)
             }

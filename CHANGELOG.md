@@ -4,6 +4,14 @@ All notable changes to MAC Widgets. Versions follow [Semantic Versioning](https:
 
 ## Unreleased
 
+### Added
+
+- Keys for the small buttons in the menu bar panel: S stops the session or skips the break, N and P change the song.
+
+### Fixed
+
+- Today and the lock screen name the same part of the day: afternoon until 18:00, evening until 5:00.
+
 ## 3.0.0 (2026-12-24)
 
 ### Added

@@ -9,13 +9,12 @@ public struct TodayPage: Equatable, Sendable {
     /// Nothing is saved yet that has to do with today.
     public var invites: Bool
 
-    static let eveningHour = 18
     static let mostDeadlines = 3
 
     public static func make(name: String, data: AppData, at date: Date, calendar: Calendar = .current, locale: Locale = .current) -> TodayPage {
         let today = Day(date, calendar: calendar), hour = calendar.component(.hour, from: date)
         let style = Date.FormatStyle(locale: locale, calendar: calendar, timeZone: calendar.timeZone)
-        let hello = hour < 12 ? "Good morning" : hour < eveningHour ? "Good afternoon" : "Good evening"
+        let hello = "Good \(DayPart(hour: hour).rawValue)"
         let first = Greeting.firstName(from: name)
         let main = mainDate(data, on: today)
         let matter = main.map { about($0, on: today) } ?? aboutHabits(data.habits, on: today) ?? aboutNumbers(data.numberGoals)
@@ -24,7 +23,7 @@ public struct TodayPage: Equatable, Sendable {
             greeting: PageLine([.words(first.isEmpty ? "\(hello)." : "\(hello), \(first).")] + (matter.map { [.lineBreak] + $0 } ?? [])),
             notes: deadlines(data, except: main?.id, on: today) + chosen(data, on: today)
                 // Without a date the greeting is about the habits already.
-                + (hour >= eveningHour && main != nil ? openHabits(data.habits, on: today) : []),
+                + (hour >= DayPart.eveningHour && main != nil ? openHabits(data.habits, on: today) : []),
             invites: matter == nil)
     }
 
