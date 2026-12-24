@@ -4,6 +4,8 @@ All notable changes to MAC Widgets. Versions follow [Semantic Versioning](https:
 
 ## Unreleased
 
+## 3.0.0 (2026-12-24)
+
 ### Added
 
 - A new window with a page for everything in its sidebar: Today, Dates, Numbers, Habits, Milestones, Focus, Music, Weather, Moods, GitHub, Themes, Widgets, Lock screen, Nimbus and Settings.
